@@ -2,81 +2,37 @@
 name: fastapi-iot-backend
 description: >-
   Expert guidelines and best practices for developing, operating, and extending
-  the FastAPI backend for IoT telemetry, WebSockets, PySerial integration,
-  and high-throughput PostgreSQL/asyncpg buffering.
+  the FastAPI backend for IoT telemetry, WebSockets, PySerial/MQTT ingestion,
+  ML scoring, and high-throughput PostgreSQL/asyncpg buffering.
 ---
 
 # FastAPI IoT Telemetry Backend Skill
 
-This skill provides design patterns, architecture guidelines, and workflows for building and maintaining the FastAPI backend layer in an offline IoT telemetry environment.
+Architecture guidelines and operational patterns for the CIVIC-AEGIS FastAPI backend layer.
 
----
+## Core Architecture & Patterns
 
-## 🏗️ Core Architecture & Patterns
+1. **Application Lifecycle (`lifespan` in `backend/main.py`):**
+   - Startup: initializes `asyncpg` pool (`init_db()`), starts `batch_flush_worker()`, `serial_mgr.run_loop()`, and `mqtt_mgr.run_loop()`.
+   - Shutdown: calls `serial_mgr.stop()`, `mqtt_mgr.stop()`, cancels background tasks, and closes the DB pool (`close_db()`).
 
-### 1. Application Lifecycle (`lifespan`)
-- Always utilize FastAPI's modern `lifespan(app: FastAPI)` async context manager in `backend/main.py`.
-- **Startup:**
-  - Initialize the `Database` singleton and call `await db.init_pool()`.
-  - Instantiate and start background workers:
-    - Serial communication worker task (`serial_manager.start_reading()`).
-    - Periodic database buffer flush task (`db.start_periodic_flush()`).
-- **Shutdown:**
-  - Signal serial reading loop to terminate cleanly (`serial_manager.stop()`).
-  - Flush any remaining in-memory telemetry records to PostgreSQL (`await db.flush_buffer()`).
-  - Close the `asyncpg.Pool` cleanly (`await db.close()`).
+2. **High-Throughput PostgreSQL & `asyncpg` Ingestion (`backend/app/db/`):**
+   - Telemetry is never inserted row-by-row synchronously; packets enter `_batch_buffer` via `buffer_insert_telemetry()` and flush via `executemany` every `BATCH_FLUSH_INTERVAL_MS` (default 300ms) or `BATCH_BUFFER_MAX_SIZE` (default 50).
+   - Graceful degradation: if PostgreSQL is unreachable at startup, `get_pool()` returns `None` and real-time WebSocket streaming + in-memory processing continue running.
 
-### 2. High-Throughput PostgreSQL & asyncpg Ingestion
-- **Never perform per-packet synchronous SQL inserts.** Telemetry streams can reach 50-200Hz.
-- Use decoupled in-memory batch buffers:
-  ```python
-  # Push into buffer without blocking the serial / WebSocket loop
-  db.add_telemetry_packet(data)
-  ```
-- Periodically flush using multi-row batch execution (`executemany` or binary `copy_records_to_table`) every 250-300ms or when the buffer hits batch capacity (e.g., 50-100 items).
-- Maintain an `asyncpg.Pool` with tuned `min_size` (e.g. 2) and `max_size` (e.g. 10).
-- Load all database credentials from `.env` via `python-dotenv`.
+3. **Physical Protocol Ingestion (`backend/app/protocols/`):**
+   - `SerialManager`: non-blocking executor reads over PySerial (`115200` baud), strips `MESH_JSON:`, auto-reconnects every 2s on `SerialException` / `OSError`.
+   - `MqttManager`: `aiomqtt` async subscriber on `civic-aegis/poles/+/telemetry` and `telemetry/#`, exponential reconnect backoff, non-destructive `trigger_reconnect()` on config updates (`POST /api/mqtt/config`), and alert publishing (`QoS 1`).
+   - Zero mock generators in production runtimes.
 
-### 3. PySerial Fault Tolerance & Background Processing
-- PySerial calls are blocking I/O: run reading loops either in an `asyncio.to_thread` executor or inside a non-blocking asyncio task structure.
-- **Auto-Reconnection Loop:**
-  - Catch `serial.SerialException` and `OSError` without terminating the FastAPI server.
-  - Log warning, wait with a backoff (1-2 seconds), re-scan available ports, and attempt reconnect.
-  - Call `flushInput()` upon port opening to clear truncated or corrupted frames.
-- **Built-in Mock/Simulator Mode:**
-  - When no physical COM port is present or configured, automatically fall back to or allow toggling a synthetic telemetry generator to facilitate development, UI testing, and CI.
+4. **Pipeline Order (`ingest_packet` in `backend/main.py`):**
+   - `normalize_mesh_packet()` -> `PoleKalmanBank` (synchronized back to `packet["sensors"]`) -> `AnomalyDetectorBank` (EWMA + CUSUM) & `PoleIsolationForestBank` (`scikit-learn` `IsolationForest`) -> `MultiSensorFusionEngine` -> `record_alert_if_new()` -> `buffer_insert_telemetry()` & `ws_manager.broadcast()`.
 
-### 4. WebSocket Broadcasting
-- Maintain an active connection manager:
-  ```python
-  class ConnectionManager:
-      def __init__(self):
-          self.active_connections: list[WebSocket] = []
-  ```
-- Safely broadcast telemetry payloads to all connected WebSocket clients with `asyncio.gather(..., return_exceptions=True)`.
-- Prune dead/disconnected client sockets immediately to prevent memory leaks.
+## Common Development Commands
 
-### 5. Multi-Pole Normalization & Unified Sensor Schema
-- Normalizes diverse node packets (e.g. Ultrasonic + ZMPT on Pole 1, PZEM full-suite on Pole 2, DHT11 Gateway on Pole 3) into a single standard schema.
-- Sensors not present on a node are tagged with `status: "NOT_CONNECTED"` and numerical values as `null`.
-- Seamlessly strips `MESH_JSON:` header emitted by root gateways before JSON deserialization.
-
----
-
-## 📋 Common Development Commands
-
-- **Run backend independently (with hot reload):**
-  ```powershell
-  python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
-  ```
-- **Initialize Database Schema:**
-  ```powershell
-  python backend/init_postgres.py
-  ```
-- **Inspect API Documentation:**
-  - Swagger UI: `http://127.0.0.1:8000/docs`
-  - ReDoc: `http://127.0.0.1:8000/redoc`
-- **Inspect Logs:**
-  ```powershell
-  Get-Content .\logs\backend.log -Tail 50 -Wait
-  ```
+```powershell
+Push-Location backend
+python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+python -m pytest -v
+Pop-Location
+```

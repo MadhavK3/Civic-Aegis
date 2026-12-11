@@ -1,78 +1,29 @@
 ---
 name: ai-telemetry-assistant
 description: >-
-  Guidelines and specifications for the offline AI Telemetry Assistant in CIVIC-AEGIS.
-  Covers offline diagnostic reasoning, rule-engine hazard heuristics, WebSocket/database context
-  ingestion, prompt engineering for industrial IoT, and conversational drawer architecture.
+  Guidelines and specifications for the offline AI Telemetry Assistant in CIVIC-AEGIS (NIRIKSHA).
+  Covers async Ollama diagnostics, heuristic rule-engine fallback, live telemetry/alert context
+  injection, and dual UI integration (AiAssistantView and AiAssistantDrawer).
 ---
 
 # AI Telemetry Assistant Skill
 
-This skill documents the engineering guidelines, heuristics, and integration patterns for the offline **CIVIC-AEGIS AI Assistant** and diagnostic reasoning engine.
+Documents the engineering guidelines and integration patterns for the offline CIVIC-AEGIS AI Assistant and diagnostic engine.
 
----
-
-## 🏛️ System Role & Capabilities
+## System Role & Capabilities
 
 1. **Air-Gapped Operation Standard:**
-   - The AI Assistant operates completely offline without external cloud API dependencies.
-   - Core inference uses domain-specific heuristic engines (`backend/app/routers/ai_assistant.py`) and live PostgreSQL telemetry lookups.
-   - It supports optional plug-and-play local LLM inference engines (e.g., Ollama or local endpoint) configured in Settings.
+   - Runs completely offline without external cloud API dependencies.
+   - Primary inference uses local Ollama via `httpx.AsyncClient` (`backend/app/ai/ollama.py`), loading directives from `backend/app/prompts/ollama_system_prompt.md`.
+   - Falls back deterministically to `build_offline_ai_response` (`backend/app/ai/diagnostics.py`) when Ollama is unavailable.
 
-2. **Full Sensor Visibility:**
-   The AI Assistant has real-time awareness of all 10 unified sensor dimensions:
-   - **Water Electrification Potential:** Water probe voltage (>5.0V trigger).
-   - **Structural Inversion:** SW-520D tilt switch (`is_upright: false`).
-   - **Flood Inundation:** HC-SR04 ultrasonic water depth (>100cm flood line).
-   - **Power Grid Load:** PZEM-004T active voltage (V), current (mA), and power (W).
-   - **Ambient Environment:** DHT11 temperature (°C) and humidity (%).
-   - **Gas Array:** MQ-7 (CO), MQ-135 (Air Quality), MQ-136 (H₂S), MQ-2 (Combustible Gas).
+2. **Unified Telemetry Visibility:**
+   - Electrical: `ZMPT101B` water voltage probes (`>5.0V` trigger) and `PZEM-004T` AC voltage, current, active power, energy, frequency, and power factor.
+   - Structural & Flood: `HC-SR04` / `JSN-SR04T` ultrasonic water depth (`>100cm`), `SW-520D` tilt switch (`is_upright`), and `MPU6050` 6-axis IMU (`pitch`, `roll`, `tilt_angle >= 15 deg`).
+   - Environment & ML: `DHT11` ambient temperature (`>45C`) & humidity (`>85%`/`90%`), plus `scikit-learn` `IsolationForest` `anomaly_score` and `is_ml_anomaly`.
 
----
+## Architecture & Endpoints
 
-## ⚡ Architecture & Endpoints
-
-### 1. Backend REST Endpoint (`/api/ai/chat`)
-- **Method:** `POST`
-- **Request Body:**
-  ```json
-  {
-    "message": "Check if any poles have tilted",
-    "history": [{"role": "user", "content": "..."}],
-    "active_pole": 1
-  }
-  ```
-- **Response Body:**
-  ```json
-  {
-    "reply": "### 📐 Structural Pole Orientation Status\n...",
-    "context_summary": {
-      "active_poles": [1, 2, 3],
-      "unresolved_alerts_count": 0,
-      "evaluated_at": 1726058000.0
-    },
-    "timestamp": 1726058000.0
-  }
-  ```
-
-### 2. Frontend Dual Integration
-1. **Dedicated View (`activeView === 'ai'`):**
-   - Implemented in `AiAssistantView.tsx`.
-   - Full conversational interface with suggested quick prompts, synchronized health ribbons, and markdown rendering.
-2. **Global Corner Drawer (`AiAssistantDrawer.tsx`):**
-   - Triggered via the **AI Assistant** button in `Header.tsx` (top-right corner).
-   - Accessible from *any view* (Dashboard, Live Map, Fleet, Compare, History, Reports, Settings).
-   - Features a **Live Sensor Telemetry Ribbon** inspecting real-time metrics for any pole and providing a direct "Go to Pole" shortcut.
-
----
-
-## 🛠️ Heuristic & Diagnostic Rules
-
-- **Electrocution Hazard:** When voltage > 5.0V on Pole 1 water probe, declare immediate lethal risk and verify lockout relay.
-- **Structural Tilt:** When `is_upright === false`, report pole down, trigger structural inspection, and locate geographic coordinates.
-- **Flood Warning:** When water depth > 100cm, report street inundation and water height trend.
-- **Gas Safety Thresholds:**
-  - MQ-7 (Carbon Monoxide): > 50 ppm
-  - MQ-135 (Air Quality / NH₃): > 150 ppm
-  - MQ-136 (Hydrogen Sulfide Sewer Gas): > 15 ppm
-  - MQ-2 (Combustible Gas & Smoke): > 300 ppm
+- `POST /api/ai/chat`: Accepts `{ message, history, active_pole }`, injects latest pole snapshots and active `OPEN` alerts (`UNRESOLVED`, `ASSIGNED`, `IN_PROGRESS`), queries Ollama asynchronously, and archives Q&A logs to Markdown (`backend/data/ai_logs/`).
+- `GET /api/ai/welcome`, `GET /api/ai/config`, `POST /api/ai/config`.
+- Frontend integrations: `frontend/src/components/views/AiAssistantView.tsx` and global corner drawer `frontend/src/components/AiAssistantDrawer.tsx`.
