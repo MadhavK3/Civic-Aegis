@@ -62,9 +62,6 @@ class PoleKalmanBank:
             if sensor_name == "water_depth":
                 # Ultrasonic sensor has discrete jitter & surface waves
                 self.filters[key] = SingleStateKalmanFilter(process_variance=0.05, measurement_variance=2.0)
-            elif "mq" in sensor_name:
-                # Chemical gas sensors have slow drift and ADC noise
-                self.filters[key] = SingleStateKalmanFilter(process_variance=0.01, measurement_variance=0.8)
             elif sensor_name in ("voltage", "current_ma"):
                 # Fast response electrical telemetry
                 self.filters[key] = SingleStateKalmanFilter(process_variance=0.1, measurement_variance=0.2)

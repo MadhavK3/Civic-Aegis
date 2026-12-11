@@ -30,6 +30,7 @@ class MqttManager:
         self.last_error = ""
         self.seq = 1
         self.client: Optional[aiomqtt.Client] = None
+        self._session_task: Optional[asyncio.Task] = None
 
     def get_status(self) -> Dict[str, Any]:
         """Returns current operational status of the MQTT client."""
@@ -40,8 +41,31 @@ class MqttManager:
             "port": self.port,
             "topic": self.topic,
             "client_id": self.client_id,
-            "last_error": self.last_error
+            "last_error": self.last_error,
         }
+
+    async def _run_session(self):
+        async with aiomqtt.Client(
+            hostname=self.host,
+            port=self.port,
+            username=self.username,
+            password=self.password,
+            identifier=self.client_id,
+            timeout=5.0,
+        ) as client:
+            self.client = client
+            self.is_connected = True
+            self.last_error = ""
+            logger.info(f"Connected to MQTT broker [{self.host}:{self.port}]. Subscribing to '{self.topic}'...")
+
+            await client.subscribe(self.topic)
+            if self.topic != "telemetry/#":
+                await client.subscribe("telemetry/#")
+
+            async for message in client.messages:
+                if not self.is_running:
+                    break
+                await self._process_message(message)
 
     async def run_loop(self):
         """Asynchronous subscription loop with automatic reconnection."""
@@ -55,30 +79,16 @@ class MqttManager:
         reconnect_interval = 2.0
         while self.is_running:
             try:
-                async with aiomqtt.Client(
-                    hostname=self.host,
-                    port=self.port,
-                    username=self.username,
-                    password=self.password,
-                    identifier=self.client_id,
-                    timeout=5.0
-                ) as client:
-                    self.client = client
-                    self.is_connected = True
-                    self.last_error = ""
-                    reconnect_interval = 2.0
-                    logger.info(f"Connected to MQTT broker [{self.host}:{self.port}]. Subscribing to '{self.topic}'...")
-
-                    await client.subscribe(self.topic)
-                    # Also subscribe to root telemetry topic if distinct
-                    if self.topic != "telemetry/#":
-                        await client.subscribe("telemetry/#")
-
-                    async for message in client.messages:
-                        if not self.is_running:
-                            break
-                        await self._process_message(message)
-
+                self._session_task = asyncio.create_task(self._run_session())
+                await self._session_task
+                reconnect_interval = 2.0
+            except asyncio.CancelledError:
+                self.is_connected = False
+                self.client = None
+                if not self.is_running:
+                    break
+                logger.info("MQTT session reconnecting with updated configuration...")
+                reconnect_interval = 2.0
             except (aiomqtt.MqttError, OSError) as e:
                 self.is_connected = False
                 self.client = None
@@ -92,6 +102,15 @@ class MqttManager:
                 self.last_error = str(e)
                 logger.error(f"Unexpected MQTT worker error: {e}")
                 await asyncio.sleep(5.0)
+            finally:
+                self._session_task = None
+
+    def trigger_reconnect(self):
+        """Cancels the active broker session so run_loop immediately reconnects with updated settings."""
+        self.is_connected = False
+        self.client = None
+        if self._session_task and not self._session_task.done():
+            self._session_task.cancel()
 
     async def _process_message(self, message: aiomqtt.Message):
         """Decodes raw MQTT payload and routes through packet normalizer."""
@@ -104,7 +123,6 @@ class MqttManager:
             if not isinstance(data, dict):
                 return
 
-            # Extract pole_id from topic if not present in body (e.g. civic-aegis/poles/2/telemetry)
             topic_str = str(message.topic)
             if "pole_id" not in data and "poles/" in topic_str:
                 parts = topic_str.split("/")
@@ -140,3 +158,5 @@ class MqttManager:
         self.is_running = False
         self.is_connected = False
         self.client = None
+        if self._session_task and not self._session_task.done():
+            self._session_task.cancel()

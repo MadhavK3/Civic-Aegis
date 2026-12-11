@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState, PersistentAlert } from '../../types/telemetry';
 import type { DashboardCardConfig } from '../../types/dashboard';
-import { DEFAULT_DASHBOARD_CARDS, AVAILABLE_CHARTS } from '../../constants/dashboardDefaults';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from '../../constants/gasThresholds';
+import { DEFAULT_DASHBOARD_CARDS, AVAILABLE_CHARTS, AVAILABLE_METRICS } from '../../constants/dashboardDefaults';
+import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { TelemetryChart } from '../charts/TelemetryChart';
 import { AddCardModal } from './AddCardModal';
 import { DashboardMapCard } from './DashboardMapCard';
@@ -26,7 +26,7 @@ interface CustomizableDashboardProps {
   poleStateMap: Record<PoleId, PoleState>;
   selectedLatest: TelemetryPacket | null;
   selectedState: PoleState;
-  gasThresholds?: Partial<GasThresholdConfig>;
+  envThresholds?: Partial<EnvironmentThresholdConfig>;
   onNavigateToMap?: () => void;
   persistentAlerts?: PersistentAlert[];
 }
@@ -45,11 +45,14 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
   poleStateMap,
   selectedLatest,
   selectedState,
-  gasThresholds: customGasThresholds,
+  envThresholds: customEnvThresholds,
   onNavigateToMap,
   persistentAlerts: _persistentAlerts = []
 }) => {
-  const gasThresholds = { ...DEFAULT_GAS_THRESHOLDS, ...customGasThresholds };
+  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
+
+  const validMetricKeys = new Set(AVAILABLE_METRICS.map((m) => m.key));
+  const validChartKeys = new Set(AVAILABLE_CHARTS.map((c) => c.key));
 
   // Load layout from localStorage or fallback to defaults
   const [cards, setCards] = useState<DashboardCardConfig[]>(() => {
@@ -58,7 +61,10 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          const valid = parsed.filter((c: DashboardCardConfig) =>
+            c.type === 'metric' ? c.metricKey && validMetricKeys.has(c.metricKey) : c.chartKey && validChartKeys.has(c.chartKey)
+          );
+          if (valid.length > 0) return valid;
         }
       }
     } catch (e) {
@@ -196,7 +202,7 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
         latestPole2={latestPole2}
         latestPole3={latestPole3}
         poleStateMap={poleStateMap}
-        gasThresholds={gasThresholds}
+        envThresholds={envThresholds}
         onJumpToPole={handleToggleAllToPole}
       />
 
@@ -271,7 +277,7 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
                   card={card}
                   index={idx}
                   latest={activeLatest()}
-                  gasThresholds={gasThresholds}
+                  envThresholds={envThresholds}
                   onRemoveCard={handleRemoveCard}
                   isDragging={draggedCardIndex === idx}
                 />

@@ -20,15 +20,15 @@ const QUICK_PROMPTS = [
   "Diagnose current system health across all poles",
   "Are there any high voltage or electrocution risks?",
   "What is the current water submersion depth on Pole 1?",
-  "Inspect gas and toxic chemical sensor levels",
+  "Check ambient temperature, humidity, and Isolation Forest anomalies",
   "Check if any poles have collapsed or tilted",
-  "Summarize all active alerts and warnings"
+  "Summarize all open alerts and field assignments"
 ];
 
 const DEFAULT_WELCOME_MSG: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: "Hello! I am your **CIVIC-AEGIS Telemetry & Safety AI Assistant**.\n\nI continuously monitor real-time telemetry from **Pole 1** (Flood & Tilt), **Pole 2** (Power Grid), and **Pole 3** (Master Hub & Air Quality). You can ask me to run health checks, interpret sensor readings, assess safety risks, or explain hardware protocols.",
+  content: "Hello! I am your **CIVIC-AEGIS Telemetry & Safety AI Assistant**.\n\nI continuously monitor real-time telemetry from **Pole 1** (Flood & Tilt), **Pole 2** (Power Grid), and **Pole 3** (Gateway Hub, DHT11 Thermal/Humidity & 6-Axis IMU). Ask me to inspect sensor health, assess electrocution risk, or review Isolation Forest anomaly scores.",
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 };
 

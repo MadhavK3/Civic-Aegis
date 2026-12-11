@@ -20,6 +20,8 @@ from .telemetry_repo import (
 from .alerts_repo import (
     record_alert_if_new,
     get_alerts,
+    assign_alert,
+    update_alert_status,
     resolve_alert,
     resolve_multiple_alerts,
     resolve_all_alerts,
@@ -42,6 +44,8 @@ __all__ = [
     "clear_telemetry",
     "record_alert_if_new",
     "get_alerts",
+    "assign_alert",
+    "update_alert_status",
     "resolve_alert",
     "resolve_multiple_alerts",
     "resolve_all_alerts",

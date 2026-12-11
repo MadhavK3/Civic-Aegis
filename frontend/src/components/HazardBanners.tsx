@@ -1,7 +1,7 @@
 import React from 'react';
-import { AlertTriangle, WifiOff, Waves, Thermometer, Droplets, Wind } from 'lucide-react';
+import { AlertTriangle, WifiOff, Waves, Thermometer, Droplets } from 'lucide-react';
 import type { PoleId, PoleState } from '../types/telemetry';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from '../constants/gasThresholds';
+import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../constants/environmentThresholds';
 
 interface HazardBannersProps {
   downPoles: PoleId[];
@@ -12,10 +12,7 @@ interface HazardBannersProps {
   floodHazardPoles: PoleId[];
   tempHazardPoles: PoleId[];
   humidityHazardPoles: PoleId[];
-  mq7HazardPoles: PoleId[];
-  mq135HazardPoles: PoleId[];
-  mq136HazardPoles: PoleId[];
-  gasThresholds?: Partial<GasThresholdConfig>;
+  envThresholds?: Partial<EnvironmentThresholdConfig>;
 }
 
 export const HazardBanners: React.FC<HazardBannersProps> = ({
@@ -27,12 +24,9 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
   floodHazardPoles,
   tempHazardPoles,
   humidityHazardPoles,
-  mq7HazardPoles,
-  mq135HazardPoles,
-  mq136HazardPoles,
-  gasThresholds: customGasThresholds
+  envThresholds: customEnvThresholds
 }) => {
-  const gasThresholds = { ...DEFAULT_GAS_THRESHOLDS, ...customGasThresholds };
+  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
   return (
     <>
       {/* Global Pole Down (Tilt) Critical Alert */}
@@ -282,7 +276,7 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
                 Thermal Warning Alert: {tempHazardPoles.map((id) => `Pole ${id}`).join(', ')}
               </strong>
               <p style={{ fontSize: '12px', color: '#c2410c', marginTop: '2px' }}>
-                Ambient thermal sensor reading exceeds {gasThresholds.temp}°C threshold. Possible enclosure overheating or heatwave.
+                Ambient thermal sensor reading exceeds {envThresholds.temp}°C threshold. Possible enclosure overheating or heatwave.
               </p>
             </div>
           </div>
@@ -331,7 +325,7 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
                 High Atmospheric Humidity Alert: {humidityHazardPoles.map((id) => `Pole ${id}`).join(', ')}
               </strong>
               <p style={{ fontSize: '12px', color: '#15803d', marginTop: '2px' }}>
-                Relative humidity reading exceeds {gasThresholds.humidity}% threshold. Condensation risk for electronics.
+                Relative humidity reading exceeds {envThresholds.humidity}% threshold. Condensation risk for electronics.
               </p>
             </div>
           </div>
@@ -358,152 +352,6 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
         </div>
       )}
 
-      {/* Normal Sensor Hazard Alerts: Carbon Monoxide (> 50 ppm) */}
-      {mq7HazardPoles.length > 0 && (
-        <div style={{
-          backgroundColor: '#fff7ed',
-          border: '1px solid #fed7aa',
-          borderLeft: '5px solid #ea580c',
-          borderRadius: '8px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Wind style={{ width: '22px', height: '22px', color: '#ea580c', flexShrink: 0 }} />
-            <div>
-              <strong style={{ fontSize: '14px', color: '#9a3412' }}>
-                Toxic Gas Warning: High Carbon Monoxide Concentration on {mq7HazardPoles.map((id) => `Pole ${id}`).join(', ')}
-              </strong>
-              <p style={{ fontSize: '12px', color: '#c2410c', marginTop: '2px' }}>
-                Carbon monoxide concentration exceeds {gasThresholds.mq7} ppm safety threshold. Immediate ventilation recommended.
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {mq7HazardPoles.map((poleId) => (
-              <button
-                key={poleId}
-                onClick={() => setActivePoleTab(poleId)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #fdba74',
-                  color: '#ea580c'
-                }}
-              >
-                View Pole {poleId}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Normal Sensor Hazard Alerts: Air Quality (> 150 ppm) */}
-      {mq135HazardPoles.length > 0 && (
-        <div style={{
-          backgroundColor: '#faf5ff',
-          border: '1px solid #e9d5ff',
-          borderLeft: '5px solid #9333ea',
-          borderRadius: '8px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Wind style={{ width: '22px', height: '22px', color: '#9333ea', flexShrink: 0 }} />
-            <div>
-              <strong style={{ fontSize: '14px', color: '#6b21a8' }}>
-                Air Quality Warning: High Pollutant Concentration on {mq135HazardPoles.map((id) => `Pole ${id}`).join(', ')}
-              </strong>
-              <p style={{ fontSize: '12px', color: '#7e22ce', marginTop: '2px' }}>
-                Air pollution & harmful gas levels exceed {gasThresholds.mq135} ppm baseline threshold.
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {mq135HazardPoles.map((poleId) => (
-              <button
-                key={poleId}
-                onClick={() => setActivePoleTab(poleId)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #d8b4fe',
-                  color: '#9333ea'
-                }}
-              >
-                View Pole {poleId}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Normal Sensor Hazard Alerts: Sewage Gas (> 15 ppm) */}
-      {mq136HazardPoles.length > 0 && (
-        <div style={{
-          backgroundColor: '#fef2f2',
-          border: '1px solid #fecaca',
-          borderLeft: '5px solid #dc2626',
-          borderRadius: '8px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Wind style={{ width: '22px', height: '22px', color: '#dc2626', flexShrink: 0 }} />
-            <div>
-              <strong style={{ fontSize: '14px', color: '#991b1b' }}>
-                Sewage Gas Warning: Toxic Sewage Gas Detected on {mq136HazardPoles.map((id) => `Pole ${id}`).join(', ')}
-              </strong>
-              <p style={{ fontSize: '12px', color: '#b91c1c', marginTop: '2px' }}>
-                Sewage gas accumulation exceeds {gasThresholds.mq136} ppm danger limit. High toxicity risk.
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {mq136HazardPoles.map((poleId) => (
-              <button
-                key={poleId}
-                onClick={() => setActivePoleTab(poleId)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #fca5a5',
-                  color: '#dc2626'
-                }}
-              >
-                View Pole {poleId}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </>
   );
 };

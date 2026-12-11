@@ -21,13 +21,14 @@ def create_mqtt_router(mqtt_mgr):
 
     @router.post("/config")
     async def configure_mqtt(config: MqttConfigRequest):
-        """Updates MQTT client configuration and triggers reconnection."""
+        """Updates MQTT client configuration and triggers immediate reconnection."""
         mqtt_mgr.host = config.host
         mqtt_mgr.port = config.port
         mqtt_mgr.topic = config.topic
         mqtt_mgr.username = config.username
         mqtt_mgr.password = config.password
-        mqtt_mgr.stop()
+        mqtt_mgr.is_enabled = True
+        mqtt_mgr.trigger_reconnect()
         return {"status": "success", "message": f"MQTT target set to {config.host}:{config.port}"}
 
     return router

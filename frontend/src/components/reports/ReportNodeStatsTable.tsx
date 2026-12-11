@@ -10,15 +10,15 @@ export interface MetricStat {
 export interface PoleStatSummary {
   sample_count: number;
   tilt_incidents: number;
+  ml_anomalies?: number;
+  max_anomaly_score?: number | null;
   temperature: MetricStat;
   humidity: MetricStat;
   water_depth: MetricStat;
   voltage: MetricStat;
   current_ma: MetricStat;
   power: MetricStat;
-  mq7: MetricStat;
-  mq135: MetricStat;
-  mq136: MetricStat;
+  tilt_angle?: MetricStat;
 }
 
 interface ReportNodeStatsTableProps {

@@ -8,7 +8,6 @@ from typing import Dict, Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# Ensure backend root is in python path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.core.config import settings
@@ -20,7 +19,12 @@ from app.db import (
     record_alert_if_new,
 )
 from app.protocols import SerialManager, MqttManager
-from app.analytics import PoleKalmanBank, AnomalyDetectorBank, MultiSensorFusionEngine
+from app.analytics import (
+    PoleKalmanBank,
+    AnomalyDetectorBank,
+    PoleIsolationForestBank,
+    MultiSensorFusionEngine,
+)
 from app.connection_manager import ws_manager
 from app.routers import (
     create_ports_router,
@@ -34,28 +38,47 @@ from app.routers import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("main")
 
-# Analytics engines
 kalman_bank = PoleKalmanBank()
 anomaly_bank = AnomalyDetectorBank()
+isolation_forest_bank = PoleIsolationForestBank()
 fusion_engine = MultiSensorFusionEngine()
 
 
+def _apply_kalman_and_sync_sensors(pole_id: int, packet: Dict[str, Any]):
+    """Smooths raw analog readings with Kalman filters and keeps sensors dict synchronized."""
+    sensors = packet.get("sensors")
+    for pkt_key, sensor_key in (
+        ("water_depth", "water_depth"),
+        ("temperature", "temperature"),
+        ("voltage", "voltage"),
+        ("current_ma", "current"),
+    ):
+        filtered = kalman_bank.filter_value(pole_id, pkt_key, packet.get(pkt_key))
+        packet[pkt_key] = filtered
+        if isinstance(sensors, dict) and isinstance(sensors.get(sensor_key), dict):
+            if filtered is not None:
+                sensors[sensor_key]["val"] = filtered
+
+
 async def ingest_packet(packet: Dict[str, Any]):
-    """Decoupled ingestion pipeline: Kalman filtering -> Anomaly detection -> Hazard fusion -> DB & WS."""
+    """Decoupled ingestion pipeline: Kalman -> EWMA/CUSUM & IsolationForest -> Fusion -> DB & WS."""
     try:
         pole_id = int(packet.get("pole_id", 1))
 
-        # 1. Kalman signal smoothing for analog sensors
-        packet["water_depth"] = kalman_bank.filter_value(pole_id, "water_depth", packet.get("water_depth"))
-        packet["temperature"] = kalman_bank.filter_value(pole_id, "temperature", packet.get("temperature"))
-        packet["voltage"] = kalman_bank.filter_value(pole_id, "voltage", packet.get("voltage"))
+        # 1. Kalman signal smoothing synchronized to both top-level and sensors map
+        _apply_kalman_and_sync_sensors(pole_id, packet)
 
         # 2. Streaming statistical anomaly evaluation (EWMA & CUSUM)
         v_diag = anomaly_bank.analyze_sensor(pole_id, "voltage", packet.get("voltage"))
         if v_diag["is_anomaly"]:
             packet["voltage_anomaly"] = v_diag
 
-        # 3. Multi-sensor hazard fusion (Electrocution Risk, Fire Index, Tilt debounce)
+        # 3. Unsupervised multivariate anomaly scoring (scikit-learn IsolationForest)
+        ml_diag = isolation_forest_bank.score_packet(pole_id, packet)
+        packet["anomaly_score"] = ml_diag["anomaly_score"]
+        packet["is_ml_anomaly"] = ml_diag["is_anomaly"]
+
+        # 4. Multi-sensor hazard fusion (Electrocution Risk, Thermal/Flood thresholds, Tilt debounce)
         hazards = fusion_engine.evaluate_hazards(packet)
         for h in hazards:
             new_alert = await record_alert_if_new(
@@ -65,13 +88,13 @@ async def ingest_packet(packet: Dict[str, Any]):
                 title=h["title"],
                 description=h["description"],
                 trigger_value=h.get("trigger_value"),
-                unit=h.get("unit", "")
+                unit=h.get("unit", ""),
             )
             if new_alert:
                 await ws_manager.broadcast({"type": "NEW_ALERT", "alert": new_alert})
                 await mqtt_mgr.publish_alert(new_alert)
 
-        # 4. Asynchronous database buffering and WebSocket broadcast
+        # 5. Asynchronous database buffering and WebSocket broadcast
         await buffer_insert_telemetry(packet)
         await ws_manager.broadcast(packet)
 
@@ -79,7 +102,6 @@ async def ingest_packet(packet: Dict[str, Any]):
         logger.error(f"Error processing telemetry packet: {e}")
 
 
-# Protocol managers
 serial_mgr = SerialManager(broadcast_callback=ingest_packet)
 mqtt_mgr = MqttManager(broadcast_callback=ingest_packet)
 
@@ -101,12 +123,12 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    logger.info("Gracefully shutting down services...")
+    logger.info("Shutting down ingestion loops and flushing pending buffers...")
     serial_mgr.stop()
     mqtt_mgr.stop()
-    for t in (serial_task, mqtt_task, flush_task):
-        if t:
-            t.cancel()
+    for task in (flush_task, serial_task, mqtt_task):
+        if task:
+            task.cancel()
     await close_db()
 
 
@@ -120,7 +142,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register modular routers
 app.include_router(create_ports_router(serial_mgr))
 app.include_router(create_mqtt_router(mqtt_mgr))
 app.include_router(create_telemetry_router(serial_mgr))

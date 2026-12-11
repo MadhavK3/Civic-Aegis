@@ -27,35 +27,34 @@ def create_ai_assistant_router():
                 if p_id and p_id not in latest_by_pole:
                     latest_by_pole[p_id] = r
 
-            active_alerts = await get_alerts(status="UNRESOLVED", limit=20)
+            active_alerts = await get_alerts(status="OPEN", limit=20)
             stats = await get_telemetry_stats()
 
-            # 1. Attempt local Ollama inference
-            reply_text = query_ollama(
+            reply_text = await query_ollama(
                 prompt=req.message,
                 history=req.history or [],
                 latest_by_pole=latest_by_pole,
-                active_alerts=active_alerts
+                active_alerts=active_alerts,
+                active_pole=req.active_pole,
             )
 
             source = f"Ollama ({get_ollama_model()})"
             if not reply_text:
-                # 2. Fallback to heuristic diagnostic engine
                 source = "Offline Heuristic Rule Engine"
                 reply_text = build_offline_ai_response(
                     query=req.message,
                     latest_by_pole=latest_by_pole,
                     active_alerts=active_alerts,
-                    stats_data=stats
+                    stats_data=stats,
+                    active_pole=req.active_pole,
                 )
 
-            # 3. Log to audit markdown file
             save_chat_to_markdown(
                 user_message=req.message,
                 ai_reply=reply_text,
                 source=source,
                 latest_by_pole=latest_by_pole,
-                active_alerts_count=len(active_alerts)
+                active_alerts_count=len(active_alerts),
             )
 
             return ChatResponse(
@@ -64,24 +63,24 @@ def create_ai_assistant_router():
                     "engine": source,
                     "active_poles": list(latest_by_pole.keys()),
                     "active_alerts_count": len(active_alerts),
-                    "total_telemetry_records": stats.get("sample_count", 0)
+                    "total_telemetry_records": stats.get("sample_count", 0),
                 },
-                timestamp=time.time()
+                timestamp=time.time(),
             )
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Diagnostic error: {e}")
 
     @router.get("/welcome")
     async def get_welcome_message():
-        active_alerts = await get_alerts(status="UNRESOLVED", limit=10)
+        active_alerts = await get_alerts(status="OPEN", limit=10)
         return {
             "message": (
-                "Hello Operator! I am **CIVIC-AEGIS AI**, actively monitoring Poles 1, 2, and 3 "
-                f"({len(active_alerts)} active alerts). Ask me to assess system health, inspect "
-                "hazard thresholds, or identify equipment requiring field maintenance."
+                "Hello Operator! I am **CIVIC-AEGIS AI**, monitoring Poles 1, 2, and 3 "
+                f"({len(active_alerts)} open alerts). Ask me to inspect electrical safety, "
+                "water depth, thermal conditions, tilt kinematics, or Isolation Forest anomaly scores."
             ),
             "source": "Offline Heuristic Rule Engine",
-            "timestamp": time.time()
+            "timestamp": time.time(),
         }
 
     @router.get("/config")

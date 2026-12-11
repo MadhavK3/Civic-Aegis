@@ -197,8 +197,7 @@ function Start-Services {
     Write-Host "---------------------------------------------------------" -ForegroundColor Green
     Write-Host "To STOP all services:        .\manage.ps1 stop" -ForegroundColor Cyan
     Write-Host "To VIEW live backend logs:   .\manage.ps1 logs" -ForegroundColor Cyan
-    Write-Host "To START with mock stream:   .\manage.ps1 start mock" -ForegroundColor Cyan
-    Write-Host "To START in debug mode:      .\manage.ps1 debug [mock]" -ForegroundColor Cyan
+    Write-Host "To START in debug mode:      .\manage.ps1 debug" -ForegroundColor Cyan
     Write-Host "To SEE all commands:         .\manage.ps1 help`n" -ForegroundColor Cyan
 }
 

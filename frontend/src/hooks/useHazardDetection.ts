@@ -1,15 +1,17 @@
 import { useState, useEffect } from 'react';
 import type { TelemetryPacket, PoleId, PoleState } from '../types/telemetry';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from '../constants/gasThresholds';
+import {
+  DEFAULT_ENVIRONMENT_THRESHOLDS,
+  type EnvironmentThresholdConfig,
+} from '../constants/environmentThresholds';
 
 export function useHazardDetection(
   latestPole1: TelemetryPacket | null,
   latestPole2: TelemetryPacket | null,
   latestPole3: TelemetryPacket | null,
-  customGasThresholds?: Partial<GasThresholdConfig>
+  customEnvThresholds?: Partial<EnvironmentThresholdConfig>
 ) {
-  const gasThresholds = { ...DEFAULT_GAS_THRESHOLDS, ...customGasThresholds };
-  // 1-second interval to keep time-since-last-packet fresh
+  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
   const [currentTimeSec, setCurrentTimeSec] = useState<number>(Date.now() / 1000);
 
   useEffect(() => {
@@ -33,68 +35,42 @@ export function useHazardDetection(
     3: getPoleState(latestPole3),
   };
 
+  const getPacket = (id: PoleId) =>
+    id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
+
   const downPoles = ([1, 2, 3] as const).filter((id) => poleStateMap[id].isDown);
   const offlinePoles = ([1, 2, 3] as const).filter((id) => poleStateMap[id].isOffline);
 
-  // 1. Water Voltage Leak: Two probes in water measure voltage > 5.0V (Electrification Hazard on active poles)
   const voltageHazardPoles = ([1, 2, 3] as const).filter((id) => {
     if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
+    const pkt = getPacket(id);
     return pkt && pkt.voltage !== null && pkt.voltage !== undefined && pkt.voltage > 5.0;
   });
 
   const isVoltageEmergency = voltageHazardPoles.length > 0;
 
-  // 2. Flood Hazard: Water Depth > 100cm (on active poles)
   const floodHazardPoles = ([1, 2, 3] as const).filter((id) => {
     if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
+    const pkt = getPacket(id);
     return pkt && pkt.water_depth !== null && pkt.water_depth !== undefined && pkt.water_depth > 100.0;
   });
 
-  // 3. High Temperature Hazards (on active poles):
-  // Fire Outbreak / Extreme Thermal Hazard (>= 60°C)
-  const fireHazardPoles = ([1, 2, 3] as const).filter((id) => {
-    if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
-    return pkt && pkt.temperature !== null && pkt.temperature !== undefined && pkt.temperature >= 60.0;
-  });
-  const isFireEmergency = fireHazardPoles.length > 0;
-
-  // Standard Thermal Warning (> temp threshold, default 45°C)
   const tempHazardPoles = ([1, 2, 3] as const).filter((id) => {
     if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
-    return pkt && pkt.temperature !== null && pkt.temperature !== undefined && pkt.temperature > gasThresholds.temp;
+    const pkt = getPacket(id);
+    return pkt && pkt.temperature !== null && pkt.temperature !== undefined && pkt.temperature > envThresholds.temp;
   });
 
-  // 4. High Humidity Hazard: Humidity > humidity threshold (default 85%)
   const humidityHazardPoles = ([1, 2, 3] as const).filter((id) => {
     if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
-    return pkt && pkt.humidity !== null && pkt.humidity !== undefined && pkt.humidity > gasThresholds.humidity;
+    const pkt = getPacket(id);
+    return pkt && pkt.humidity !== null && pkt.humidity !== undefined && pkt.humidity > envThresholds.humidity;
   });
 
-  // 5. Toxic Gas Hazards with distinct thresholds for each gas (on active poles)
-  // MQ-7: Carbon Monoxide (> 50 ppm default)
-  const mq7HazardPoles = ([1, 2, 3] as const).filter((id) => {
+  const mlAnomalyPoles = ([1, 2, 3] as const).filter((id) => {
     if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
-    return pkt && pkt.mq7 !== null && pkt.mq7 !== undefined && pkt.mq7 > gasThresholds.mq7;
-  });
-
-  // MQ-135: Air Quality / Pollutants (> 150 ppm default)
-  const mq135HazardPoles = ([1, 2, 3] as const).filter((id) => {
-    if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
-    return pkt && pkt.mq135 !== null && pkt.mq135 !== undefined && pkt.mq135 > gasThresholds.mq135;
-  });
-
-  // MQ-136: Sewage Gas / H2S (> 15 ppm default)
-  const mq136HazardPoles = ([1, 2, 3] as const).filter((id) => {
-    if (poleStateMap[id].isOffline) return false;
-    const pkt = id === 1 ? latestPole1 : id === 2 ? latestPole2 : latestPole3;
-    return pkt && pkt.mq136 !== null && pkt.mq136 !== undefined && pkt.mq136 > gasThresholds.mq136;
+    const pkt = getPacket(id);
+    return pkt?.is_ml_anomaly === true;
   });
 
   return {
@@ -105,11 +81,7 @@ export function useHazardDetection(
     isVoltageEmergency,
     floodHazardPoles,
     tempHazardPoles,
-    fireHazardPoles,
-    isFireEmergency,
     humidityHazardPoles,
-    mq7HazardPoles,
-    mq135HazardPoles,
-    mq136HazardPoles
+    mlAnomalyPoles,
   };
 }

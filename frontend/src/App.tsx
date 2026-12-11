@@ -8,7 +8,6 @@ import { Sidebar, type ActiveView } from './components/Sidebar';
 import { Header } from './components/Header';
 import { CustomizableDashboard } from './components/dashboard/CustomizableDashboard';
 import { VoltageEmergencyModal } from './components/modals/VoltageEmergencyModal';
-import { FireEmergencyModal } from './components/modals/FireEmergencyModal';
 import { SettingsView } from './components/views/SettingsView';
 import { FleetNodesView } from './components/views/FleetNodesView';
 import { AlertsHistoryView } from './components/views/AlertsHistoryView';
@@ -18,7 +17,7 @@ import { ReportsView } from './components/views/ReportsView';
 import { HistoryView } from './components/views/HistoryView';
 import { AiAssistantView } from './components/views/AiAssistantView';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from './constants/gasThresholds';
+import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from './constants/environmentThresholds';
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('dashboard');
@@ -29,40 +28,39 @@ export default function App() {
   const [historicalData, setHistoricalData] = useState<TelemetryPacket[]>([]);
   const [, setIsLoadingHistory] = useState<boolean>(false);
 
-  // Gas thresholds configured per gas (MQ-7, MQ-135, MQ-136, MQ-2)
-  const [gasThresholds, setGasThresholds] = useState<GasThresholdConfig>(() => {
+  const [envThresholds, setEnvThresholds] = useState<EnvironmentThresholdConfig>(() => {
     try {
-      const saved = localStorage.getItem('iot_gas_thresholds');
+      const saved = localStorage.getItem('iot_env_thresholds');
       if (saved) {
-        return { ...DEFAULT_GAS_THRESHOLDS, ...JSON.parse(saved) };
+        return { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...JSON.parse(saved) };
       }
     } catch {
       // fallback
     }
-    return DEFAULT_GAS_THRESHOLDS;
+    return DEFAULT_ENVIRONMENT_THRESHOLDS;
   });
 
-  const handleUpdateGasThresholds = (newThresholds: GasThresholdConfig) => {
-    setGasThresholds(newThresholds);
+  const handleUpdateEnvThresholds = (newThresholds: EnvironmentThresholdConfig) => {
+    setEnvThresholds(newThresholds);
     try {
-      localStorage.setItem('iot_gas_thresholds', JSON.stringify(newThresholds));
+      localStorage.setItem('iot_env_thresholds', JSON.stringify(newThresholds));
     } catch {
       // ignore
     }
   };
 
-  // High Voltage & Fire Emergency Modal & Sound Alert State
+  // High Voltage Emergency Modal & Sound Alert State
   const [voltageAlertDismissed, setVoltageAlertDismissed] = useState<boolean>(false);
-  const [fireAlertDismissed, setFireAlertDismissed] = useState<boolean>(false);
   const [audioMuted, setAudioMuted] = useState<boolean>(false);
 
-  // Persistent PostgreSQL alerts hook
   const {
     alerts: persistentAlerts,
     unresolvedAlerts,
     unresolvedCount,
     isLoading: isLoadingAlerts,
     fetchAlerts: refreshAlerts,
+    assignAlert,
+    updateAlertStatus,
     resolveAlert,
     resolveSelectedAlerts,
     resolveAllAlerts,
@@ -87,7 +85,6 @@ export default function App() {
     handleResetData
   } = useWebSocketTelemetry(handleWsAlertEvent);
 
-  // Multi-pole hazard and pole status detection hook with distinct gas thresholds
   const {
     poleStateMap,
     downPoles,
@@ -96,25 +93,16 @@ export default function App() {
     isVoltageEmergency,
     floodHazardPoles,
     tempHazardPoles,
-    fireHazardPoles,
-    isFireEmergency,
     humidityHazardPoles,
-    mq7HazardPoles,
-    mq135HazardPoles,
-    mq136HazardPoles
-  } = useHazardDetection(latestPole1, latestPole2, latestPole3, gasThresholds);
+    mlAnomalyPoles
+  } = useHazardDetection(latestPole1, latestPole2, latestPole3, envThresholds);
 
-  // Effective emergencies are derived purely from real sensor telemetry
   const isEffectiveVoltageEmergency = isVoltageEmergency;
-  const isEffectiveFireEmergency = isFireEmergency;
 
   // Synthesized emergency audio hook
   const { startAlarm, stopAlarm } = useEmergencyAudio(audioMuted);
 
-  // Sound loop trigger whenever a voltage emergency OR fire emergency is active and not dismissed
-  const isEmergencySoundActive =
-    (isEffectiveVoltageEmergency && !voltageAlertDismissed) ||
-    (isEffectiveFireEmergency && !fireAlertDismissed);
+  const isEmergencySoundActive = isEffectiveVoltageEmergency && !voltageAlertDismissed;
 
   useEffect(() => {
     if (isEmergencySoundActive && !audioMuted) {
@@ -142,10 +130,9 @@ export default function App() {
         return;
       }
 
-      // 'Escape' -> Dismiss any active emergency dialogues
+      // 'Escape' -> Dismiss active emergency dialogue
       if (event.key === 'Escape') {
         setVoltageAlertDismissed(true);
-        setFireAlertDismissed(true);
         stopAlarm();
       }
     };
@@ -156,19 +143,11 @@ export default function App() {
     };
   }, [stopAlarm]);
 
-  // Reset dismissed state once voltage returns to safe
   useEffect(() => {
     if (!isEffectiveVoltageEmergency) {
       setVoltageAlertDismissed(false);
     }
   }, [isEffectiveVoltageEmergency]);
-
-  // Reset dismissed state once fire returns to safe
-  useEffect(() => {
-    if (!isEffectiveFireEmergency) {
-      setFireAlertDismissed(false);
-    }
-  }, [isEffectiveFireEmergency]);
 
   // Fetch data for a selected historical time range (1h, 6h, 24h)
   const handleTimeRangeChange = async (range: TimeRangeOption) => {
@@ -246,19 +225,14 @@ export default function App() {
               downPoles.length +
               floodHazardPoles.length +
               tempHazardPoles.length +
-              (isEffectiveFireEmergency ? Math.max(1, fireHazardPoles.length) : fireHazardPoles.length) +
               humidityHazardPoles.length +
-              mq7HazardPoles.length +
-              mq135HazardPoles.length +
-              mq136HazardPoles.length +
+              mlAnomalyPoles.length +
               offlinePoles.length
             }
             isVoltageEmergency={isEffectiveVoltageEmergency}
-            isFireEmergency={isEffectiveFireEmergency}
-            fireHazardPoles={fireHazardPoles}
             floodHazardPoles={floodHazardPoles}
             tempHazardPoles={tempHazardPoles}
-            gasHazardPoles={Array.from(new Set([...mq7HazardPoles, ...mq135HazardPoles, ...mq136HazardPoles]))}
+            mlAnomalyPoles={mlAnomalyPoles}
             wsConnected={wsConnected}
             serialConnected={serialConnected}
             mqttConnected={mqttConnected}
@@ -285,7 +259,7 @@ export default function App() {
               poleStateMap={poleStateMap}
               selectedLatest={selectedLatest}
               selectedState={selectedState}
-              gasThresholds={gasThresholds}
+              envThresholds={envThresholds}
               onNavigateToMap={() => setActiveView('map')}
               persistentAlerts={persistentAlerts}
             />
@@ -302,7 +276,7 @@ export default function App() {
               timeRange={timeRange}
               onTimeRangeChange={handleTimeRangeChange}
               poleStateMap={poleStateMap}
-              gasThresholds={gasThresholds}
+              envThresholds={envThresholds}
             />
           )}
 
@@ -362,21 +336,21 @@ export default function App() {
               floodHazardPoles={floodHazardPoles}
               tempHazardPoles={tempHazardPoles}
               humidityHazardPoles={humidityHazardPoles}
-              mq7HazardPoles={mq7HazardPoles}
-              mq135HazardPoles={mq135HazardPoles}
-              mq136HazardPoles={mq136HazardPoles}
+              mlAnomalyPoles={mlAnomalyPoles}
               isVoltageEmergency={isEffectiveVoltageEmergency}
               audioMuted={audioMuted}
               onToggleMute={() => setAudioMuted(!audioMuted)}
               onSelectPole={handleSelectPoleFromOtherViews}
               persistentAlerts={persistentAlerts}
               unresolvedAlerts={unresolvedAlerts}
+              onAssignAlert={assignAlert}
+              onUpdateAlertStatus={updateAlertStatus}
               onResolveAlert={resolveAlert}
               onResolveSelected={resolveSelectedAlerts}
               onResolveAll={resolveAllAlerts}
               onRefreshAlerts={refreshAlerts}
               isLoadingAlerts={isLoadingAlerts}
-              gasThresholds={gasThresholds}
+              envThresholds={envThresholds}
             />
           )}
 
@@ -390,8 +364,8 @@ export default function App() {
               onResetData={onFullReset}
               audioMuted={audioMuted}
               onToggleMute={() => setAudioMuted(!audioMuted)}
-              gasThresholds={gasThresholds}
-              onUpdateGasThresholds={handleUpdateGasThresholds}
+              envThresholds={envThresholds}
+              onUpdateEnvThresholds={handleUpdateEnvThresholds}
             />
           )}
 
@@ -415,27 +389,6 @@ export default function App() {
           setActivePoleTab(poleId as PoleId);
           setActiveView('map');
           setVoltageAlertDismissed(true);
-          stopAlarm();
-        }}
-      />
-
-      {/* Critical Fire & Extreme Temperature Emergency Modal & Siren Tone Dialog */}
-      <FireEmergencyModal
-        isFireEmergency={isEffectiveFireEmergency}
-        fireAlertDismissed={fireAlertDismissed}
-        onDismiss={() => {
-          setFireAlertDismissed(true);
-          stopAlarm();
-        }}
-        audioMuted={audioMuted}
-        onToggleMute={() => setAudioMuted(!audioMuted)}
-        latestPole1={latestPole1}
-        latestPole2={latestPole2}
-        latestPole3={latestPole3}
-        onNavigateToLocation={(poleId) => {
-          setActivePoleTab(poleId as PoleId);
-          setActiveView('map');
-          setFireAlertDismissed(true);
           stopAlarm();
         }}
       />

@@ -10,7 +10,7 @@ export type SortColumn =
   | 'water_depth'
   | 'power'
   | 'temperature'
-  | 'mq7';
+  | 'anomaly_score';
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -78,7 +78,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
             {renderSortHeader('Water Depth', 'water_depth')}
             {renderSortHeader('Power Grid', 'power')}
             {renderSortHeader('Environment', 'temperature')}
-            {renderSortHeader('Gas (MQ Array)', 'mq7')}
+            {renderSortHeader('ML Anomaly', 'anomaly_score')}
             <th style={{ padding: '12px 16px', textAlign: 'right', color: '#475569', fontWeight: '600' }}>
               Payload
             </th>
@@ -169,12 +169,12 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                     )}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
-                    {r.mq7 !== null && r.mq7 !== undefined ? (
-                      <span style={{ fontSize: '11px', color: '#475569' }}>
-                        CO: {r.mq7.toFixed(0)} | Air: {r.mq135?.toFixed(0)}
+                    {r.anomaly_score !== null && r.anomaly_score !== undefined ? (
+                      <span style={{ fontSize: '11px', fontWeight: r.is_ml_anomaly ? '700' : '500', color: r.is_ml_anomaly ? '#dc2626' : '#475569' }}>
+                        {r.anomaly_score.toFixed(2)} {r.is_ml_anomaly ? '(ANOMALY)' : '(OK)'}
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Not Connected</span>
+                      <span style={{ color: '#94a3b8' }}>Warmup</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>

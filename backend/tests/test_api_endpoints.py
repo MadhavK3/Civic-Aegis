@@ -1,6 +1,8 @@
-import pytest
+import asyncio
+from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
-from main import app
+from main import app, ingest_packet, mqtt_mgr
+
 
 client = TestClient(app)
 
@@ -19,3 +21,89 @@ def test_telemetry_recent_endpoint():
     data = response.json()
     assert "data" in data
     assert isinstance(data["data"], list)
+
+
+def test_mqtt_reconfigure_keeps_worker_running_and_triggers_reconnect():
+    mqtt_mgr.is_running = True
+    with patch.object(mqtt_mgr, "trigger_reconnect", wraps=mqtt_mgr.trigger_reconnect) as spy:
+        response = client.post(
+            "/api/mqtt/config",
+            json={
+                "host": "broker.local",
+                "port": 1884,
+                "topic": "civic-aegis/poles/+/telemetry",
+            },
+        )
+        assert response.status_code == 200
+        assert mqtt_mgr.is_running is True
+        assert mqtt_mgr.host == "broker.local"
+        assert mqtt_mgr.port == 1884
+        spy.assert_called_once()
+
+
+def test_alerts_assign_track_resolve_endpoints():
+    sample_alert = {
+        "id": 101,
+        "pole_id": 1,
+        "alert_type": "voltage_surge",
+        "severity": "critical",
+        "title": "Electrocution Hazard",
+        "description": "Voltage > 5V",
+        "trigger_value": 12.0,
+        "unit": "V",
+        "status": "ASSIGNED",
+        "assigned_to": "Field Team A",
+    }
+    with patch("app.routers.alerts.assign_alert", new=AsyncMock(return_value=sample_alert)):
+        resp = client.post("/api/alerts/101/assign", json={"assigned_to": "Field Team A", "notes": "Dispatching"})
+        assert resp.status_code == 200
+        assert resp.json()["alert"]["status"] == "ASSIGNED"
+        assert resp.json()["alert"]["assigned_to"] == "Field Team A"
+
+    in_prog = {**sample_alert, "status": "IN_PROGRESS"}
+    with patch("app.routers.alerts.update_alert_status", new=AsyncMock(return_value=in_prog)):
+        resp = client.patch("/api/alerts/101/status", json={"status": "IN_PROGRESS", "operator": "Field Team A"})
+        assert resp.status_code == 200
+        assert resp.json()["alert"]["status"] == "IN_PROGRESS"
+
+    resolved = {**sample_alert, "status": "RESOLVED", "resolved_by": "Field Team A"}
+    with patch("app.routers.alerts.resolve_alert", new=AsyncMock(return_value=resolved)):
+        resp = client.post("/api/alerts/101/resolve", json={"resolved_by": "Field Team A"})
+        assert resp.status_code == 200
+        assert resp.json()["alert"]["status"] == "RESOLVED"
+
+
+def test_ai_chat_heuristic_fallback_endpoint():
+    with (
+        patch("app.routers.ai_assistant.get_recent_telemetry", new=AsyncMock(return_value=[])),
+        patch("app.routers.ai_assistant.get_alerts", new=AsyncMock(return_value=[])),
+        patch("app.routers.ai_assistant.get_telemetry_stats", new=AsyncMock(return_value={"sample_count": 0})),
+        patch("app.routers.ai_assistant.query_ollama", new=AsyncMock(return_value=None)),
+    ):
+        resp = client.post("/api/ai/chat", json={"message": "Assess overall fleet health"})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert "Fleet Condition" in body["reply"]
+        assert body["context_summary"]["engine"] == "Offline Heuristic Rule Engine"
+
+
+def test_ingest_packet_populates_kalman_and_ml_fields():
+    pkt = {
+        "pole_id": 1,
+        "voltage": 2.0,
+        "water_depth": 40.0,
+        "is_upright": True,
+        "sensors": {
+            "voltage": {"val": 2.0, "status": "CONNECTED", "unit": "V"},
+            "water_depth": {"val": 40.0, "status": "CONNECTED", "unit": "cm"},
+        },
+    }
+    with (
+        patch("main.buffer_insert_telemetry", new=AsyncMock()),
+        patch("main.ws_manager.broadcast", new=AsyncMock()),
+        patch("main.record_alert_if_new", new=AsyncMock(return_value=None)),
+    ):
+        asyncio.run(ingest_packet(pkt))
+    assert "anomaly_score" in pkt
+    assert "is_ml_anomaly" in pkt
+    assert pkt["sensors"]["voltage"]["val"] == pkt["voltage"]

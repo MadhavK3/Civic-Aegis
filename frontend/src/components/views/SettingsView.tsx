@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import type { PortInfo } from '../../types/telemetry';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from '../../constants/gasThresholds';
+import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { TelemetrySourceCard } from '../settings/TelemetrySourceCard';
 import { VoltageFloodThresholdCard } from '../settings/VoltageFloodThresholdCard';
-import { GasThresholdCard } from '../settings/GasThresholdCard';
 import { OllamaConfigCard } from '../settings/OllamaConfigCard';
 import { DatabaseMaintenanceCard } from '../settings/DatabaseMaintenanceCard';
 
@@ -16,8 +15,8 @@ interface SettingsViewProps {
   onResetData: () => void;
   audioMuted?: boolean;
   onToggleMute?: () => void;
-  gasThresholds?: GasThresholdConfig;
-  onUpdateGasThresholds?: (thresholds: GasThresholdConfig) => void;
+  envThresholds?: EnvironmentThresholdConfig;
+  onUpdateEnvThresholds?: (thresholds: EnvironmentThresholdConfig) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -26,17 +25,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onConfigUpdate,
   onScanPorts,
   onResetData,
-  gasThresholds: initialGasThresholds = DEFAULT_GAS_THRESHOLDS,
-  onUpdateGasThresholds
+  envThresholds: initialEnvThresholds = DEFAULT_ENVIRONMENT_THRESHOLDS,
+  onUpdateEnvThresholds
 }) => {
-  // Local state for physical & environmental hazard thresholds
   const [voltageLimit, setVoltageLimit] = useState<number>(5.0);
   const [floodThreshold, setFloodThreshold] = useState<number>(10.0);
-  const [tempThreshold, setTempThreshold] = useState<number>(initialGasThresholds.temp ?? DEFAULT_GAS_THRESHOLDS.temp);
-  const [humidityThreshold, setHumidityThreshold] = useState<number>(initialGasThresholds.humidity ?? DEFAULT_GAS_THRESHOLDS.humidity);
-  const [mq7Threshold, setMq7Threshold] = useState<number>(initialGasThresholds.mq7);
-  const [mq135Threshold, setMq135Threshold] = useState<number>(initialGasThresholds.mq135);
-  const [mq136Threshold, setMq136Threshold] = useState<number>(initialGasThresholds.mq136);
+  const [tempThreshold, setTempThreshold] = useState<number>(initialEnvThresholds.temp ?? DEFAULT_ENVIRONMENT_THRESHOLDS.temp);
+  const [humidityThreshold, setHumidityThreshold] = useState<number>(initialEnvThresholds.humidity ?? DEFAULT_ENVIRONMENT_THRESHOLDS.humidity);
   const [baudRate, setBaudRate] = useState<string>('115200');
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
 
@@ -179,11 +174,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleSaveThresholds = () => {
-    if (onUpdateGasThresholds) {
-      onUpdateGasThresholds({
-        mq7: mq7Threshold,
-        mq135: mq135Threshold,
-        mq136: mq136Threshold,
+    if (onUpdateEnvThresholds) {
+      onUpdateEnvThresholds({
         temp: tempThreshold,
         humidity: humidityThreshold
       });
@@ -258,18 +250,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onApply={handleSaveThresholds}
         />
 
-        {/* Card 3: Atmospheric gas limits */}
-        <GasThresholdCard
-          mq7Threshold={mq7Threshold}
-          setMq7Threshold={setMq7Threshold}
-          mq135Threshold={mq135Threshold}
-          setMq135Threshold={setMq135Threshold}
-          mq136Threshold={mq136Threshold}
-          setMq136Threshold={setMq136Threshold}
-          onApply={handleSaveThresholds}
-        />
-
-        {/* Card 4: Ollama configuration */}
+        {/* Card 3: Ollama configuration */}
         <OllamaConfigCard
           ollamaHost={ollamaHost}
           setOllamaHost={setOllamaHost}

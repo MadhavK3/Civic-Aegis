@@ -9,11 +9,9 @@ export interface HeaderProps {
   offlinePoles: PoleId[];
   liveHazardsCount?: number;
   isVoltageEmergency?: boolean;
-  isFireEmergency?: boolean;
-  fireHazardPoles?: PoleId[];
   floodHazardPoles?: PoleId[];
   tempHazardPoles?: PoleId[];
-  gasHazardPoles?: PoleId[];
+  mlAnomalyPoles?: PoleId[];
   wsConnected: boolean;
   serialConnected?: boolean;
   mqttConnected?: boolean;
@@ -69,11 +67,9 @@ export const Header: React.FC<HeaderProps> = ({
   offlinePoles,
   liveHazardsCount = 0,
   isVoltageEmergency = false,
-  isFireEmergency = false,
-  fireHazardPoles = [],
   floodHazardPoles = [],
   tempHazardPoles = [],
-  gasHazardPoles = [],
+  mlAnomalyPoles = [],
   unresolvedAlertsCount = 0,
   onNavigateAlerts,
   onOpenAi
@@ -84,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
     unresolvedAlertsCount
   );
   const currentMeta = VIEW_METADATA[activeView] || VIEW_METADATA.dashboard;
-  const isCriticalSOS = downPoles.length > 0 || isVoltageEmergency || isFireEmergency;
+  const isCriticalSOS = downPoles.length > 0 || isVoltageEmergency;
 
   return (
     <header style={{
@@ -249,25 +245,6 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '280px', overflowY: 'auto' }}>
-                {isFireEmergency && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px',
-                    borderRadius: '6px',
-                    backgroundColor: '#fff7ed',
-                    border: '1px solid #fed7aa',
-                    fontSize: '11px',
-                    color: '#c2410c'
-                  }}>
-                    <AlertTriangle style={{ width: '14px', height: '14px', color: '#ea580c', flexShrink: 0 }} />
-                    <div>
-                      <strong>Fire Outbreak (&gt;60°C):</strong> Pole {fireHazardPoles.join(', ')}
-                    </div>
-                  </div>
-                )}
-
                 {isVoltageEmergency && (
                   <div style={{
                     display: 'flex',
@@ -344,21 +321,21 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 )}
 
-                {gasHazardPoles.length > 0 && (
+                {mlAnomalyPoles.length > 0 && (
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
                     padding: '8px',
                     borderRadius: '6px',
-                    backgroundColor: '#fff7ed',
-                    border: '1px solid #fed7aa',
+                    backgroundColor: '#faf5ff',
+                    border: '1px solid #e9d5ff',
                     fontSize: '11px',
-                    color: '#c2410c'
+                    color: '#7e22ce'
                   }}>
-                    <AlertTriangle style={{ width: '14px', height: '14px', color: '#ea580c', flexShrink: 0 }} />
+                    <AlertTriangle style={{ width: '14px', height: '14px', color: '#9333ea', flexShrink: 0 }} />
                     <div>
-                      <strong>Toxic Gas Level High:</strong> Pole {gasHazardPoles.join(', ')}
+                      <strong>ML Isolation Forest Anomaly:</strong> Pole {mlAnomalyPoles.join(', ')}
                     </div>
                   </div>
                 )}

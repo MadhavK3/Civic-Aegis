@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, Filter, X } from 'lucide-react';
-import type { PoleId } from '../../types/telemetry';
+import type { AlertWorkflowStatus, PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
 import { DEFAULT_POLES } from '../../constants/polesCatalog';
+
+export type AlertStatusFilter = 'all' | AlertWorkflowStatus;
 
 export interface AlertsFilterBarProps {
   searchQuery: string;
@@ -11,8 +13,8 @@ export interface AlertsFilterBarProps {
   setSelectedPoleFilter: (p: PoleId | 'all') => void;
   selectedSeverityFilter: 'all' | 'critical' | 'warning' | 'info';
   setSelectedSeverityFilter: (s: 'all' | 'critical' | 'warning' | 'info') => void;
-  selectedStatusFilter: 'all' | 'UNRESOLVED' | 'RESOLVED';
-  setSelectedStatusFilter: (st: 'all' | 'UNRESOLVED' | 'RESOLVED') => void;
+  selectedStatusFilter: AlertStatusFilter;
+  setSelectedStatusFilter: (st: AlertStatusFilter) => void;
   activeTab: 'unresolved' | 'all';
   pageSize: number;
   setPageSize: (size: number) => void;
@@ -253,6 +255,8 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                   >
                     <option value="all">All States</option>
                     <option value="UNRESOLVED">Unresolved Only</option>
+                    <option value="ASSIGNED">Assigned Only</option>
+                    <option value="IN_PROGRESS">In Progress Only</option>
                     <option value="RESOLVED">Resolved Only</option>
                   </select>
                 </div>

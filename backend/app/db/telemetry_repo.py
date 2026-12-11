@@ -6,6 +6,23 @@ from app.db.buffer import clear_buffer
 
 logger = logging.getLogger("db.telemetry_repo")
 
+_TELEMETRY_COLUMNS = """
+    seq, timestamp, pole_id, mesh_node_id, temperature, pressure, humidity,
+    water_depth, is_upright, voltage, current_ma, power, energy, frequency, pf,
+    accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z,
+    pitch, roll, tilt_angle, mpu_temperature,
+    anomaly_score, is_ml_anomaly, sensors_json, status, source, created_at
+"""
+
+
+def _parse_sensors_json(row_dict: Dict[str, Any]):
+    if row_dict.get("sensors_json"):
+        try:
+            raw = row_dict["sensors_json"]
+            row_dict["sensors"] = json.loads(raw) if isinstance(raw, str) else raw
+        except Exception:
+            pass
+
 
 async def get_recent_telemetry(
     limit: int = 200,
@@ -19,12 +36,7 @@ async def get_recent_telemetry(
 
     try:
         async with pool.acquire() as conn:
-            query = """
-                SELECT seq, timestamp, pole_id, mesh_node_id, temperature, pressure, humidity,
-                       water_depth, is_upright, voltage, current_ma, power, energy, frequency, pf,
-                       mq7, mq135, mq136, mq2, sensors_json, status, source, created_at
-                FROM telemetry
-            """
+            query = f"SELECT {_TELEMETRY_COLUMNS} FROM telemetry"
             conditions, args, idx = [], [], 1
             if pole_id is not None:
                 conditions.append(f"pole_id = ${idx}")
@@ -45,12 +57,9 @@ async def get_recent_telemetry(
             result = []
             for r in reversed(rows):
                 item = dict(r)
-                if item.get("sensors_json"):
-                    try:
-                        raw = item["sensors_json"]
-                        item["sensors"] = json.loads(raw) if isinstance(raw, str) else raw
-                    except Exception:
-                        pass
+                if item.get("created_at"):
+                    item["created_at"] = item["created_at"].isoformat()
+                _parse_sensors_json(item)
                 result.append(item)
             return result
     except Exception as e:
@@ -95,9 +104,7 @@ async def get_telemetry_history(
             total = await conn.fetchval(f"SELECT COUNT(*) FROM telemetry{where}", *args)
 
             query = f"""
-                SELECT seq, timestamp, pole_id, mesh_node_id, temperature, pressure, humidity,
-                       water_depth, is_upright, voltage, current_ma, power, energy, frequency, pf,
-                       mq7, mq135, mq136, mq2, sensors_json, status, source, created_at
+                SELECT {_TELEMETRY_COLUMNS}
                 FROM telemetry
                 {where}
                 ORDER BY timestamp DESC
@@ -109,12 +116,7 @@ async def get_telemetry_history(
                 row_dict = dict(r)
                 if row_dict.get("created_at"):
                     row_dict["created_at"] = row_dict["created_at"].isoformat()
-                if row_dict.get("sensors_json"):
-                    try:
-                        raw = row_dict["sensors_json"]
-                        row_dict["sensors"] = json.loads(raw) if isinstance(raw, str) else raw
-                    except Exception:
-                        pass
+                _parse_sensors_json(row_dict)
                 items.append(row_dict)
 
             return {"data": items, "total": total, "limit": limit, "offset": offset}
@@ -128,7 +130,7 @@ async def get_telemetry_stats(
     until_timestamp: Optional[float] = None,
     pole_id: Optional[int] = None
 ) -> Dict[str, Any]:
-    """Aggregates min, max, avg statistics for audit reports."""
+    """Aggregates min, max, avg statistics for impact and audit analysis."""
     pool = get_pool()
     if not pool:
         return {"poles": {}, "sample_count": 0}
@@ -151,7 +153,7 @@ async def get_telemetry_stats(
 
             where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
             query = f"""
-                SELECT 
+                SELECT
                     pole_id, COUNT(*) as sample_count,
                     MIN(temperature) as min_temp, MAX(temperature) as max_temp, AVG(temperature) as avg_temp,
                     MIN(humidity) as min_humidity, MAX(humidity) as max_humidity, AVG(humidity) as avg_humidity,
@@ -159,11 +161,10 @@ async def get_telemetry_stats(
                     MIN(voltage) as min_voltage, MAX(voltage) as max_voltage, AVG(voltage) as avg_voltage,
                     MIN(current_ma) as min_current, MAX(current_ma) as max_current, AVG(current_ma) as avg_current,
                     MIN(power) as min_power, MAX(power) as max_power, AVG(power) as avg_power,
-                    MIN(mq7) as min_mq7, MAX(mq7) as max_mq7, AVG(mq7) as avg_mq7,
-                    MIN(mq135) as min_mq135, MAX(mq135) as max_mq135, AVG(mq135) as avg_mq135,
-                    MIN(mq136) as min_mq136, MAX(mq136) as max_mq136, AVG(mq136) as avg_mq136,
-                    MIN(mq2) as min_mq2, MAX(mq2) as max_mq2, AVG(mq2) as avg_mq2,
-                    SUM(CASE WHEN is_upright = false THEN 1 ELSE 0 END) as tilt_incident_count
+                    MIN(tilt_angle) as min_tilt, MAX(tilt_angle) as max_tilt, AVG(tilt_angle) as avg_tilt,
+                    MAX(anomaly_score) as max_anomaly_score,
+                    SUM(CASE WHEN is_upright = false THEN 1 ELSE 0 END) as tilt_incident_count,
+                    SUM(CASE WHEN is_ml_anomaly = true THEN 1 ELSE 0 END) as ml_anomaly_count
                 FROM telemetry
                 {where}
                 GROUP BY pole_id ORDER BY pole_id ASC
@@ -177,16 +178,15 @@ async def get_telemetry_stats(
                 poles[p_id] = {
                     "sample_count": s_count,
                     "tilt_incidents": r["tilt_incident_count"],
+                    "ml_anomalies": r["ml_anomaly_count"],
+                    "max_anomaly_score": r["max_anomaly_score"],
                     "temperature": {"min": r["min_temp"], "max": r["max_temp"], "avg": round(r["avg_temp"], 2) if r["avg_temp"] is not None else None},
                     "humidity": {"min": r["min_humidity"], "max": r["max_humidity"], "avg": round(r["avg_humidity"], 2) if r["avg_humidity"] is not None else None},
                     "water_depth": {"min": r["min_depth"], "max": r["max_depth"], "avg": round(r["avg_depth"], 2) if r["avg_depth"] is not None else None},
                     "voltage": {"min": r["min_voltage"], "max": r["max_voltage"], "avg": round(r["avg_voltage"], 2) if r["avg_voltage"] is not None else None},
                     "current_ma": {"min": r["min_current"], "max": r["max_current"], "avg": round(r["avg_current"], 2) if r["avg_current"] is not None else None},
                     "power": {"min": r["min_power"], "max": r["max_power"], "avg": round(r["avg_power"], 2) if r["avg_power"] is not None else None},
-                    "mq7": {"min": r["min_mq7"], "max": r["max_mq7"], "avg": round(r["avg_mq7"], 2) if r["avg_mq7"] is not None else None},
-                    "mq135": {"min": r["min_mq135"], "max": r["max_mq135"], "avg": round(r["avg_mq135"], 2) if r["avg_mq135"] is not None else None},
-                    "mq136": {"min": r["min_mq136"], "max": r["max_mq136"], "avg": round(r["avg_mq136"], 2) if r["avg_mq136"] is not None else None},
-                    "mq2": {"min": r["min_mq2"], "max": r["max_mq2"], "avg": round(r["avg_mq2"], 2) if r["avg_mq2"] is not None else None},
+                    "tilt_angle": {"min": r["min_tilt"], "max": r["max_tilt"], "avg": round(r["avg_tilt"], 2) if r["avg_tilt"] is not None else None},
                 }
             return {"poles": poles, "sample_count": total_samples}
     except Exception as e:

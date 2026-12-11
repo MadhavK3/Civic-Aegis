@@ -4,11 +4,12 @@ import {
   Waves,
   Gauge,
   Droplets,
-  Wind
+  Compass,
+  Activity
 } from 'lucide-react';
 import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState } from '../../types/telemetry';
 import { CompareChartCard } from '../charts/CompareChartCard';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from '../../constants/gasThresholds';
+import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { CompareControlsBar } from '../compare/CompareControlsBar';
 import { CompareNodeSummaryCard } from '../compare/CompareNodeSummaryCard';
 import { CompareMatrixTable, type ComparisonMetricRow } from '../compare/CompareMatrixTable';
@@ -22,24 +23,24 @@ interface CompareDashboardViewProps {
   timeRange: TimeRangeOption;
   onTimeRangeChange: (range: TimeRangeOption) => void;
   poleStateMap: Record<PoleId, PoleState>;
-  gasThresholds?: Partial<GasThresholdConfig>;
+  envThresholds?: Partial<EnvironmentThresholdConfig>;
 }
 
 const POLE_INFO: Record<PoleId, { name: string; role: string; sensors: string }> = {
   1: {
     name: 'Submersion & Flood Sensing',
     role: 'Leaf Sensor Node',
-    sensors: 'Voltage Probes (ZMPT101B) • Ultrasonic Depth • SW-520D Tilt'
+    sensors: 'ZMPT101B AC Voltage | HC-SR04 Ultrasonic Depth | SW-520D Tilt'
   },
   2: {
     name: 'Grid & Power Monitoring',
     role: 'Leaf Sensor Node',
-    sensors: 'PZEM-004T Meter (Voltage, Current, Power) • SW-520D Tilt'
+    sensors: 'PZEM-004T Meter (Voltage, Current, Power) | HC-SR04 Depth | SW-520D Tilt'
   },
   3: {
     name: 'Gateway Hub & Weather',
     role: 'Gateway Master Node',
-    sensors: 'MQ Multi-Gas Array • DHT11 Thermal & Humidity • Mesh Gateway'
+    sensors: 'DHT11 Thermal & Humidity | MPU6050 6-Axis IMU | Mesh Gateway'
   }
 };
 
@@ -52,9 +53,9 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
   timeRange,
   onTimeRangeChange,
   poleStateMap,
-  gasThresholds: customThresholds
+  envThresholds: customThresholds
 }) => {
-  const gasThresholds = { ...DEFAULT_GAS_THRESHOLDS, ...customThresholds };
+  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customThresholds };
 
   const [poleA, setPoleA] = useState<PoleId>(1);
   const [poleB, setPoleB] = useState<PoleId>(2);
@@ -108,10 +109,8 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       current: buildMetricPoints('current_ma'),
       waterDepth: buildMetricPoints('water_depth'),
       temperature: buildMetricPoints('temperature'),
-      humidity: buildMetricPoints('humidity'),
-      mq7: buildMetricPoints('mq7'),
-      mq135: buildMetricPoints('mq135'),
-      mq136: buildMetricPoints('mq136')
+      tiltAngle: buildMetricPoints('tilt_angle'),
+      anomalyScore: buildMetricPoints('anomaly_score')
     };
   }, [poleA, poleB, timeRange, telemetryHistory, historicalData]);
 
@@ -154,8 +153,8 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       valA: latestA?.temperature,
       valB: latestB?.temperature,
       icon: Gauge,
-      isHazardA: !!(latestA?.temperature && latestA.temperature > gasThresholds.temp),
-      isHazardB: !!(latestB?.temperature && latestB.temperature > gasThresholds.temp)
+      isHazardA: !!(latestA?.temperature && latestA.temperature > envThresholds.temp),
+      isHazardB: !!(latestB?.temperature && latestB.temperature > envThresholds.temp)
     },
     {
       label: 'Relative Humidity',
@@ -164,38 +163,28 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       valA: latestA?.humidity,
       valB: latestB?.humidity,
       icon: Droplets,
-      isHazardA: !!(latestA?.humidity && latestA.humidity > gasThresholds.humidity),
-      isHazardB: !!(latestB?.humidity && latestB.humidity > gasThresholds.humidity)
+      isHazardA: !!(latestA?.humidity && latestA.humidity > envThresholds.humidity),
+      isHazardB: !!(latestB?.humidity && latestB.humidity > envThresholds.humidity)
     },
     {
-      label: 'Carbon Monoxide (MQ-7)',
-      key: 'mq7',
-      unit: 'ppm',
-      valA: latestA?.mq7,
-      valB: latestB?.mq7,
-      icon: Wind,
-      isHazardA: !!(latestA?.mq7 && latestA.mq7 > gasThresholds.mq7),
-      isHazardB: !!(latestB?.mq7 && latestB.mq7 > gasThresholds.mq7)
+      label: 'Tilt Angle (IMU)',
+      key: 'tilt_angle',
+      unit: '°',
+      valA: latestA?.tilt_angle,
+      valB: latestB?.tilt_angle,
+      icon: Compass,
+      isHazardA: !!(latestA?.tilt_angle && latestA.tilt_angle >= 15.0),
+      isHazardB: !!(latestB?.tilt_angle && latestB.tilt_angle >= 15.0)
     },
     {
-      label: 'Air Quality (MQ-135)',
-      key: 'mq135',
-      unit: 'ppm',
-      valA: latestA?.mq135,
-      valB: latestB?.mq135,
-      icon: Wind,
-      isHazardA: !!(latestA?.mq135 && latestA.mq135 > gasThresholds.mq135),
-      isHazardB: !!(latestB?.mq135 && latestB.mq135 > gasThresholds.mq135)
-    },
-    {
-      label: 'Sewage Gas H2S (MQ-136)',
-      key: 'mq136',
-      unit: 'ppm',
-      valA: latestA?.mq136,
-      valB: latestB?.mq136,
-      icon: Wind,
-      isHazardA: !!(latestA?.mq136 && latestA.mq136 > gasThresholds.mq136),
-      isHazardB: !!(latestB?.mq136 && latestB.mq136 > gasThresholds.mq136)
+      label: 'ML Anomaly Score',
+      key: 'anomaly_score',
+      unit: '',
+      valA: latestA?.anomaly_score,
+      valB: latestB?.anomaly_score,
+      icon: Activity,
+      isHazardA: Boolean(latestA?.is_ml_anomaly),
+      isHazardB: Boolean(latestB?.is_ml_anomaly)
     }
   ];
 
@@ -323,9 +312,9 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
             latestValB={latestB?.temperature ?? null}
           />
           <CompareChartCard
-            title="Carbon Monoxide (MQ-7) Comparison"
-            metricKey="mq7"
-            unit="ppm"
+            title="IMU Tilt Deviation Comparison"
+            metricKey="tilt_angle"
+            unit="°"
             poleAId={poleA}
             poleBId={poleB}
             poleAName={POLE_INFO[poleA].name}
@@ -333,14 +322,14 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
             colorA="#2563eb"
             colorB="#ea580c"
             timeRange={timeRange}
-            data={comparisonTimeSeries.mq7}
-            latestValA={latestA?.mq7 ?? null}
-            latestValB={latestB?.mq7 ?? null}
+            data={comparisonTimeSeries.tiltAngle}
+            latestValA={latestA?.tilt_angle ?? null}
+            latestValB={latestB?.tilt_angle ?? null}
           />
           <CompareChartCard
-            title="Air Quality (MQ-135) Comparison"
-            metricKey="mq135"
-            unit="ppm"
+            title="Isolation Forest Anomaly Comparison"
+            metricKey="anomaly_score"
+            unit=""
             poleAId={poleA}
             poleBId={poleB}
             poleAName={POLE_INFO[poleA].name}
@@ -348,9 +337,9 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
             colorA="#2563eb"
             colorB="#ea580c"
             timeRange={timeRange}
-            data={comparisonTimeSeries.mq135}
-            latestValA={latestA?.mq135 ?? null}
-            latestValB={latestB?.mq135 ?? null}
+            data={comparisonTimeSeries.anomalyScore}
+            latestValA={latestA?.anomaly_score ?? null}
+            latestValB={latestB?.anomaly_score ?? null}
           />
         </div>
       </div>

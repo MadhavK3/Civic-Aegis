@@ -51,7 +51,7 @@ export const AlertsKpiStrip: React.FC<AlertsKpiStripProps> = ({
           {warningCount}
         </div>
         <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
-          Submersion, heat, gas threshold notices
+          Submersion, thermal, or ML anomaly notices
         </div>
       </div>
 

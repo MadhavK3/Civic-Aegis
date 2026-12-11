@@ -13,7 +13,7 @@ export const AddWidgetDomainTabs: React.FC<AddWidgetDomainTabsProps> = ({
 }) => {
   const domains: { id: SensorDomain; label: string; icon: React.ReactNode }[] = [
     { id: 'electrical', label: 'Electrical & Power', icon: <Zap style={{ width: '14px', height: '14px' }} /> },
-    { id: 'environment', label: 'Environment & Gas', icon: <Wind style={{ width: '14px', height: '14px' }} /> },
+    { id: 'environment', label: 'Environment & ML', icon: <Wind style={{ width: '14px', height: '14px' }} /> },
     { id: 'motion', label: 'Structural & Motion', icon: <Compass style={{ width: '14px', height: '14px' }} /> }
   ];
 

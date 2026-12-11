@@ -4,6 +4,22 @@ from app.db.connection import get_pool
 
 logger = logging.getLogger("db.alerts_repo")
 
+VALID_ALERT_STATUSES = {"UNRESOLVED", "ASSIGNED", "IN_PROGRESS", "RESOLVED"}
+
+_ALERT_COLUMNS = """
+    id, pole_id, alert_type, severity, title, description,
+    trigger_value, unit, status, assigned_to, assigned_at, notes,
+    triggered_at, updated_at, resolved_at, resolved_by
+"""
+
+
+def _serialize_alert(row) -> Dict[str, Any]:
+    item = dict(row)
+    for ts_key in ("triggered_at", "assigned_at", "updated_at", "resolved_at"):
+        if item.get(ts_key):
+            item[ts_key] = item[ts_key].isoformat()
+    return item
+
 
 async def record_alert_if_new(
     pole_id: int,
@@ -14,7 +30,7 @@ async def record_alert_if_new(
     trigger_value: Optional[float] = None,
     unit: str = ""
 ) -> Optional[Dict[str, Any]]:
-    """Inserts an alert if an active UNRESOLVED alert of the same type does not exist on this pole."""
+    """Inserts an alert if no open (UNRESOLVED, ASSIGNED, IN_PROGRESS) alert exists for this pole/type."""
     pool = get_pool()
     if not pool:
         return None
@@ -23,27 +39,21 @@ async def record_alert_if_new(
         async with pool.acquire() as conn:
             existing = await conn.fetchrow("""
                 SELECT id FROM alerts
-                WHERE pole_id = $1 AND alert_type = $2 AND status = 'UNRESOLVED'
+                WHERE pole_id = $1 AND alert_type = $2
+                  AND status IN ('UNRESOLVED', 'ASSIGNED', 'IN_PROGRESS')
                 LIMIT 1
             """, pole_id, alert_type)
             if existing:
                 return None
 
-            row = await conn.fetchrow("""
+            row = await conn.fetchrow(f"""
                 INSERT INTO alerts (
                     pole_id, alert_type, severity, title, description,
-                    trigger_value, unit, status, triggered_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'UNRESOLVED', CURRENT_TIMESTAMP)
-                RETURNING id, pole_id, alert_type, severity, title, description,
-                          trigger_value, unit, status, triggered_at, resolved_at, resolved_by
+                    trigger_value, unit, status, triggered_at, updated_at
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'UNRESOLVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                RETURNING {_ALERT_COLUMNS}
             """, pole_id, alert_type, severity, title, description, trigger_value, unit)
-
-            alert_dict = dict(row)
-            if alert_dict.get("triggered_at"):
-                alert_dict["triggered_at"] = alert_dict["triggered_at"].isoformat()
-            if alert_dict.get("resolved_at"):
-                alert_dict["resolved_at"] = alert_dict["resolved_at"].isoformat()
-            return alert_dict
+            return _serialize_alert(row)
     except Exception as e:
         logger.error(f"Failed to record alert: {e}")
         return None
@@ -62,16 +72,16 @@ async def get_alerts(
 
     try:
         async with pool.acquire() as conn:
-            query = """
-                SELECT id, pole_id, alert_type, severity, title, description,
-                       trigger_value, unit, status, triggered_at, resolved_at, resolved_by
-                FROM alerts
-            """
+            query = f"SELECT {_ALERT_COLUMNS} FROM alerts"
             conditions, args, idx = [], [], 1
             if status and status.upper() != "ALL":
-                conditions.append(f"status = ${idx}")
-                args.append(status.upper())
-                idx += 1
+                norm = status.upper()
+                if norm == "OPEN":
+                    conditions.append("status IN ('UNRESOLVED', 'ASSIGNED', 'IN_PROGRESS')")
+                else:
+                    conditions.append(f"status = ${idx}")
+                    args.append(norm)
+                    idx += 1
             if pole_id is not None:
                 conditions.append(f"pole_id = ${idx}")
                 args.append(pole_id)
@@ -88,87 +98,130 @@ async def get_alerts(
             args.append(limit)
 
             rows = await conn.fetch(query, *args)
-            result = []
-            for r in rows:
-                item = dict(r)
-                if item.get("triggered_at"):
-                    item["triggered_at"] = item["triggered_at"].isoformat()
-                if item.get("resolved_at"):
-                    item["resolved_at"] = item["resolved_at"].isoformat()
-                result.append(item)
-            return result
+            return [_serialize_alert(r) for r in rows]
     except Exception as e:
         logger.error(f"Failed to fetch alerts: {e}")
         return []
 
 
-async def resolve_alert(alert_id: int, resolved_by: str = "Operator") -> Optional[Dict[str, Any]]:
-    """Marks a single alert as RESOLVED."""
+async def assign_alert(
+    alert_id: int,
+    assigned_to: str,
+    notes: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """Assigns an alert to a field technician/responder and sets status to ASSIGNED."""
     pool = get_pool()
     if not pool:
         return None
 
     try:
         async with pool.acquire() as conn:
-            row = await conn.fetchrow("""
+            row = await conn.fetchrow(f"""
                 UPDATE alerts
-                SET status = 'RESOLVED', resolved_at = CURRENT_TIMESTAMP, resolved_by = $1
-                WHERE id = $2
-                RETURNING id, pole_id, alert_type, severity, title, description,
-                          trigger_value, unit, status, triggered_at, resolved_at, resolved_by
-            """, resolved_by, alert_id)
-            if not row:
-                return None
-            item = dict(row)
-            if item.get("triggered_at"):
-                item["triggered_at"] = item["triggered_at"].isoformat()
-            if item.get("resolved_at"):
-                item["resolved_at"] = item["resolved_at"].isoformat()
-            return item
+                SET status = CASE WHEN status = 'UNRESOLVED' THEN 'ASSIGNED' ELSE status END,
+                    assigned_to = $1,
+                    assigned_at = COALESCE(assigned_at, CURRENT_TIMESTAMP),
+                    notes = COALESCE($2, notes),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = $3
+                RETURNING {_ALERT_COLUMNS}
+            """, assigned_to, notes, alert_id)
+            return _serialize_alert(row) if row else None
     except Exception as e:
-        logger.error(f"Failed to resolve alert {alert_id}: {e}")
+        logger.error(f"Failed to assign alert {alert_id}: {e}")
         return None
 
 
+async def update_alert_status(
+    alert_id: int,
+    status: str,
+    operator: Optional[str] = None,
+    notes: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """Updates an alert along the UNRESOLVED -> ASSIGNED -> IN_PROGRESS -> RESOLVED workflow."""
+    norm_status = status.upper().strip()
+    if norm_status not in VALID_ALERT_STATUSES:
+        raise ValueError(f"Unsupported alert status: {status}")
+
+    pool = get_pool()
+    if not pool:
+        return None
+
+    try:
+        async with pool.acquire() as conn:
+            if norm_status == "RESOLVED":
+                row = await conn.fetchrow(f"""
+                    UPDATE alerts
+                    SET status = 'RESOLVED',
+                        resolved_at = CURRENT_TIMESTAMP,
+                        resolved_by = COALESCE($1, resolved_by, 'Operator'),
+                        notes = COALESCE($2, notes),
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = $3
+                    RETURNING {_ALERT_COLUMNS}
+                """, operator, notes, alert_id)
+            else:
+                row = await conn.fetchrow(f"""
+                    UPDATE alerts
+                    SET status = $1,
+                        assigned_to = COALESCE($2, assigned_to),
+                        assigned_at = CASE WHEN $2 IS NOT NULL AND assigned_at IS NULL THEN CURRENT_TIMESTAMP ELSE assigned_at END,
+                        notes = COALESCE($3, notes),
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = $4
+                    RETURNING {_ALERT_COLUMNS}
+                """, norm_status, operator, notes, alert_id)
+            return _serialize_alert(row) if row else None
+    except Exception as e:
+        logger.error(f"Failed to update alert {alert_id} status to {norm_status}: {e}")
+        return None
+
+
+async def resolve_alert(alert_id: int, resolved_by: str = "Operator") -> Optional[Dict[str, Any]]:
+    """Marks a single alert as RESOLVED."""
+    return await update_alert_status(alert_id, "RESOLVED", operator=resolved_by)
+
+
 async def resolve_multiple_alerts(alert_ids: List[int], resolved_by: str = "Operator") -> List[Dict[str, Any]]:
-    """Marks multiple alerts as RESOLVED."""
+    """Marks multiple open alerts as RESOLVED."""
     pool = get_pool()
     if not pool or not alert_ids:
         return []
 
     try:
         async with pool.acquire() as conn:
-            rows = await conn.fetch("""
+            rows = await conn.fetch(f"""
                 UPDATE alerts
-                SET status = 'RESOLVED', resolved_at = CURRENT_TIMESTAMP, resolved_by = $1
-                WHERE id = ANY($2::bigint[]) AND status = 'UNRESOLVED'
-                RETURNING id, pole_id, alert_type, severity, title, description,
-                          trigger_value, unit, status, triggered_at, resolved_at, resolved_by
+                SET status = 'RESOLVED',
+                    resolved_at = CURRENT_TIMESTAMP,
+                    resolved_by = $1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ANY($2::bigint[]) AND status != 'RESOLVED'
+                RETURNING {_ALERT_COLUMNS}
             """, resolved_by, alert_ids)
-            result = []
-            for r in rows:
-                item = dict(r)
-                if item.get("triggered_at"):
-                    item["triggered_at"] = item["triggered_at"].isoformat()
-                if item.get("resolved_at"):
-                    item["resolved_at"] = item["resolved_at"].isoformat()
-                result.append(item)
-            return result
+            return [_serialize_alert(r) for r in rows]
     except Exception as e:
         logger.error(f"Failed to resolve multiple alerts: {e}")
         return []
 
 
 async def resolve_all_alerts(pole_id: Optional[int] = None, resolved_by: str = "Operator") -> int:
-    """Resolves all active unresolved alerts."""
+    """Resolves all active open alerts."""
     pool = get_pool()
     if not pool:
         return 0
 
     try:
         async with pool.acquire() as conn:
-            query = "UPDATE alerts SET status = 'RESOLVED', resolved_at = CURRENT_TIMESTAMP, resolved_by = $1 WHERE status = 'UNRESOLVED'"
-            args = [resolved_by]
+            query = """
+                UPDATE alerts
+                SET status = 'RESOLVED',
+                    resolved_at = CURRENT_TIMESTAMP,
+                    resolved_by = $1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE status != 'RESOLVED'
+            """
+            args: List[Any] = [resolved_by]
             if pole_id is not None:
                 query += " AND pole_id = $2"
                 args.append(pole_id)

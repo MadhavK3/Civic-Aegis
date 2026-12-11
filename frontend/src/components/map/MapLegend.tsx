@@ -61,23 +61,23 @@ export const MapLegend: React.FC<MapLegendProps> = () => {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#b91c1c' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
-            <span>⚡ Voltage Leak</span>
+            <span>Voltage Leak</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#c2410c' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f97316' }} />
-            <span>🔥 Fire Outbreak</span>
+            <span>High Temp</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#0369a1' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#0ea5e9' }} />
-            <span>🌊 Severe Flood</span>
+            <span>Severe Flood</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#a16207' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#eab308' }} />
-            <span>⚠️ Toppled Tilt</span>
+            <span>Toppled Tilt</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#7e22ce' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#a855f7' }} />
-            <span>☣️ Toxic Gas</span>
+            <span>ML Anomaly</span>
           </div>
         </div>
       </div>

@@ -22,10 +22,6 @@ export interface TelemetryPacket {
   energy?: number | null;
   frequency?: number | null;
   pf?: number | null;
-  mq7?: number | null;
-  mq135?: number | null;
-  mq136?: number | null;
-  mq2?: number | null;
   accel_x?: number | null;
   accel_y?: number | null;
   accel_z?: number | null;
@@ -37,7 +33,8 @@ export interface TelemetryPacket {
   tilt_angle?: number | null;
   mpu_temperature?: number | null;
   electrocution_risk_index?: number;
-  fire_combustion_index?: number;
+  anomaly_score?: number | null;
+  is_ml_anomaly?: boolean | null;
   sensors?: Record<string, SensorPoint>;
   status: string;
   source?: string;
@@ -59,6 +56,8 @@ export interface PoleState {
 
 export type TimeRangeOption = 'realtime' | '1h' | '6h' | '24h';
 
+export type AlertWorkflowStatus = 'UNRESOLVED' | 'ASSIGNED' | 'IN_PROGRESS' | 'RESOLVED';
+
 export interface PersistentAlert {
   id: number;
   pole_id: PoleId;
@@ -68,8 +67,12 @@ export interface PersistentAlert {
   description: string;
   trigger_value: number | null;
   unit: string;
-  status: 'UNRESOLVED' | 'RESOLVED';
+  status: AlertWorkflowStatus;
+  assigned_to?: string | null;
+  assigned_at?: string | null;
+  notes?: string | null;
   triggered_at: string;
+  updated_at?: string | null;
   resolved_at?: string | null;
   resolved_by?: string | null;
 }

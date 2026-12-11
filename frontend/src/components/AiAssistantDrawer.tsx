@@ -44,7 +44,7 @@ const QUICK_ACTIONS = [
   "Assess overall fleet health",
   "Check high voltage leakage risk",
   "Evaluate water flood depth",
-  "Inspect gas and air quality levels",
+  "Check thermal, humidity & ML anomalies",
   "Check pole upright stability"
 ];
 

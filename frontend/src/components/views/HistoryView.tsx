@@ -78,8 +78,7 @@ export const HistoryView: React.FC = () => {
       if (r.power !== null && r.power !== undefined && `${r.power.toFixed(1)}w`.includes(q)) return true;
       if (r.temperature !== null && r.temperature !== undefined && `${r.temperature.toFixed(1)}c`.includes(q)) return true;
       if (r.humidity !== null && r.humidity !== undefined && `${r.humidity.toFixed(0)}%`.includes(q)) return true;
-      if (r.mq7 !== null && r.mq7 !== undefined && `co ${r.mq7.toFixed(0)}`.includes(q)) return true;
-      if (r.mq135 !== null && r.mq135 !== undefined && `air ${r.mq135.toFixed(0)}`.includes(q)) return true;
+      if (r.is_ml_anomaly && 'anomaly'.includes(q)) return true;
       if (r.status && r.status.toLowerCase().includes(q)) return true;
       return false;
     });

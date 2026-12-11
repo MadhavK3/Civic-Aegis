@@ -297,31 +297,22 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
             {renderSensorStatus(packet?.humidity)}
           </div>
 
-          {/* 7. Carbon Monoxide (MQ-7) */}
+          {/* 7. 6-Axis IMU Tilt Angle */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Wind style={{ width: '14px', height: '14px', color: '#64748b' }} />
-              Carbon Monoxide (MQ-7)
+              <Wind style={{ width: '14px', height: '14px', color: '#8b5cf6' }} />
+              IMU Tilt Angle (MPU6050)
             </span>
-            {renderSensorStatus(packet?.mq7)}
+            {renderSensorStatus(packet?.tilt_angle)}
           </div>
 
-          {/* 8. Air Quality (MQ-135) */}
+          {/* 8. Isolation Forest ML Anomaly */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Wind style={{ width: '14px', height: '14px', color: '#64748b' }} />
-              Air Quality (MQ-135)
+              <Wind style={{ width: '14px', height: '14px', color: '#dc2626' }} />
+              ML Anomaly Score
             </span>
-            {renderSensorStatus(packet?.mq135)}
-          </div>
-
-          {/* 9. Sewage Gas (MQ-136) */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Wind style={{ width: '14px', height: '14px', color: '#64748b' }} />
-              Sewage Gas (MQ-136)
-            </span>
-            {renderSensorStatus(packet?.mq136)}
+            {renderSensorStatus(packet?.anomaly_score)}
           </div>
         </div>
       </div>

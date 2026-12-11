@@ -6,14 +6,13 @@ import {
   Waves,
   Gauge,
   Droplets,
-  Wind,
   Compass,
   Move3d,
   Activity
 } from 'lucide-react';
 import type { TelemetryPacket } from '../../types/telemetry';
 import type { DashboardCardConfig, MetricKey } from '../../types/dashboard';
-import type { GasThresholdConfig } from '../../constants/gasThresholds';
+import type { EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { AVAILABLE_METRICS } from '../../constants/dashboardDefaults';
 import { MetricCard } from '../MetricCard';
 
@@ -21,7 +20,7 @@ interface DashboardMetricTileProps {
   card: DashboardCardConfig;
   index: number;
   latest: TelemetryPacket | null;
-  gasThresholds: GasThresholdConfig;
+  envThresholds: EnvironmentThresholdConfig;
   onRemoveCard: (id: string) => void;
   isDragging: boolean;
 }
@@ -29,7 +28,7 @@ interface DashboardMetricTileProps {
 export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   card,
   latest,
-  gasThresholds,
+  envThresholds,
   onRemoveCard,
   isDragging
 }) => {
@@ -42,9 +41,6 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
     domain: 'motion'
   };
 
-  let title = def.title;
-  let unit = def.unit;
-  let subtitle = def.subtitle;
   let icon = <Activity style={{ width: '18px', height: '18px', color: '#64748b' }} />;
   let isHazard = false;
   let hazardText = '';
@@ -52,11 +48,11 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   let hazardBgColor: string | undefined;
   let accentColor = '#0f172a';
   let customValueDisplay: React.ReactNode = undefined;
-  let val: number | null | undefined = latest ? (latest as any)[mKey] : null;
+  const val: number | null | undefined = latest ? (latest as any)[mKey] : null;
 
   if (mKey === 'voltage') {
     isHazard = !!(val !== null && val !== undefined && val > 5.0);
-    hazardText = '⚠️ ELECTRIFICATION HAZARD';
+    hazardText = 'ELECTRIFICATION HAZARD';
     hazardBorderColor = '#f87171';
     hazardBgColor = '#fef2f2';
     icon = <Zap style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#d97706' }} />;
@@ -66,7 +62,7 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   } else if (mKey === 'is_upright') {
     const isUprightDown = latest?.is_upright === false;
     isHazard = isUprightDown;
-    hazardText = '⚠️ Pole Down / Fall Detected';
+    hazardText = 'Pole Down / Tilt Detected';
     icon = isUprightDown ? (
       <AlertTriangle style={{ width: '18px', height: '18px', color: '#dc2626' }} />
     ) : (
@@ -87,7 +83,7 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
     icon = <Compass style={{ width: '18px', height: '18px', color: '#8b5cf6' }} />;
     if (mKey === 'tilt_angle') {
       isHazard = !!(val !== null && val !== undefined && val >= 15.0);
-      hazardText = '⚠️ Landslide Ground Shift';
+      hazardText = 'Structural Tilt Exceeded';
       hazardBorderColor = '#f87171';
       hazardBgColor = '#fef2f2';
       icon = <AlertTriangle style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#8b5cf6' }} />;
@@ -95,31 +91,31 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   } else if (mKey === 'water_depth') {
     accentColor = '#0284c7';
     isHazard = !!(val && val > 100.0);
-    hazardText = '⚠️ High Flood Warning';
+    hazardText = 'High Flood Warning';
     hazardBorderColor = '#7dd3fc';
     hazardBgColor = '#f0f9ff';
     icon = <Waves style={{ width: '18px', height: '18px', color: '#0284c7' }} />;
   } else if (mKey === 'temperature' || mKey === 'mpu_temperature') {
     accentColor = '#2563eb';
-    isHazard = !!(val && val > 45.0);
-    hazardText = '⚠️ High Thermal Alert';
+    isHazard = !!(val && val > envThresholds.temp);
+    hazardText = 'High Thermal Alert';
     hazardBorderColor = '#fdba74';
     hazardBgColor = '#fff7ed';
     icon = <Gauge style={{ width: '18px', height: '18px', color: isHazard ? '#ea580c' : '#2563eb' }} />;
   } else if (mKey === 'humidity') {
     accentColor = '#059669';
-    isHazard = !!(val && val > 85.0);
-    hazardText = '⚠️ Moisture Saturation';
+    isHazard = !!(val && val > envThresholds.humidity);
+    hazardText = 'Moisture Saturation';
     hazardBorderColor = '#86efac';
     hazardBgColor = '#f0fdf4';
     icon = <Droplets style={{ width: '18px', height: '18px', color: '#059669' }} />;
-  } else if (mKey === 'mq7' || mKey === 'mq135' || mKey === 'mq136' || mKey === 'mq2') {
-    const limit = mKey === 'mq7' ? gasThresholds.mq7 : mKey === 'mq135' ? gasThresholds.mq135 : gasThresholds.mq136;
-    isHazard = !!(val && val > limit);
-    hazardText = `⚠️ High ${def.title}`;
-    hazardBorderColor = '#fdba74';
-    hazardBgColor = '#fff7ed';
-    icon = <Wind style={{ width: '18px', height: '18px', color: isHazard ? '#ea580c' : '#475569' }} />;
+  } else if (mKey === 'anomaly_score') {
+    accentColor = '#7c3aed';
+    isHazard = Boolean(latest?.is_ml_anomaly);
+    hazardText = 'Isolation Forest Anomaly';
+    hazardBorderColor = '#f87171';
+    hazardBgColor = '#fef2f2';
+    icon = <Activity style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#7c3aed' }} />;
   } else if (mKey.startsWith('accel_') || mKey.startsWith('gyro_')) {
     accentColor = '#0891b2';
     icon = <Move3d style={{ width: '18px', height: '18px', color: '#0891b2' }} />;
@@ -128,11 +124,11 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   return (
     <MetricCard
       key={card.id}
-      title={title}
+      title={def.title}
       value={val}
-      unit={unit}
+      unit={def.unit}
       icon={icon}
-      subtitle={subtitle}
+      subtitle={def.subtitle}
       isHazard={isHazard}
       hazardText={hazardText}
       hazardBorderColor={hazardBorderColor}

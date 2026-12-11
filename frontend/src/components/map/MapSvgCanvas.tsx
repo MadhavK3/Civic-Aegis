@@ -255,10 +255,10 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
 
         // Detect specific hazard scenarios dynamically from live packet telemetry
         const isVoltageHazard = (pkt?.voltage ?? 0.0) > 5.0;
-        const isFireHazard = (pkt?.temperature ?? 0.0) >= 60.0 || (pkt?.fire_combustion_index ?? 0) >= 70;
+        const isThermalHazard = (pkt?.temperature ?? 0.0) > 45.0;
         const isFloodHazard = (pkt?.water_depth ?? 0.0) > 100.0;
         const isTiltHazard = pkt?.is_upright === false || status.label.includes('TILT');
-        const isGasHazard = (pkt?.mq7 ?? 0.0) > 50 || (pkt?.mq135 ?? 0.0) > 150 || (pkt?.mq136 ?? 0.0) > 15;
+        const isMlAnomaly = Boolean(pkt?.is_ml_anomaly);
 
         // Determine active hazard visual profile
         let hazardInfo: {
@@ -270,13 +270,13 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
           textColor: string;
           pinStroke: string;
           pinBg: string;
-          radarType: 'voltage' | 'fire' | 'flood' | 'tilt' | 'gas';
+          radarType: 'voltage' | 'thermal' | 'flood' | 'tilt' | 'anomaly';
         } | null = null;
 
         if (isVoltageHazard) {
           hazardInfo = {
             pulseClass: 'map-electrocuted-pulse',
-            badgeText: `⚡ HIGH VOLTAGE (${pkt?.voltage?.toFixed(1) ?? '12.8'}V)`,
+            badgeText: `HIGH VOLTAGE (${pkt?.voltage?.toFixed(1) ?? '12.8'}V)`,
             badgeWidth: 154,
             badgeBg: '#fef2f2',
             badgeBorder: '#ef4444',
@@ -285,22 +285,22 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             pinBg: '#fee2e2',
             radarType: 'voltage'
           };
-        } else if (isFireHazard) {
+        } else if (isThermalHazard) {
           hazardInfo = {
-            pulseClass: 'map-fire-pulse',
-            badgeText: `🔥 FIRE OUTBREAK (${pkt?.temperature?.toFixed(1) ?? '68.5'}°C)`,
-            badgeWidth: 168,
+            pulseClass: 'map-thermal-pulse',
+            badgeText: `HIGH TEMP (${pkt?.temperature?.toFixed(1) ?? '46.0'}C)`,
+            badgeWidth: 154,
             badgeBg: '#fff7ed',
             badgeBorder: '#f97316',
             textColor: '#c2410c',
             pinStroke: '#ea580c',
             pinBg: '#ffedd5',
-            radarType: 'fire'
+            radarType: 'thermal'
           };
         } else if (isFloodHazard) {
           hazardInfo = {
             pulseClass: 'map-flood-pulse',
-            badgeText: `🌊 SEVERE FLOOD (${pkt?.water_depth?.toFixed(0) ?? '118'}cm)`,
+            badgeText: `SEVERE FLOOD (${pkt?.water_depth?.toFixed(0) ?? '118'}cm)`,
             badgeWidth: 156,
             badgeBg: '#f0f9ff',
             badgeBorder: '#0ea5e9',
@@ -312,7 +312,7 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
         } else if (isTiltHazard) {
           hazardInfo = {
             pulseClass: 'map-tilt-pulse',
-            badgeText: '⚠️ STRUCTURAL TILT / FALLEN',
+            badgeText: 'STRUCTURAL TILT / FALLEN',
             badgeWidth: 172,
             badgeBg: '#fffbeb',
             badgeBorder: '#eab308',
@@ -321,17 +321,17 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             pinBg: '#fef3c7',
             radarType: 'tilt'
           };
-        } else if (isGasHazard) {
+        } else if (isMlAnomaly) {
           hazardInfo = {
-            pulseClass: 'map-gas-pulse',
-            badgeText: `☣️ TOXIC GAS (CO ${pkt?.mq7?.toFixed(0) ?? '72'}ppm)`,
-            badgeWidth: 160,
+            pulseClass: 'map-anomaly-pulse',
+            badgeText: `ML ANOMALY (${pkt?.anomaly_score?.toFixed(2) ?? '0.75'})`,
+            badgeWidth: 156,
             badgeBg: '#faf5ff',
             badgeBorder: '#a855f7',
             textColor: '#7e22ce',
             pinStroke: '#9333ea',
             pinBg: '#f3e8ff',
-            radarType: 'gas'
+            radarType: 'anomaly'
           };
         }
 
@@ -351,10 +351,10 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
               </>
             )}
 
-            {/* Blinking Radar Wave for Fire / Thermal Outbreak */}
-            {hazardInfo && hazardInfo.radarType === 'fire' && (
+            {/* Blinking Radar Wave for Thermal Warning */}
+            {hazardInfo && hazardInfo.radarType === 'thermal' && (
               <>
-                <circle cx={cx} cy={cy} r="20" fill="#ea580c" fillOpacity="0.35" stroke="#f97316" className="map-fire-blink" />
+                <circle cx={cx} cy={cy} r="20" fill="#ea580c" fillOpacity="0.35" stroke="#f97316" className="map-thermal-blink" />
                 <circle cx={cx} cy={cy} r="34" fill="#f97316" fillOpacity="0.18" stroke="#ea580c" strokeWidth="2" strokeDasharray="4 3" />
                 <circle cx={cx} cy={cy} r="50" fill="none" stroke="#ea580c" strokeWidth="1.5" strokeDasharray="3 3" strokeOpacity="0.8" />
               </>
@@ -378,10 +378,10 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
               </>
             )}
 
-            {/* Blinking Dispersion Ring for Toxic Gas Spike */}
-            {hazardInfo && hazardInfo.radarType === 'gas' && (
+            {/* Blinking Dispersion Ring for ML Anomaly */}
+            {hazardInfo && hazardInfo.radarType === 'anomaly' && (
               <>
-                <circle cx={cx} cy={cy} r="20" fill="#7c3aed" fillOpacity="0.35" stroke="#a855f7" className="map-gas-blink" />
+                <circle cx={cx} cy={cy} r="20" fill="#7c3aed" fillOpacity="0.35" stroke="#a855f7" className="map-anomaly-blink" />
                 <circle cx={cx} cy={cy} r="34" fill="#c084fc" fillOpacity="0.18" stroke="#7c3aed" strokeWidth="2" strokeDasharray="4 3" />
                 <circle cx={cx} cy={cy} r="50" fill="none" stroke="#9333ea" strokeWidth="1.5" strokeDasharray="3 3" strokeOpacity="0.8" />
               </>

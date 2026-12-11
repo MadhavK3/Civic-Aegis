@@ -182,12 +182,12 @@ body {
   }
 }
 
-.map-fire-pulse {
+.map-thermal-pulse {
   animation: pinFirePulse 0.9s infinite ease-in-out;
   transform-origin: center;
 }
 
-.map-fire-blink {
+.map-thermal-blink {
   animation: mapFireBlink 1.2s infinite ease-out;
   pointer-events: none;
 }
@@ -316,12 +316,12 @@ body {
   }
 }
 
-.map-gas-pulse {
+.map-anomaly-pulse {
   animation: pinGasPulse 1.0s infinite ease-in-out;
   transform-origin: center;
 }
 
-.map-gas-blink {
+.map-anomaly-blink {
   animation: mapGasBlink 1.3s infinite ease-out;
   pointer-events: none;
 }

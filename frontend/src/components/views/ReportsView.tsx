@@ -4,7 +4,6 @@ import { AuditChartsSection } from '../reports/AuditChartsSection';
 import { ReportsFilterBar } from '../reports/ReportsFilterBar';
 import { ReportExecutiveSummary } from '../reports/ReportExecutiveSummary';
 import { ReportNodeStatsTable, type PoleStatSummary } from '../reports/ReportNodeStatsTable';
-import { ReportGasAuditCard } from '../reports/ReportGasAuditCard';
 
 interface ReportsViewProps {
   persistentAlerts: PersistentAlert[];
@@ -188,9 +187,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
           nodeSampleDistribution={nodeSampleDistribution}
           averageMetricsData={averageMetricsData}
         />
-
-        {/* Gas Array Audit Breakdown */}
-        <ReportGasAuditCard pole3Stats={statsData[3]} />
 
         {/* Audit Sign-Off Section */}
         <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '18px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>

@@ -3,16 +3,15 @@ trigger: model_decision
 description: Dont follow this rule for documentation
 ---
 
-# Code Quality, File Limits, and Production Standards
+# Code Quality and Production Standards
 
-## Strict File Size Constraint (< 200 Lines)
-- **Zero Tolerance for Files Exceeding 200 Lines**: Every source code file (`.py`, `.ts`, `.tsx`) must be kept strictly below 200 lines.
-- Deconstruct complex modules into clean layered packages:
+## Structured Layered Architecture
+- Organize backend and frontend modules cleanly by domain and single responsibility without arbitrary line-count caps:
   - Configuration & settings: `app/core/`
   - Persistence & queries: `app/db/`
   - Ingestion protocols: `app/protocols/`
-  - Signal processing & anomaly detection: `app/analytics/`
-  - Intelligence & heuristics: `app/ai/`
+  - Signal processing & ML anomaly detection: `app/analytics/`
+  - AI diagnostics & Ollama integration: `app/ai/`
   - REST & WebSocket endpoints: `app/routers/`
 
 ## Production Protocols (No Mock / Simulation)
@@ -21,11 +20,12 @@ description: Dont follow this rule for documentation
   1. Physical Serial COM gateways (`pyserial`)
   2. Industrial MQTT brokers (`aiomqtt`)
 
-## Advanced Algorithmic Telemetry Processing
-- All incoming sensor readings must flow through:
-  1. 1D Kalman noise filtering (smoothing noisy ADC and ultrasonic readings).
+## Algorithmic & ML Telemetry Processing
+- Incoming sensor readings flow through:
+  1. 1D Kalman noise filtering (smoothing noisy ultrasonic, thermal, and voltage readings).
   2. Streaming statistical anomaly detection (EWMA dynamic baseline, Z-score surge flagging, CUSUM drift detection).
-  3. Multi-sensor hazard fusion (electrocution risk indexing, fire/combustion cross-validation, structural tilt debounce).
+  3. `scikit-learn` Isolation Forest multivariate anomaly scoring.
+  4. Multi-sensor hazard fusion (electrocution risk indexing, temperature/flood thresholds, and structural tilt debounce).
 
 ## Human-Grade Craftsmanship
 - Avoid robotic AI boilerplate comments.

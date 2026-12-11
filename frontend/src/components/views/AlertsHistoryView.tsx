@@ -1,21 +1,21 @@
 import React, { useState, useMemo } from 'react';
 import {
   AlertTriangle,
-  Flame,
   Zap,
   Waves,
   Thermometer,
   CloudRain,
+  Activity,
   CheckCheck,
   Download,
   Info
 } from 'lucide-react';
-import type { PoleId, PoleState, PersistentAlert } from '../../types/telemetry';
-import { DEFAULT_GAS_THRESHOLDS, type GasThresholdConfig } from '../../constants/gasThresholds';
+import type { AlertWorkflowStatus, PoleId, PoleState, PersistentAlert } from '../../types/telemetry';
+import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { AlertsStatusHeader } from '../alerts/AlertsStatusHeader';
 import { AlertsKpiStrip } from '../alerts/AlertsKpiStrip';
 import { LiveIncidentsCard, type LiveIncidentItem } from '../alerts/LiveIncidentsCard';
-import { AlertsFilterBar } from '../alerts/AlertsFilterBar';
+import { AlertsFilterBar, type AlertStatusFilter } from '../alerts/AlertsFilterBar';
 import { AlertsTable } from '../alerts/AlertsTable';
 import { AlertsPagination } from '../alerts/AlertsPagination';
 
@@ -27,21 +27,21 @@ interface AlertsHistoryViewProps {
   floodHazardPoles: PoleId[];
   tempHazardPoles: PoleId[];
   humidityHazardPoles: PoleId[];
-  mq7HazardPoles: PoleId[];
-  mq135HazardPoles: PoleId[];
-  mq136HazardPoles: PoleId[];
+  mlAnomalyPoles?: PoleId[];
   isVoltageEmergency: boolean;
   audioMuted: boolean;
   onToggleMute: () => void;
   onSelectPole: (poleId: PoleId) => void;
   persistentAlerts: PersistentAlert[];
   unresolvedAlerts: PersistentAlert[];
+  onAssignAlert?: (id: number, assignedTo: string, notes?: string) => void;
+  onUpdateAlertStatus?: (id: number, status: AlertWorkflowStatus, operator?: string, notes?: string) => void;
   onResolveAlert: (id: number) => void;
   onResolveSelected?: (ids: number[]) => void;
   onResolveAll?: (poleId?: PoleId) => void;
   onRefreshAlerts?: () => void;
   isLoadingAlerts?: boolean;
-  gasThresholds?: Partial<GasThresholdConfig>;
+  envThresholds?: Partial<EnvironmentThresholdConfig>;
 }
 
 export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
@@ -51,25 +51,24 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   floodHazardPoles,
   tempHazardPoles,
   humidityHazardPoles,
-  mq7HazardPoles,
-  mq135HazardPoles,
-  mq136HazardPoles,
+  mlAnomalyPoles = [],
   isVoltageEmergency,
   audioMuted,
   onToggleMute,
   onSelectPole,
   persistentAlerts,
   unresolvedAlerts,
+  onAssignAlert,
+  onUpdateAlertStatus,
   onResolveAlert,
   onResolveSelected,
-  gasThresholds: customGasThresholds
+  envThresholds: customEnvThresholds
 }) => {
-  const gasThresholds = { ...DEFAULT_GAS_THRESHOLDS, ...customGasThresholds };
-  // Local Filter & Search state for historical table
+  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPoleFilter, setSelectedPoleFilter] = useState<PoleId | 'all'>('all');
   const [selectedSeverityFilter, setSelectedSeverityFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all');
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<'all' | 'UNRESOLVED' | 'RESOLVED'>('all');
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<AlertStatusFilter>('all');
   const [activeTab, setActiveTab] = useState<'unresolved' | 'all'>('unresolved');
 
   // Multi-select state for bulk resolution
@@ -107,7 +106,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
     }] : []),
     ...(tempHazardPoles.length > 0 ? [{
       id: 'temp',
-      title: `High Ambient Temperature Threshold Exceeded (>${gasThresholds.temp}°C)`,
+      title: `High Ambient Temperature Threshold Exceeded (>${envThresholds.temp}°C)`,
       severity: 'warning' as const,
       description: 'Thermal warning on DHT11 telemetry.',
       poles: tempHazardPoles,
@@ -115,35 +114,19 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
     }] : []),
     ...(humidityHazardPoles.length > 0 ? [{
       id: 'humidity',
-      title: `High Relative Humidity Level (>${gasThresholds.humidity}%)`,
+      title: `High Relative Humidity Level (>${envThresholds.humidity}%)`,
       severity: 'info' as const,
       description: 'Condensation risk detected on weather sensor enclosure.',
       poles: humidityHazardPoles,
       icon: CloudRain
     }] : []),
-    ...(mq7HazardPoles.length > 0 ? [{
-      id: 'mq7',
-      title: `Toxic Carbon Monoxide Detected (MQ-7 > ${gasThresholds.mq7} PPM)`,
-      severity: 'critical' as const,
-      description: 'Carbon monoxide gas spike above standard safety margins.',
-      poles: mq7HazardPoles,
-      icon: Flame
-    }] : []),
-    ...(mq135HazardPoles.length > 0 ? [{
-      id: 'mq135',
-      title: `Air Quality Deterioration (MQ-135 > ${gasThresholds.mq135} PPM)`,
+    ...(mlAnomalyPoles.length > 0 ? [{
+      id: 'ml_anomaly',
+      title: 'Isolation Forest Multivariate Anomaly',
       severity: 'warning' as const,
-      description: 'High particulate or ammonia air concentration detected.',
-      poles: mq135HazardPoles,
-      icon: Flame
-    }] : []),
-    ...(mq136HazardPoles.length > 0 ? [{
-      id: 'mq136',
-      title: `Hydrogen Sulfide Gas Alert (MQ-136 > ${gasThresholds.mq136} PPM)`,
-      severity: 'warning' as const,
-      description: 'Sewer gas / H2S threshold exceeded on sensor cluster.',
-      poles: mq136HazardPoles,
-      icon: Flame
+      description: 'Unsupervised ML scoring flagged abnormal sensor combination.',
+      poles: mlAnomalyPoles,
+      icon: Activity
     }] : []),
     ...(offlinePoles.length > 0 ? [{
       id: 'offline',
@@ -155,22 +138,19 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
     }] : [])
   ], [
     isVoltageEmergency,
+    voltageHazardPoles,
     downPoles,
     floodHazardPoles,
     tempHazardPoles,
     humidityHazardPoles,
-    mq7HazardPoles,
-    mq135HazardPoles,
-    mq136HazardPoles,
+    mlAnomalyPoles,
     offlinePoles,
-    gasThresholds
+    envThresholds
   ]);
 
-  // Filtered persistent alerts list
   const filteredAlerts = useMemo(() => {
     return persistentAlerts.filter((item) => {
-      // Tab filter
-      if (activeTab === 'unresolved' && item.status !== 'UNRESOLVED') {
+      if (activeTab === 'unresolved' && item.status === 'RESOLVED') {
         return false;
       }
 
@@ -229,7 +209,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
 
   // Multi-select handlers
   const handleToggleSelectAll = () => {
-    const unresolvedOnPage = paginatedAlerts.filter(a => a.status === 'UNRESOLVED');
+    const unresolvedOnPage = paginatedAlerts.filter(a => a.status !== 'RESOLVED');
     const allSelected = unresolvedOnPage.length > 0 && unresolvedOnPage.every(a => selectedAlertIds.has(a.id));
 
     const next = new Set(selectedAlertIds);
@@ -266,12 +246,14 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   const handleExportCSV = () => {
     if (filteredAlerts.length === 0) return;
 
-    const headers = ['ID', 'Pole ID', 'Severity', 'Status', 'Alert Type', 'Title', 'Description', 'Trigger Value', 'Unit', 'Triggered At', 'Resolved At', 'Resolved By'];
+    const headers = ['ID', 'Pole ID', 'Severity', 'Status', 'Assigned To', 'Notes', 'Alert Type', 'Title', 'Description', 'Trigger Value', 'Unit', 'Triggered At', 'Resolved At', 'Resolved By'];
     const rows = filteredAlerts.map((a) => [
       a.id,
       `Pole ${a.pole_id}`,
       a.severity.toUpperCase(),
       a.status,
+      a.assigned_to || '',
+      `"${(a.notes || '').replace(/"/g, '""')}"`,
       a.alert_type,
       `"${(a.title || '').replace(/"/g, '""')}"`,
       `"${(a.description || '').replace(/"/g, '""')}"`,
@@ -292,12 +274,12 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
     document.body.removeChild(link);
   };
 
-  const criticalCount = persistentAlerts.filter(a => a.severity === 'critical' && a.status === 'UNRESOLVED').length;
-  const warningCount = persistentAlerts.filter(a => a.severity === 'warning' && a.status === 'UNRESOLVED').length;
+  const criticalCount = persistentAlerts.filter(a => a.severity === 'critical' && a.status !== 'RESOLVED').length;
+  const warningCount = persistentAlerts.filter(a => a.severity === 'warning' && a.status !== 'RESOLVED').length;
   const resolvedCount = persistentAlerts.filter(a => a.status === 'RESOLVED').length;
 
-  const unresolvedOnCurrentPageCount = paginatedAlerts.filter(a => a.status === 'UNRESOLVED').length;
-  const isAllPageSelected = unresolvedOnCurrentPageCount > 0 && paginatedAlerts.filter(a => a.status === 'UNRESOLVED').every(a => selectedAlertIds.has(a.id));
+  const unresolvedOnCurrentPageCount = paginatedAlerts.filter(a => a.status !== 'RESOLVED').length;
+  const isAllPageSelected = unresolvedOnCurrentPageCount > 0 && paginatedAlerts.filter(a => a.status !== 'RESOLVED').every(a => selectedAlertIds.has(a.id));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -483,6 +465,8 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
           selectedAlertIds={selectedAlertIds}
           onToggleSelect={handleToggleSelect}
           onSelectPole={onSelectPole}
+          onAssignAlert={onAssignAlert}
+          onUpdateAlertStatus={onUpdateAlertStatus}
           onResolveAlert={onResolveAlert}
           activeTab={activeTab}
         />

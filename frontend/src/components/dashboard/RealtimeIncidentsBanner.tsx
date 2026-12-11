@@ -1,14 +1,14 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
-import type { GasThresholdConfig } from '../../constants/gasThresholds';
+import type { EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import {
   Zap,
   AlertTriangle,
   Waves,
   Thermometer,
   CloudRain,
-  Flame
+  Activity
 } from 'lucide-react';
 
 interface RealtimeIncidentsBannerProps {
@@ -16,7 +16,7 @@ interface RealtimeIncidentsBannerProps {
   latestPole2: TelemetryPacket | null;
   latestPole3: TelemetryPacket | null;
   poleStateMap: Record<PoleId, PoleState>;
-  gasThresholds: GasThresholdConfig;
+  envThresholds: EnvironmentThresholdConfig;
   onJumpToPole: (poleId: PoleId) => void;
 }
 
@@ -25,7 +25,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
   latestPole2,
   latestPole3,
   poleStateMap,
-  gasThresholds,
+  envThresholds,
   onJumpToPole
 }) => {
   const realTimeIncidents = React.useMemo(() => {
@@ -40,9 +40,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
     const floodPoles: PoleId[] = [];
     const tempPoles: PoleId[] = [];
     const humPoles: PoleId[] = [];
-    const mq7Poles: PoleId[] = [];
-    const mq135Poles: PoleId[] = [];
-    const mq136Poles: PoleId[] = [];
+    const mlAnomalyPoles: PoleId[] = [];
     const offlinePoles: PoleId[] = [];
 
     ([1, 2, 3] as PoleId[]).forEach((id) => {
@@ -55,11 +53,9 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         if (st?.isDown || pkt?.is_upright === false) downPoles.push(id);
         if ((pkt?.voltage ?? 0) > 5.0) voltagePoles.push(id);
         if ((pkt?.water_depth ?? 0) > 100) floodPoles.push(id);
-        if ((pkt?.temperature ?? 0) > gasThresholds.temp) tempPoles.push(id);
-        if ((pkt?.humidity ?? 0) > gasThresholds.humidity) humPoles.push(id);
-        if ((pkt?.mq7 ?? 0) > gasThresholds.mq7) mq7Poles.push(id);
-        if ((pkt?.mq135 ?? 0) > gasThresholds.mq135) mq135Poles.push(id);
-        if ((pkt?.mq136 ?? 0) > gasThresholds.mq136) mq136Poles.push(id);
+        if ((pkt?.temperature ?? 0) > envThresholds.temp) tempPoles.push(id);
+        if ((pkt?.humidity ?? 0) > envThresholds.humidity) humPoles.push(id);
+        if (pkt?.is_ml_anomaly) mlAnomalyPoles.push(id);
       }
     });
 
@@ -76,7 +72,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         id: 'down',
         title: 'Structural Pole Collapse / Tilt Detection',
         severity: 'critical' as const,
-        description: 'Upright orientation lost. Gyroscope reported horizontal angle tilt.',
+        description: 'Upright orientation lost. Tilt / IMU sensor reported horizontal inclination.',
         poles: downPoles,
         icon: AlertTriangle
       }] : []),
@@ -90,7 +86,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
       }] : []),
       ...(tempPoles.length > 0 ? [{
         id: 'temp',
-        title: `High Ambient Temperature Threshold Exceeded (>${gasThresholds.temp}°C)`,
+        title: `High Ambient Temperature Threshold Exceeded (>${envThresholds.temp}°C)`,
         severity: 'warning' as const,
         description: 'Thermal warning on DHT11 telemetry.',
         poles: tempPoles,
@@ -98,35 +94,19 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
       }] : []),
       ...(humPoles.length > 0 ? [{
         id: 'humidity',
-        title: `High Relative Humidity Level (>${gasThresholds.humidity}%)`,
+        title: `High Relative Humidity Level (>${envThresholds.humidity}%)`,
         severity: 'info' as const,
         description: 'Condensation risk detected on weather sensor enclosure.',
         poles: humPoles,
         icon: CloudRain
       }] : []),
-      ...(mq7Poles.length > 0 ? [{
-        id: 'mq7',
-        title: `Toxic Carbon Monoxide Detected (MQ-7 > ${gasThresholds.mq7} PPM)`,
-        severity: 'critical' as const,
-        description: 'Carbon monoxide gas spike above standard safety margins.',
-        poles: mq7Poles,
-        icon: Flame
-      }] : []),
-      ...(mq135Poles.length > 0 ? [{
-        id: 'mq135',
-        title: `Air Quality Deterioration (MQ-135 > ${gasThresholds.mq135} PPM)`,
+      ...(mlAnomalyPoles.length > 0 ? [{
+        id: 'ml_anomaly',
+        title: 'Isolation Forest Multivariate Anomaly',
         severity: 'warning' as const,
-        description: 'High particulate or ammonia air concentration detected.',
-        poles: mq135Poles,
-        icon: Flame
-      }] : []),
-      ...(mq136Poles.length > 0 ? [{
-        id: 'mq136',
-        title: `Hydrogen Sulfide Gas Alert (MQ-136 > ${gasThresholds.mq136} PPM)`,
-        severity: 'warning' as const,
-        description: 'Sewer gas / H2S threshold exceeded on sensor cluster.',
-        poles: mq136Poles,
-        icon: Flame
+        description: 'Unsupervised ML scoring flagged abnormal multi-sensor correlation drift.',
+        poles: mlAnomalyPoles,
+        icon: Activity
       }] : []),
       ...(offlinePoles.length > 0 ? [{
         id: 'offline',
@@ -137,7 +117,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         icon: AlertTriangle
       }] : [])
     ];
-  }, [latestPole1, latestPole2, latestPole3, poleStateMap, gasThresholds]);
+  }, [latestPole1, latestPole2, latestPole3, poleStateMap, envThresholds]);
 
   if (realTimeIncidents.length === 0) return null;
 

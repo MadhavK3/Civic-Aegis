@@ -77,7 +77,7 @@ export const AiPromptInput: React.FC<AiPromptInputProps> = ({
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask about live voltages, submersion depth, gas levels, pole tilt, or node health..."
+          placeholder="Ask about live voltages, submersion depth, temperature, pole tilt, or ML anomaly scores..."
           style={{
             flex: 1,
             padding: '10px 14px',
