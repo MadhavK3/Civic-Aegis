@@ -44,17 +44,19 @@ jobs:
 
       - name: Update docs in live-demo branch
         run: |
+          if ! git rev-parse --verify origin/live-demo >/dev/null 2>&1; then
+            echo "Branch origin/live-demo not present; skipping."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
-          # Clean any __pycache__ or temporary files before checking out
+
           git clean -fdX
           git checkout -B live-demo origin/live-demo
-          
-          # Copy newly generated docs into public/docs/
+
           mkdir -p public/docs
           cp -r /tmp/dist_docs/* public/docs/
-          
+
           git add public/docs
           if git diff --staged --quiet; then
             echo "No changes detected in API documentation."
@@ -65,13 +67,19 @@ jobs:
 
       - name: Update docs directly on gh-pages branch (/docs subpath)
         run: |
+          if ! git rev-parse --verify origin/gh-pages >/dev/null 2>&1; then
+            echo "Branch origin/gh-pages not present; skipping."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git clean -fdX
           git checkout -B gh-pages origin/gh-pages
-          
-          # Copy newly generated docs into docs/
+
           mkdir -p docs
           cp -r /tmp/dist_docs/* docs/
-          
+
           git add docs
           if git diff --staged --quiet; then
             echo "No changes detected in gh-pages docs."
@@ -82,12 +90,18 @@ jobs:
 
       - name: Update dedicated docs-pages branch
         run: |
+          if ! git rev-parse --verify origin/docs-pages >/dev/null 2>&1; then
+            echo "Branch origin/docs-pages not present; skipping."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git clean -fdX
           git checkout -B docs-pages origin/docs-pages
-          
-          # Copy newly generated docs into root of docs-pages
+
           cp -r /tmp/dist_docs/* ./
-          
+
           git add -A
           if git diff --staged --quiet; then
             echo "No changes detected in docs-pages."
