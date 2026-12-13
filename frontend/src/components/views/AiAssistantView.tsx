@@ -28,7 +28,7 @@ const QUICK_PROMPTS = [
 const DEFAULT_WELCOME_MSG: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: "Hello! I am your **NIRIKSHA Telemetry & Safety AI Assistant**.\n\nI continuously monitor real-time telemetry from **Pole 1** (Electrocution & Tilt), **Pole 2** (Power Grid & Tilt), and **Pole 3** (Gateway Hub & 6-Axis IMU). Ask me to inspect sensor health, assess electrocution risk, or review Isolation Forest anomaly scores.",
+  content: "Hello! I am the **CIVIC-AEGIS Safety AI Assistant** (Niriksha prototype).\n\nI continuously monitor real-time telemetry from **Pole 1** (Electrocution & Tilt), **Pole 2** (Power Grid & Tilt), and **Pole 3** (Gateway Hub & 6-Axis IMU). Ask me to inspect sensor health, assess electrocution risk, or review Isolation Forest anomaly scores.",
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 };
 

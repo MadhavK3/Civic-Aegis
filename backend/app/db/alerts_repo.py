@@ -13,6 +13,16 @@ _ALERT_COLUMNS = """
 """
 
 
+def _stream_condition(stream: Optional[str], args: List[Any]) -> Optional[str]:
+    """Alerts stored before sources were tracked count as hardware alerts."""
+    if not stream:
+        return None
+    args.append(stream)
+    if stream == "simulated":
+        return f"source = ${len(args)}"
+    return f"(source = ${len(args)} OR source IS NULL)"
+
+
 def _serialize_alert(row) -> Dict[str, Any]:
     item = dict(row)
     for ts_key in ("triggered_at", "assigned_at", "updated_at", "resolved_at"):
@@ -28,7 +38,8 @@ async def record_alert_if_new(
     title: str,
     description: str,
     trigger_value: Optional[float] = None,
-    unit: str = ""
+    unit: str = "",
+    source: Optional[str] = None
 ) -> Optional[Dict[str, Any]]:
     """Inserts an alert if no open (UNRESOLVED, ASSIGNED, IN_PROGRESS) alert exists for this pole/type."""
     pool = get_pool()
@@ -41,18 +52,19 @@ async def record_alert_if_new(
                 SELECT id FROM alerts
                 WHERE pole_id = $1 AND alert_type = $2
                   AND status IN ('UNRESOLVED', 'ASSIGNED', 'IN_PROGRESS')
+                  AND source IS NOT DISTINCT FROM $3
                 LIMIT 1
-            """, pole_id, alert_type)
+            """, pole_id, alert_type, source)
             if existing:
                 return None
 
             row = await conn.fetchrow(f"""
                 INSERT INTO alerts (
                     pole_id, alert_type, severity, title, description,
-                    trigger_value, unit, status, triggered_at, updated_at
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'UNRESOLVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    trigger_value, unit, status, triggered_at, updated_at, source
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'UNRESOLVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $8)
                 RETURNING {_ALERT_COLUMNS}
-            """, pole_id, alert_type, severity, title, description, trigger_value, unit)
+            """, pole_id, alert_type, severity, title, description, trigger_value, unit, source)
             return _serialize_alert(row)
     except Exception as e:
         logger.error(f"Failed to record alert: {e}")
@@ -63,7 +75,8 @@ async def get_alerts(
     status: Optional[str] = None,
     pole_id: Optional[int] = None,
     severity: Optional[str] = None,
-    limit: int = 200
+    limit: int = 200,
+    stream: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Queries alerts with optional filtering."""
     pool = get_pool()
@@ -89,6 +102,10 @@ async def get_alerts(
             if severity and severity.lower() != "all":
                 conditions.append(f"severity = ${idx}")
                 args.append(severity.lower())
+                idx += 1
+            stream_clause = _stream_condition(stream, args)
+            if stream_clause:
+                conditions.append(stream_clause)
                 idx += 1
 
             if conditions:
@@ -205,7 +222,11 @@ async def resolve_multiple_alerts(alert_ids: List[int], resolved_by: str = "Oper
         return []
 
 
-async def resolve_all_alerts(pole_id: Optional[int] = None, resolved_by: str = "Operator") -> int:
+async def resolve_all_alerts(
+    pole_id: Optional[int] = None,
+    resolved_by: str = "Operator",
+    stream: Optional[str] = None
+) -> int:
     """Resolves all active open alerts."""
     pool = get_pool()
     if not pool:
@@ -225,6 +246,9 @@ async def resolve_all_alerts(pole_id: Optional[int] = None, resolved_by: str = "
             if pole_id is not None:
                 query += " AND pole_id = $2"
                 args.append(pole_id)
+            stream_clause = _stream_condition(stream, args)
+            if stream_clause:
+                query += f" AND {stream_clause}"
             result = await conn.execute(query, *args)
             parts = result.split()
             return int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0

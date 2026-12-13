@@ -68,9 +68,9 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   const realTimeIncidents: LiveIncidentItem[] = useMemo(() => [
     ...(isVoltageEmergency && voltageHazardPoles.length > 0 ? [{
       id: 'voltage',
-      title: 'Stray Voltage Leakage Emergency (>5V ZMPT101B)',
+      title: 'Voltage Hazard (>5 V)',
       severity: 'critical' as const,
-      description: 'Pole 1 ZMPT101B probe exceeded 5.0V. Normal PZEM-004T mains readings do not establish floodwater safety.',
+      description: 'Voltage detected at the pole. Keep clear and isolate power.',
       poles: voltageHazardPoles,
       icon: Zap
     }] : []),

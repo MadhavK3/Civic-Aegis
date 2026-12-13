@@ -19,7 +19,9 @@ class SerialManager:
         baudrate: int = 115200,
         broadcast_callback: Optional[Callable[[Dict[str, Any]], Any]] = None
     ):
-        self.port = port or settings.SERIAL_PORT
+        configured_port = port or settings.SERIAL_PORT
+        self.port = configured_port
+        self._explicit_port = bool(configured_port)
         self.baudrate = baudrate or settings.SERIAL_BAUD
         self.broadcast_callback = broadcast_callback
         self.is_running = False
@@ -28,11 +30,11 @@ class SerialManager:
         self.seq = 1
         self.last_error = ""
 
-        # Auto-discover COM port if not specified
+        # Auto-discover non-Bluetooth COM port if not specified
         if not self.port:
-            available = self.list_available_ports()
-            if available:
-                self.port = available[0]["device"]
+            selected = self._select_preferred_port()
+            if selected:
+                self.port = selected
                 logger.info(f"Auto-selected COM port: {self.port}")
 
     @staticmethod
@@ -41,14 +43,34 @@ class SerialManager:
         ports = serial.tools.list_ports.comports()
         return [{"device": p.device, "description": p.description, "hwid": p.hwid} for p in ports]
 
+    @classmethod
+    def _select_preferred_port(cls) -> Optional[str]:
+        """Selects a non-Bluetooth serial port for auto-discovery, preferring USB UART devices."""
+        available = cls.list_available_ports()
+        non_bt = [
+            p for p in available
+            if "BTHENUM" not in p.get("hwid", "").upper()
+            and "BLUETOOTH" not in p.get("description", "").upper()
+        ]
+        if not non_bt:
+            return None
+        usb = [p for p in non_bt if "VID:PID" in p.get("hwid", "").upper()]
+        return (usb or non_bt)[0]["device"]
+
     def set_port(self, port: Optional[str], baudrate: int = 115200):
         """Updates connection parameters and re-triggers connection loop."""
         self.port = port
+        self._explicit_port = bool(port)
         self.baudrate = baudrate
         self.seq = 1
         self.last_error = ""
         self._close_serial()
         logger.info(f"Serial port updated: port={port}, baud={baudrate}")
+
+    def _open_serial_sync(self) -> serial.Serial:
+        ser = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=1.0)
+        ser.reset_input_buffer()
+        return ser
 
     def _close_serial(self):
         if self.serial_inst:
@@ -64,31 +86,30 @@ class SerialManager:
         """Main non-blocking read loop handling connection lifecycle."""
         self.is_running = True
         logger.info("Serial ingestion loop started.")
+        reconnect_delay = 2.0
 
         while self.is_running:
             if not self.port:
-                available = self.list_available_ports()
-                if available:
-                    # A USB serial adapter (the gateway) beats Bluetooth virtual ports, which enumerate too
-                    usb = [p for p in available if "VID:PID" in p.get("hwid", "")]
-                    self.port = (usb or available)[0]["device"]
+                selected = self._select_preferred_port()
+                if selected:
+                    self.port = selected
                     logger.info(f"Discovered COM port: {self.port}")
                 else:
                     self.is_connected = False
-                    self.last_error = "No COM port selected or available"
+                    self.last_error = "No USB serial port available"
                     await asyncio.sleep(2.0)
                     continue
 
             try:
+                loop = asyncio.get_running_loop()
                 if not self.serial_inst or not self.serial_inst.is_open:
                     logger.info(f"Opening physical serial port: {self.port} @ {self.baudrate} baud...")
-                    self.serial_inst = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=1.0)
-                    self.serial_inst.reset_input_buffer()
+                    self.serial_inst = await loop.run_in_executor(None, self._open_serial_sync)
                     self.is_connected = True
                     self.last_error = ""
+                    reconnect_delay = 2.0
                     logger.info(f"Successfully connected to serial device on {self.port}")
 
-                loop = asyncio.get_running_loop()
                 raw_bytes = await loop.run_in_executor(None, self.serial_inst.readline)
 
                 if raw_bytes:
@@ -112,9 +133,15 @@ class SerialManager:
             except (serial.SerialException, OSError, PermissionError) as se:
                 self.is_connected = False
                 self.last_error = str(se)
-                logger.warning(f"Serial port {self.port} connection error: {se}. Reconnecting in 2s...")
+                failed_port = self.port
+                logger.warning(
+                    f"Serial port {failed_port} connection error: {se}. Reconnecting in {reconnect_delay:.0f}s..."
+                )
                 self._close_serial()
-                await asyncio.sleep(2.0)
+                if not self._explicit_port:
+                    self.port = None
+                await asyncio.sleep(reconnect_delay)
+                reconnect_delay = min(reconnect_delay * 1.5, 10.0)
             except Exception as e:
                 logger.error(f"Unexpected exception in serial loop: {e}")
                 await asyncio.sleep(1.0)

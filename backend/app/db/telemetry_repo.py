@@ -15,6 +15,16 @@ _TELEMETRY_COLUMNS = """
 """
 
 
+_STREAM_PREFIXES = {"serial": "SERIAL%", "mqtt": "MQTT%", "simulated": "simulated%"}
+
+
+def _add_stream_filter(stream: Optional[str], conditions: List[str], args: List[Any]):
+    """Keeps simulated and hardware rows from appearing in each other's views."""
+    if stream in _STREAM_PREFIXES:
+        args.append(_STREAM_PREFIXES[stream])
+        conditions.append(f"source LIKE ${len(args)}")
+
+
 def _parse_sensors_json(row_dict: Dict[str, Any]):
     if row_dict.get("sensors_json"):
         try:
@@ -27,7 +37,8 @@ def _parse_sensors_json(row_dict: Dict[str, Any]):
 async def get_recent_telemetry(
     limit: int = 200,
     pole_id: Optional[int] = None,
-    since_timestamp: Optional[float] = None
+    since_timestamp: Optional[float] = None,
+    stream: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Fetches latest telemetry rows ordered chronologically for frontend hydration."""
     pool = get_pool()
@@ -46,11 +57,12 @@ async def get_recent_telemetry(
                 conditions.append(f"timestamp >= ${idx}")
                 args.append(since_timestamp)
                 idx += 1
+            _add_stream_filter(stream, conditions, args)
 
             if conditions:
                 query += " WHERE " + " AND ".join(conditions)
 
-            query += f" ORDER BY id DESC LIMIT ${idx}"
+            query += f" ORDER BY id DESC LIMIT ${len(args) + 1}"
             args.append(limit)
 
             rows = await conn.fetch(query, *args)
@@ -73,7 +85,8 @@ async def get_telemetry_history(
     pole_id: Optional[int] = None,
     since_timestamp: Optional[float] = None,
     until_timestamp: Optional[float] = None,
-    is_upright: Optional[bool] = None
+    is_upright: Optional[bool] = None,
+    stream: Optional[str] = None
 ) -> Dict[str, Any]:
     """Fetches paginated telemetry with total count for historical exploration."""
     pool = get_pool()
@@ -99,6 +112,8 @@ async def get_telemetry_history(
                 conditions.append(f"is_upright = ${idx}")
                 args.append(is_upright)
                 idx += 1
+            _add_stream_filter(stream, conditions, args)
+            idx = len(args) + 1
 
             where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
             total = await conn.fetchval(f"SELECT COUNT(*) FROM telemetry{where}", *args)
@@ -128,7 +143,8 @@ async def get_telemetry_history(
 async def get_telemetry_stats(
     since_timestamp: Optional[float] = None,
     until_timestamp: Optional[float] = None,
-    pole_id: Optional[int] = None
+    pole_id: Optional[int] = None,
+    stream: Optional[str] = None
 ) -> Dict[str, Any]:
     """Aggregates min, max, avg statistics for impact and audit analysis."""
     pool = get_pool()
@@ -150,6 +166,7 @@ async def get_telemetry_stats(
                 conditions.append(f"timestamp <= ${idx}")
                 args.append(until_timestamp)
                 idx += 1
+            _add_stream_filter(stream, conditions, args)
 
             where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
             query = f"""
@@ -188,6 +205,55 @@ async def get_telemetry_stats(
     except Exception as e:
         logger.error(f"Error querying telemetry stats: {e}")
         return {"poles": {}, "sample_count": 0}
+
+
+async def get_telemetry_series(
+    since_timestamp: float,
+    bucket_seconds: float,
+    pole_id: Optional[int] = None,
+    stream: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Averages readings into fixed time buckets per pole, so a long range returns a
+    bounded number of points covering all of it rather than only its newest rows.
+    """
+    pool = get_pool()
+    if not pool:
+        return []
+
+    args: List[Any] = [float(bucket_seconds), float(since_timestamp)]
+    conditions = ["timestamp >= $2"]
+    if pole_id is not None:
+        args.append(pole_id)
+        conditions.append(f"pole_id = ${len(args)}")
+    _add_stream_filter(stream, conditions, args)
+
+    averaged = ", ".join(
+        f"AVG({c}) AS {c}"
+        for c in (
+            "water_depth", "voltage", "current_ma", "power", "energy", "frequency", "pf",
+            "accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z",
+            "pitch", "roll", "tilt_angle", "anomaly_score",
+        )
+    )
+    query = f"""
+        SELECT FLOOR(timestamp / $1::float8) * $1::float8 AS timestamp, pole_id, {averaged},
+               BOOL_AND(is_upright) AS is_upright, BOOL_OR(is_ml_anomaly) AS is_ml_anomaly
+        FROM telemetry
+        WHERE {" AND ".join(conditions)}
+        GROUP BY 1, pole_id
+        ORDER BY 1, pole_id
+    """
+    try:
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(query, *args)
+        return [
+            {k: (round(v, 3) if isinstance(v, float) and k != "timestamp" else v) for k, v in dict(r).items()}
+            for r in rows
+        ]
+    except Exception as e:
+        logger.error(f"Error querying telemetry series: {e}")
+        return []
 
 
 async def clear_telemetry():

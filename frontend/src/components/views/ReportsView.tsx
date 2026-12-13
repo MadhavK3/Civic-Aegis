@@ -119,15 +119,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
     }));
   }, [statsData]);
 
-  // Compliance score calculation: based on tilt incidents and critical count
-  const totalTilts = Object.values(statsData).reduce((acc, s) => acc + (s.tilt_incidents || 0), 0);
-  const fleetCompliancePct = useMemo(() => {
-    if (totalSamples === 0) return '100.0%';
-    const incidentWeight = criticalCount * 2 + warningCount * 0.5 + totalTilts;
-    const score = Math.max(88.0, 100 - (incidentWeight / Math.max(10, totalSamples / 50)) * 5);
-    return `${score.toFixed(1)}%`;
-  }, [totalSamples, criticalCount, warningCount, totalTilts]);
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Action Controls Toolbar */}
@@ -167,7 +158,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
           totalSamples={totalSamples}
           criticalCount={criticalCount}
           warningCount={warningCount}
-          fleetCompliancePct={fleetCompliancePct}
         />
 
         {/* Statistical Summary per Node */}
@@ -187,15 +177,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
           averageMetricsData={averageMetricsData}
         />
 
-        {/* Audit Sign-Off Section */}
-        <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '18px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
-          <div>
-            <strong>Automated Audit Signature:</strong> NIRIKSHA Mesh Engine Core v2.4
-          </div>
-          <div>
-            <strong>Compliance Standard:</strong> ISO/IEC 30141 Air-Gapped IoT Standard
-          </div>
-        </div>
       </div>
     </div>
   );

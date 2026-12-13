@@ -3,10 +3,10 @@ import type { PoleId, TimeRangeOption, TelemetryPacket } from './types/telemetry
 import { useWebSocketTelemetry } from './hooks/useWebSocketTelemetry';
 import { useHazardDetection } from './hooks/useHazardDetection';
 import { useEmergencyAudio } from './hooks/useEmergencyAudio';
+import { useEmergencyAlarm } from './hooks/useEmergencyAlarm';
 import { useAlerts } from './hooks/useAlerts';
 import { Sidebar, type ActiveView } from './components/Sidebar';
 import { Header } from './components/Header';
-import { CustomizableDashboard } from './components/dashboard/CustomizableDashboard';
 import { DashboardOverview } from './components/dashboard/overview/DashboardOverview';
 import { VoltageEmergencyModal } from './components/modals/VoltageEmergencyModal';
 import { SettingsView } from './components/views/SettingsView';
@@ -28,8 +28,6 @@ export default function App() {
   const [historicalData, setHistoricalData] = useState<TelemetryPacket[]>([]);
   const [, setIsLoadingHistory] = useState<boolean>(false);
 
-  // High Voltage Emergency Modal & Sound Alert State
-  const [voltageAlertDismissed, setVoltageAlertDismissed] = useState<boolean>(false);
   const [audioMuted, setAudioMuted] = useState<boolean>(false);
 
   const {
@@ -60,6 +58,7 @@ export default function App() {
     mqttConnected,
     wsConnected,
     packetRate,
+    streamSource,
     scanPorts,
     handleConfigUpdate,
     handleResetData
@@ -70,30 +69,37 @@ export default function App() {
     downPoles,
     offlinePoles,
     voltageHazardPoles,
-    gridOvervoltagePoles,
-    isVoltageEmergency,
     mlAnomalyPoles
   } = useHazardDetection(latestPole1, latestPole2, latestPole3);
 
-  const isEffectiveVoltageEmergency = isVoltageEmergency;
+  const {
+    emergencies,
+    unacknowledged,
+    acknowledge,
+    reset: resetEmergencies
+  } = useEmergencyAlarm(latestPole1, latestPole2, latestPole3, streamSource);
+
+  // A latched emergency stays on screen even after its pole goes quiet
+  const voltagePoles = ([1, 2, 3] as const).filter(
+    (id) => voltageHazardPoles.includes(id) || emergencies.some((e) => e.kind === 'voltage' && e.poleId === id)
+  );
+  const isVoltageEmergency = voltagePoles.length > 0;
+  const silentEmergencies = emergencies.filter((e) => e.acknowledged && e.signalLost);
 
   // Synthesized emergency audio hook
   const { startAlarm, stopAlarm } = useEmergencyAudio(audioMuted);
 
-  const isEmergencySoundActive = isEffectiveVoltageEmergency && !voltageAlertDismissed;
+  const sirenOn = unacknowledged.length > 0 && !audioMuted;
 
   useEffect(() => {
-    if (isEmergencySoundActive && !audioMuted) {
-      startAlarm();
-    } else {
-      stopAlarm();
-    }
+    if (sirenOn) startAlarm();
+    else stopAlarm();
     return () => {
       stopAlarm();
     };
-  }, [isEmergencySoundActive, audioMuted, startAlarm, stopAlarm]);
+  }, [sirenOn, startAlarm, stopAlarm]);
 
-  // Global Keyboard Shortcuts: Escape to dismiss alerts
+  // Escape acknowledges the open emergency dialog
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       // Ignore key events when typing inside inputs, textareas, selects, or editable fields
@@ -108,24 +114,19 @@ export default function App() {
         return;
       }
 
-      // 'Escape' -> Dismiss active emergency dialogue
-      if (event.key === 'Escape') {
-        setVoltageAlertDismissed(true);
-        stopAlarm();
-      }
+      if (event.key === 'Escape') acknowledge();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [stopAlarm]);
+  }, [acknowledge]);
 
   useEffect(() => {
-    if (!isEffectiveVoltageEmergency) {
-      setVoltageAlertDismissed(false);
-    }
-  }, [isEffectiveVoltageEmergency]);
+    setTimeRange('realtime');
+    setHistoricalData([]);
+  }, [streamSource]);
 
   // Fetch data for a selected historical time range (1h, 6h, 24h)
   const handleTimeRangeChange = async (range: TimeRangeOption) => {
@@ -143,7 +144,7 @@ export default function App() {
       else if (range === '24h') durationSeconds = 24 * 3600;
 
       const sinceTimestamp = now - durationSeconds;
-      const res = await fetch(`http://127.0.0.1:8000/api/telemetry/recent?limit=2000&since_timestamp=${sinceTimestamp}`);
+      const res = await fetch(`http://127.0.0.1:8000/api/telemetry/series?since_timestamp=${sinceTimestamp}`);
       const json = await res.json();
       if (json.data && Array.isArray(json.data)) {
         setHistoricalData(json.data);
@@ -155,17 +156,10 @@ export default function App() {
     }
   };
 
-  const selectedLatest = activePoleTab === 1 ? latestPole1
-    : activePoleTab === 2 ? latestPole2
-    : latestPole3 ?? latestAny;
-
-  const selectedState = poleStateMap[activePoleTab];
-
-
-
   const onFullReset = async () => {
     await handleResetData();
     setHistoricalData([]);
+    resetEmergencies();
   };
 
   const handleSelectPoleFromOtherViews = (poleId: PoleId) => {
@@ -199,13 +193,13 @@ export default function App() {
             downPoles={downPoles}
             offlinePoles={offlinePoles}
             liveHazardsCount={
-              (isEffectiveVoltageEmergency ? 1 : 0) +
-              gridOvervoltagePoles.length +
+              (isVoltageEmergency ? 1 : 0) +
               downPoles.length +
               mlAnomalyPoles.length +
               offlinePoles.length
             }
-            isVoltageEmergency={isEffectiveVoltageEmergency}
+            isVoltageEmergency={isVoltageEmergency}
+            isSimulated={streamSource === 'simulated'}
             mlAnomalyPoles={mlAnomalyPoles}
             wsConnected={wsConnected}
             serialConnected={serialConnected}
@@ -224,9 +218,16 @@ export default function App() {
             onNavigateSettings={() => setActiveView('settings')}
           />
 
+          {silentEmergencies.length > 0 && (
+            <div role="alert" style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', border: '1px solid #fca5a5', backgroundColor: '#fef2f2', color: '#991b1b', fontSize: '13px', fontWeight: 700 }}>
+              {silentEmergencies.map((e) => `Pole ${e.poleId}: ${e.kind} hazard, then signal lost`).join(' · ')}. Treat as still live.
+            </div>
+          )}
+
           {/* VIEW: Dashboard (Main Telemetry View) */}
           {activeView === 'dashboard' && (
             <DashboardOverview
+              key={streamSource ?? 'connecting'}
               latestByPole={{ 1: latestPole1, 2: latestPole2, 3: latestPole3 }}
               poleStateMap={poleStateMap}
               forecastByPole={latestForecastByPole}
@@ -238,32 +239,10 @@ export default function App() {
               wsConnected={wsConnected}
               serialConnected={serialConnected}
               mqttConnected={mqttConnected}
+              simulated={streamSource === 'simulated'}
               onViewAlerts={() => setActiveView('alerts')}
               onViewMap={() => setActiveView('map')}
             />
-          )}
-
-          {activeView === 'dashboard' && (
-            <div style={{ marginTop: '20px' }}>
-            <CustomizableDashboard
-              activePoleTab={activePoleTab}
-              setActivePoleTab={setActivePoleTab}
-              latestPole1={latestPole1}
-              latestPole2={latestPole2}
-              latestPole3={latestPole3}
-              latestAny={latestAny}
-              telemetryHistory={telemetryHistory}
-              historicalData={historicalData}
-              timeRange={timeRange}
-              onTimeRangeChange={handleTimeRangeChange}
-              poleStateMap={poleStateMap}
-              selectedLatest={selectedLatest}
-              selectedState={selectedState}
-              latestForecastByPole={latestForecastByPole}
-              onNavigateToMap={() => setActiveView('map')}
-              persistentAlerts={persistentAlerts}
-            />
-            </div>
           )}
 
           {/* VIEW: Dual-Node Comparison Dashboard */}
@@ -332,9 +311,9 @@ export default function App() {
               downPoles={downPoles}
               offlinePoles={offlinePoles}
               poleStateMap={poleStateMap}
-              voltageHazardPoles={voltageHazardPoles}
+              voltageHazardPoles={voltagePoles}
               mlAnomalyPoles={mlAnomalyPoles}
-              isVoltageEmergency={isEffectiveVoltageEmergency}
+              isVoltageEmergency={isVoltageEmergency}
               audioMuted={audioMuted}
               onToggleMute={() => setAudioMuted(!audioMuted)}
               onSelectPole={handleSelectPoleFromOtherViews}
@@ -366,24 +345,15 @@ export default function App() {
         </div>
       </main>
 
-      {/* Critical Voltage Emergency Modal & Siren Tone Dialog */}
       <VoltageEmergencyModal
-        isVoltageEmergency={isEffectiveVoltageEmergency}
-        voltageAlertDismissed={voltageAlertDismissed}
-        onDismiss={() => {
-          setVoltageAlertDismissed(true);
-          stopAlarm();
-        }}
+        emergencies={unacknowledged}
+        onAcknowledge={acknowledge}
         audioMuted={audioMuted}
         onToggleMute={() => setAudioMuted(!audioMuted)}
-        latestPole1={latestPole1}
-        latestPole2={latestPole2}
-        latestPole3={latestPole3}
         onNavigateToLocation={(poleId) => {
-          setActivePoleTab(poleId as PoleId);
+          setActivePoleTab(poleId);
           setActiveView('map');
-          setVoltageAlertDismissed(true);
-          stopAlarm();
+          acknowledge();
         }}
       />
 

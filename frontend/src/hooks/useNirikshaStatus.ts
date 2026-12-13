@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
 import type { PoleCondition } from '../theme/tokens';
+import { DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V } from '../constants/hazards';
 
 const API_BASE = 'http://127.0.0.1:8000';
 export const POLE_IDS: PoleId[] = [1, 2, 3];
 
-// Same limits the backend fusion engine and useHazardDetection apply
-const STRAY_VOLTAGE_V = 5.0;
-const GRID_OVERVOLTAGE_V = 260.0;
 export const RAPID_RISE_CM_PER_MIN = 0.5;
 
 export interface PoleConditionInfo {
@@ -25,7 +23,7 @@ export const hasDepthSensor = (pkt: TelemetryPacket | null): boolean => {
 };
 
 export function classifyPole(
-  poleId: PoleId,
+  _poleId: PoleId,
   pkt: TelemetryPacket | null,
   state: PoleState,
   forecast: WebSocketFloodForecast | undefined,
@@ -39,9 +37,9 @@ export function classifyPole(
   const critical: string[] = [];
   const warning: string[] = [];
   if (state.isDown) critical.push('Pole tilted / fallen');
-  if (poleId === 1 && (pkt.voltage ?? 0) > STRAY_VOLTAGE_V) critical.push(`Stray voltage ${pkt.voltage?.toFixed(1)} V`);
-  if (poleId === 2 && (pkt.voltage ?? 0) > GRID_OVERVOLTAGE_V) critical.push(`Grid overvoltage ${pkt.voltage?.toFixed(1)} V`);
-  if (depthCm !== null && thresholdCm !== null && depthCm >= thresholdCm) critical.push(`Water at ${depthCm.toFixed(1)} cm ≥ ${thresholdCm} cm limit`);
+  if ((pkt.voltage ?? 0) > VOLTAGE_ALARM_V) critical.push(`Voltage ${pkt.voltage?.toFixed(1)} V`);
+  const floodLimit = thresholdCm ?? DEFAULT_FLOOD_WARNING_CM;
+  if (depthCm !== null && depthCm >= floodLimit) warning.push(`Water at ${depthCm.toFixed(1)} cm ≥ ${floodLimit} cm limit`);
 
   if (pkt.is_ml_anomaly) warning.push('ML anomaly');
   if (forecast?.status === 'MODEL_READY') {

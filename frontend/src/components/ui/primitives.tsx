@@ -130,7 +130,8 @@ export const KpiCard: React.FC<KpiCardProps> = ({ label, value, unit, icon, icon
           {note && <span style={{ fontSize: '12.5px', fontWeight: 600, color: colors.textMuted }}>{note}</span>}
         </div>
       </div>
-      <div style={{ marginLeft: 'auto', alignSelf: 'flex-end', opacity: 0.95 }}>
+      {/* Sits behind the text so a trend never squeezes the label and figure */}
+      <div style={{ position: 'absolute', right: '12px', bottom: '8px', opacity: 0.55, pointerEvents: 'none' }}>
         <Sparkline values={spark} color={sparkColor} />
       </div>
     </div>

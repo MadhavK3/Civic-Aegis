@@ -15,6 +15,7 @@ from .telemetry_repo import (
     get_recent_telemetry,
     get_telemetry_history,
     get_telemetry_stats,
+    get_telemetry_series,
     clear_telemetry,
 )
 from .alerts_repo import (
@@ -46,6 +47,7 @@ __all__ = [
     "get_recent_telemetry",
     "get_telemetry_history",
     "get_telemetry_stats",
+    "get_telemetry_series",
     "clear_telemetry",
     "record_alert_if_new",
     "get_alerts",

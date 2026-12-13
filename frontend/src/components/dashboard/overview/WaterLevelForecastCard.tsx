@@ -41,7 +41,7 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
     const load = async () => {
       const since = Date.now() / 1000 - RANGE_MIN[range] * 60;
       try {
-        const res = await fetch(`${API_BASE}/api/telemetry/recent?pole_id=${poleId}&since_timestamp=${since}&limit=5000`);
+        const res = await fetch(`${API_BASE}/api/telemetry/series?pole_id=${poleId}&since_timestamp=${since}&points=240`);
         const json = await res.json();
         if (cancelled || !Array.isArray(json.data)) return;
         setHistory(
@@ -112,7 +112,7 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
       <div style={{ fontSize: '12px', color: colors.textMuted, marginTop: '-8px', marginBottom: '6px' }}>Pole {poleId} · observed average, then FloodCast forecast</div>
       {!hasSensor ? (
         <EmptyState icon={<Droplets size={20} />} title={`Pole ${poleId} has no water-depth sensor`} detail="Select Pole 1 or Pole 2 on the map." minHeight={200} />
-      ) : data.length < 2 ? (
+      ) : data.length === 0 ? (
         <EmptyState icon={<Droplets size={20} />} title="No water-level readings in this window" detail="The chart fills as telemetry arrives." minHeight={200} />
       ) : (
         <div style={{ flex: 1, minHeight: '210px' }}>

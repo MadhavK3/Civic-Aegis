@@ -3,6 +3,7 @@ from typing import Dict, Any
 from fastapi import APIRouter, HTTPException
 
 from app.db import get_recent_telemetry, get_alerts, get_telemetry_stats
+from app.protocols.stream_source import stream_selector
 from app.ai.schemas import ChatRequest, ChatResponse, OllamaConfigRequest
 from app.ai.diagnostics import build_offline_ai_response
 from app.ai.ollama import (
@@ -20,15 +21,15 @@ def create_ai_assistant_router():
     @router.post("/chat", response_model=ChatResponse)
     async def chat_with_assistant(req: ChatRequest):
         try:
-            recent = await get_recent_telemetry(limit=60)
+            recent = await get_recent_telemetry(limit=60, stream=stream_selector.active)
             latest_by_pole: Dict[int, Dict[str, Any]] = {}
             for r in reversed(recent):
                 p_id = r.get("pole_id")
                 if p_id and p_id not in latest_by_pole:
                     latest_by_pole[p_id] = r
 
-            active_alerts = await get_alerts(status="OPEN", limit=20)
-            stats = await get_telemetry_stats()
+            active_alerts = await get_alerts(status="OPEN", limit=20, stream=stream_selector.active)
+            stats = await get_telemetry_stats(stream=stream_selector.active)
 
             reply_text = await query_ollama(
                 prompt=req.message,
@@ -72,7 +73,7 @@ def create_ai_assistant_router():
 
     @router.get("/welcome")
     async def get_welcome_message():
-        active_alerts = await get_alerts(status="OPEN", limit=10)
+        active_alerts = await get_alerts(status="OPEN", limit=10, stream=stream_selector.active)
         return {
             "message": (
                 "Hello Operator! I am **CIVIC-AEGIS AI**, monitoring Poles 1, 2, and 3 "

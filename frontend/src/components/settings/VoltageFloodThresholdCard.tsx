@@ -43,7 +43,7 @@ export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
         <div style={{ fontSize: '11.5px', color: '#475569', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px', padding: '8px 10px' }}>
-          <strong>Electrical Sensing Separation:</strong> Pole 1 monitors stray voltage via ZMPT101B (&gt;5.0V); Pole 2 monitors mains grid via PZEM-004T (&gt;260V surge). Neither guarantees dry-looking water is safe.
+          <strong>Alarms:</strong> any pole reading above 5 V raises a critical alarm. Water at the depth below raises a side warning (15 cm if left blank). A 0 V reading does not prove water is safe.
         </div>
 
         <div>

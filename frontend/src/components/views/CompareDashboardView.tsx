@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState } from '../../types/telemetry';
 import { CompareChartCard } from '../charts/CompareChartCard';
+import { pairByTime } from '../../utils/telemetrySeries';
 import { CompareControlsBar } from '../compare/CompareControlsBar';
 import { CompareNodeSummaryCard } from '../compare/CompareNodeSummaryCard';
 import { CompareMatrixTable, type ComparisonMetricRow } from '../compare/CompareMatrixTable';
@@ -26,12 +27,12 @@ const POLE_INFO: Record<PoleId, { name: string; role: string; sensors: string }>
   1: {
     name: 'Submersion & Leakage Sensing',
     role: 'Leaf Sensor Node',
-    sensors: 'ZMPT101B AC Voltage | HC-SR04 Ultrasonic Depth | SW-520D Tilt'
+    sensors: 'AC Voltage | HC-SR04 Ultrasonic Depth | SW-520D Tilt'
   },
   2: {
     name: 'Grid & Power Monitoring',
     role: 'Leaf Sensor Node',
-    sensors: 'PZEM-004T Meter (Voltage, Current, Power) | HC-SR04 Depth | SW-520D Tilt'
+    sensors: 'AC Voltage, Current, Power | HC-SR04 Depth | SW-520D Tilt'
   },
   3: {
     name: 'Gateway Hub & IMU Tilt',
@@ -75,28 +76,20 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
   // Merge history streams for poleA and poleB
   const comparisonTimeSeries = useMemo(() => {
     const rawDataSource = timeRange === 'realtime' ? telemetryHistory : historicalData;
-    const historyA = rawDataSource.filter((p) => p.pole_id === poleA);
-    const historyB = rawDataSource.filter((p) => p.pole_id === poleB);
-
-    const allTimestamps = Array.from(
-      new Set([...historyA.map((p) => p.timestamp), ...historyB.map((p) => p.timestamp)])
-    ).sort((a, b) => a - b).slice(-40);
-
-    const mapA = new Map(historyA.map((p) => [p.timestamp, p]));
-    const mapB = new Map(historyB.map((p) => [p.timestamp, p]));
+    // Live packets arrive a second or two apart; history is already bucketed
+    const paired = pairByTime(rawDataSource, poleA, poleB, timeRange === 'realtime' ? 5 : 1);
+    const samples = timeRange === 'realtime' ? paired.slice(-40) : paired;
 
     const buildMetricPoints = (key: keyof TelemetryPacket) =>
-      allTimestamps.map((ts) => {
-        const pA = mapA.get(ts);
-        const pB = mapB.get(ts);
-        const d = new Date(ts * 1000);
-        return {
-          timestamp: ts,
-          timeLabel: d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-          valA: pA && pA[key] !== undefined && pA[key] !== null ? (pA[key] as number) : null,
-          valB: pB && pB[key] !== undefined && pB[key] !== null ? (pB[key] as number) : null
-        };
-      });
+      samples.map(({ timestamp, a, b }) => ({
+        timestamp,
+        timeLabel: new Date(timestamp * 1000).toLocaleTimeString(
+          [],
+          timeRange === 'realtime' ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' }
+        ),
+        valA: (a?.[key] ?? null) as number | null,
+        valB: (b?.[key] ?? null) as number | null
+      }));
 
     return {
       voltage: buildMetricPoints('voltage'),
@@ -116,12 +109,8 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       valA: latestA?.voltage,
       valB: latestB?.voltage,
       icon: Zap,
-      isHazardA: poleA === 1
-        ? (latestA?.voltage !== null && latestA?.voltage !== undefined && latestA.voltage > 5.0)
-        : (poleA === 2 && latestA?.voltage !== null && latestA?.voltage !== undefined && latestA.voltage > 260.0),
-      isHazardB: poleB === 1
-        ? (latestB?.voltage !== null && latestB?.voltage !== undefined && latestB.voltage > 5.0)
-        : (poleB === 2 && latestB?.voltage !== null && latestB?.voltage !== undefined && latestB.voltage > 260.0)
+      isHazardA: (latestA?.voltage ?? 0) > 5.0,
+      isHazardB: (latestB?.voltage ?? 0) > 5.0
     },
     {
       label: 'Electric Current',

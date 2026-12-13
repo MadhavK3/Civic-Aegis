@@ -15,29 +15,26 @@ const makePacket = (overrides: Partial<TelemetryPacket>): TelemetryPacket => ({
 });
 
 describe('useHazardDetection', () => {
-  it('flags Pole 1 stray voltage, Pole 2 grid overvoltage, tilt, and ML anomalies without false-flagging normal 230V mains', () => {
-    const p1 = makePacket({ pole_id: 1, voltage: 8.5, water_depth: 115 });
-    const p2 = makePacket({ pole_id: 2, voltage: 230.1, is_upright: false, is_ml_anomaly: true });
+  it('flags voltage, tilt and ML anomalies', () => {
+    const p1 = makePacket({ pole_id: 1, voltage: 8.5 });
+    const p2 = makePacket({ pole_id: 2, voltage: 0.2, is_upright: false, is_ml_anomaly: true });
     const p3 = makePacket({ pole_id: 3, voltage: null });
 
     const { result } = renderHook(() => useHazardDetection(p1, p2, p3));
 
     expect(result.current.isVoltageEmergency).toBe(true);
     expect(result.current.voltageHazardPoles).toEqual([1]);
-    expect(result.current.gridOvervoltagePoles).toEqual([]);
     expect(result.current.downPoles).toEqual([2]);
     expect(result.current.mlAnomalyPoles).toEqual([2]);
     expect(result.current.offlinePoles).toEqual([]);
   });
 
-  it('flags Pole 2 PZEM grid overvoltage above 260V', () => {
+  it('applies the same voltage limit to every pole', () => {
     const p1 = makePacket({ pole_id: 1, voltage: 0.2 });
-    const p2 = makePacket({ pole_id: 2, voltage: 274.5 });
+    const p2 = makePacket({ pole_id: 2, voltage: 230.1 });
     const { result } = renderHook(() => useHazardDetection(p1, p2, null));
 
-    expect(result.current.isVoltageEmergency).toBe(false);
-    expect(result.current.voltageHazardPoles).toEqual([]);
-    expect(result.current.gridOvervoltagePoles).toEqual([2]);
+    expect(result.current.voltageHazardPoles).toEqual([2]);
   });
 
   it('marks stale packets (>7s) as offline and excludes them from live hazards', () => {

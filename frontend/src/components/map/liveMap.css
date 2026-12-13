@@ -321,3 +321,29 @@
   color: #0f1f3a;
   font: 600 15px 'Inter', system-ui, sans-serif;
 }
+
+/* ---------- Compact card: no legend to clear, smaller markers ---------- */
+.nk-livemap.nk-livemap--compact .nk-zoom {
+  left: auto;
+  right: 12px;
+  bottom: 30px;
+}
+
+.nk-livemap.nk-livemap--compact .nk-zoom button {
+  width: 34px;
+  height: 34px;
+}
+
+.nk-livemap.nk-livemap--compact .nk-pole {
+  scale: 0.72;
+  transform-origin: 50% 24px;
+}
+
+.nk-livemap.nk-livemap--compact .nk-rf-label {
+  font-size: 11px;
+  padding: 2px 7px;
+}
+
+.nk-livemap.nk-livemap--compact .leaflet-control-scale {
+  margin-bottom: 8px !important;
+}

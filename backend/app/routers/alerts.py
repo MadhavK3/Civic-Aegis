@@ -14,6 +14,7 @@ from app.db import (
     clear_all_alerts,
 )
 from app.connection_manager import ws_manager
+from app.protocols.stream_source import stream_selector
 
 
 class ResolveRequest(BaseModel):
@@ -47,7 +48,9 @@ def create_alerts_router():
         limit: int = 200
     ):
         """Returns alerts stored in PostgreSQL with optional status/pole/severity filtering."""
-        data = await get_alerts(status=status, pole_id=pole_id, severity=severity, limit=limit)
+        data = await get_alerts(
+            status=status, pole_id=pole_id, severity=severity, limit=limit, stream=stream_selector.active
+        )
         return {"alerts": data}
 
     @router.post("/{alert_id}/assign")
@@ -99,7 +102,7 @@ def create_alerts_router():
     @router.post("/resolve-all")
     async def resolve_all(req: ResolveRequest, pole_id: Optional[int] = None):
         """Resolves all currently active open alerts."""
-        count = await resolve_all_alerts(pole_id=pole_id, resolved_by=req.resolved_by)
+        count = await resolve_all_alerts(pole_id=pole_id, resolved_by=req.resolved_by, stream=stream_selector.active)
         await ws_manager.broadcast({
             "type": "ALL_ALERTS_RESOLVED",
             "pole_id": pole_id,

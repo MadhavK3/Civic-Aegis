@@ -2,8 +2,9 @@
 
 ## Core Operational Directives
 
-1. **Strict Offline Operation (Air-Gapped Standard)**
-   - Never reference external CDNs (Google Fonts, unpkg, cdnjs, cloudflare, etc.) in `index.html` or CSS.
+1. **Self-Contained Assets (Online Map Tiles Allowed)**
+   - The deployed site is online. Real map tiles (OpenStreetMap, Esri, OpenTopoMap) are loaded from the internet at runtime.
+   - Everything else stays bundled: never reference external CDNs (Google Fonts, unpkg, cdnjs, cloudflare, etc.) in `index.html` or CSS.
    - All fonts MUST be imported through NPM `@fontsource/*` packages and bundled into static production CSS.
    - All icons MUST be bundled locally via `lucide-react`.
 
@@ -47,14 +48,17 @@
    - Code must look natural, intentional, and human-written by experienced systems engineers.
    - Avoid synthetic AI boilerplate comments and maintain defensive error handling, resource cleanups, edge-case guards, and strict type safety.
 
-10. **Strict Production Protocols (Zero Mock / Simulated Ingestion)**
-   - Mock simulation and synthetic random generators (`mock_simulator.py` and UI simulation toggles) are strictly prohibited in production runtimes.
-   - Telemetry must be ingested exclusively through physical protocols: Physical Serial COM (`pyserial`) and Industrial MQTT Broker (`aiomqtt`).
+10. **Telemetry Streams (Serial, MQTT, Simulated)**
+   - Exactly one stream is active, chosen in Settings (`/api/stream`, default from `STREAM_SOURCE`, else serial).
+   - Streams must never affect one another: only the active stream is analysed, stored, alarmed and displayed. History, alerts and AI context are filtered by stream, and filter/model state resets on a switch.
+   - The simulator is allowed. Its data is tagged `simulated`, marked on screen, and never published to the MQTT broker.
+   - `backend/tests/test_stream_isolation.py` enforces this and runs in CI.
 
 11. **Algorithmic & ML Telemetry Processing**
    - Ingested telemetry passes through:
      - **1D Kalman Filtering**: Adaptive noise rejection on raw analog and ultrasonic sensors (`water_depth`, `voltage`, `current_ma`).
      - **Streaming Statistical Anomaly Detection**: Exponentially Weighted Moving Average (EWMA), streaming Z-score spike flagging, and Cumulative Sum (CUSUM) drift detection.
      - **scikit-learn Isolation Forest Anomaly Detection**: Multivariate unsupervised scoring across active electrical, water submersion, and tilt kinematics features.
+     - **Hazard Severity**: One voltage rule for every pole (>5 V is critical, whichever module measured it). Voltage and tilt are critical and sound the siren until acknowledged; a silent pole never clears them. High water is a side warning only.
      - **Multi-Sensor Hazard Fusion**: Cross-sensor risk indexing (Electrocution Risk Index fusing voltage and water submersion, plus structural tilt debounce filtering) feeding the **Assign -> Track -> Resolve** alert workflow.
 

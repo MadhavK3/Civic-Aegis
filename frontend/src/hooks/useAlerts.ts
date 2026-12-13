@@ -133,7 +133,10 @@ export function useAlerts() {
   const handleWsAlertEvent = useCallback((eventData: { type?: string; alert?: PersistentAlert; pole_id?: number }) => {
     if (!eventData || !eventData.type) return;
 
-    if (eventData.type === 'NEW_ALERT' && eventData.alert) {
+    if (eventData.type === 'STREAM_CHANGED') {
+      setAlerts([]);
+      fetchAlerts();
+    } else if (eventData.type === 'NEW_ALERT' && eventData.alert) {
       const incoming = eventData.alert;
       setAlerts((prev) => {
         const exists = prev.some((a) => a.id === incoming.id);
@@ -154,7 +157,7 @@ export function useAlerts() {
     } else if (eventData.type === 'ALERTS_CLEARED' || eventData.type === 'TELEMETRY_RESET') {
       setAlerts([]);
     }
-  }, []);
+  }, [fetchAlerts]);
 
   const unresolvedAlerts = alerts.filter((a) => a.status !== 'RESOLVED');
   const resolvedAlerts = alerts.filter((a) => a.status === 'RESOLVED');

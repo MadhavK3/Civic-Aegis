@@ -1,8 +1,9 @@
 """
 API Router for PostgreSQL Telemetry Queries, CSV Exports, and Database Configuration.
 """
+import time
 from typing import Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
 from app.db import (
@@ -13,8 +14,10 @@ from app.db import (
     reconnect_db,
     get_telemetry_history,
     get_telemetry_stats,
+    get_telemetry_series,
 )
 from app.connection_manager import ws_manager
+from app.protocols.stream_source import stream_selector
 
 
 class DatabaseConfigRequest(BaseModel):
@@ -62,8 +65,23 @@ def create_telemetry_router(serial_mgr):
         pole_id: Optional[int] = None,
         since_timestamp: Optional[float] = None
     ):
-        data = await get_recent_telemetry(limit=limit, pole_id=pole_id, since_timestamp=since_timestamp)
+        data = await get_recent_telemetry(
+            limit=limit, pole_id=pole_id, since_timestamp=since_timestamp, stream=stream_selector.active
+        )
         return {"data": data}
+
+    @router.get("/series")
+    async def get_series(
+        since_timestamp: float,
+        points: int = Query(240, ge=10, le=1000),
+        pole_id: Optional[int] = None,
+    ):
+        """Time-bucketed averages covering the whole requested range."""
+        bucket = max(1.0, (time.time() - since_timestamp) / points)
+        data = await get_telemetry_series(
+            since_timestamp, bucket, pole_id=pole_id, stream=stream_selector.active
+        )
+        return {"data": data, "bucket_seconds": bucket}
 
     @router.get("/history")
     async def get_history(
@@ -82,6 +100,7 @@ def create_telemetry_router(serial_mgr):
             since_timestamp=since_timestamp,
             until_timestamp=until_timestamp,
             is_upright=is_upright,
+            stream=stream_selector.active,
         )
 
     @router.get("/stats")
@@ -95,6 +114,7 @@ def create_telemetry_router(serial_mgr):
             since_timestamp=since_timestamp,
             until_timestamp=until_timestamp,
             pole_id=pole_id,
+            stream=stream_selector.active,
         )
 
     @router.get("/export")
@@ -104,7 +124,9 @@ def create_telemetry_router(serial_mgr):
         limit: int = 1000
     ):
         """Generates downloadable CSV export of telemetry records."""
-        records = await get_recent_telemetry(limit=limit, pole_id=pole_id, since_timestamp=since_timestamp)
+        records = await get_recent_telemetry(
+            limit=limit, pole_id=pole_id, since_timestamp=since_timestamp, stream=stream_selector.active
+        )
 
         headers = [
             "timestamp", "created_at", "pole_id", "seq", "is_upright",

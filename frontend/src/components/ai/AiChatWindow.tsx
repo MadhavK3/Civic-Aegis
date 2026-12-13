@@ -76,7 +76,7 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Sparkles style={{ width: '15px', height: '15px', color: '#2563eb', flexShrink: 0 }} />
               <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0, lineHeight: '1.2' }}>
-                {activeSession?.title || 'NIRIKSHA AI Assistant'}
+                {activeSession?.title || 'CIVIC-AEGIS AI Assistant'}
               </h3>
             </div>
             <span style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', lineHeight: '1.2' }}>

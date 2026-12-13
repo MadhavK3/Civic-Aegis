@@ -110,6 +110,7 @@ def test_ai_chat_heuristic_fallback_endpoint():
 def test_ingest_packet_populates_kalman_and_ml_fields():
     pkt = {
         "pole_id": 1,
+        "source": "SERIAL:TEST",
         "voltage": 2.0,
         "water_depth": 40.0,
         "is_upright": True,

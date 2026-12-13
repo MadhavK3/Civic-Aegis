@@ -97,7 +97,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
             </tr>
           ) : (
             records.map((r, idx) => {
-              const isSurge = r.pole_id === 1 ? (r.voltage || 0) > 5.0 : r.pole_id === 2 && (r.voltage || 0) > 260.0;
+              const isSurge = (r.voltage || 0) > 5.0;
               const isTilt = r.is_upright === false;
 
               return (

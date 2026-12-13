@@ -4,6 +4,9 @@ import { classifyPole } from '../hooks/useNirikshaStatus';
 import { DashboardOverview } from '../components/dashboard/overview/DashboardOverview';
 import type { PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
 
+// Leaflet needs a real layout engine; the card's own labels are what matter here
+vi.mock('../components/map/LeafletPoleMap', () => ({ LeafletPoleMap: () => null }));
+
 const online: PoleState = { isDown: false, isOffline: false, secondsSince: 1 };
 const offline: PoleState = { isDown: false, isOffline: true, secondsSince: null };
 
@@ -30,9 +33,9 @@ describe('classifyPole', () => {
     expect(classifyPole(1, null, offline, undefined, 10).condition).toBe('offline');
   });
 
-  it('escalates to critical when measured depth reaches the site threshold', () => {
+  it('warns, without raising a critical state, when depth reaches the site threshold', () => {
     const info = classifyPole(1, packet({ water_depth: 12, sensors: { water_depth: { status: 'CONNECTED', val: 12 } } } as Partial<TelemetryPacket>), online, undefined, 10);
-    expect(info.condition).toBe('critical');
+    expect(info.condition).toBe('warning');
     expect(info.depthCm).toBe(12);
   });
 

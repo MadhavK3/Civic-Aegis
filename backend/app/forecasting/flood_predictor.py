@@ -80,6 +80,14 @@ class FloodCastService:
         # Per-pole configurable site warning thresholds (None = requires local calibration)
         self._site_thresholds_cm: Dict[int, Optional[float]] = self._load_site_thresholds()
 
+    def reset_history(self):
+        """Drops rolling windows and cached forecasts; model and site thresholds stay."""
+        self._samples.clear()
+        self._latest_sensor_connected.clear()
+        self._latest_depth_cm.clear()
+        self._latest_forecast.clear()
+        self._forecast_history.clear()
+
     def load_model(self) -> bool:
         model, metadata, err = load_floodcast_artifacts(self.model_path, self.metadata_path)
         self.model = model

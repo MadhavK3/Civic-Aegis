@@ -43,13 +43,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [ollamaStatusMsg, setOllamaStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [isUpdatingOllama, setIsUpdatingOllama] = useState<boolean>(false);
 
-  // MQTT configuration state
-  const [activeInputMode, setActiveInputMode] = useState<'serial' | 'mqtt'>('serial');
+  // Operational mode & MQTT configuration state
+  const [activeInputMode, setActiveInputMode] = useState<'serial' | 'mqtt' | 'simulated'>('serial');
+  const [streamError, setStreamError] = useState<string | null>(null);
+  const [simulatorInterval, setSimulatorInterval] = useState<number>(1.5);
+  const [simulatorScenario, setSimulatorScenario] = useState<'normal' | 'flood' | 'electrocution' | 'pole_down'>('normal');
+  const [simulatorStatusMsg, setSimulatorStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
+  const [isUpdatingSimulator, setIsUpdatingSimulator] = useState<boolean>(false);
   const [mqttHost, setMqttHost] = useState<string>('192.168.1.100');
   const [mqttPort, setMqttPort] = useState<number>(1883);
   const [mqttTopic, setMqttTopic] = useState<string>('sensors/smartpole/#');
-  const [mqttUser, setMqttUser] = useState<string>('iot_user');
-  const [mqttPassword, setMqttPassword] = useState<string>('••••••••');
+  const [mqttUser, setMqttUser] = useState<string>('');
+  const [mqttPassword, setMqttPassword] = useState<string>('');
   const [mqttStatusMsg, setMqttStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [isConnectingMqtt, setIsConnectingMqtt] = useState<boolean>(false);
 
@@ -79,6 +84,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const configureSimulator = async (changes: { interval_seconds?: number; scenario?: string }) => {
+    setIsUpdatingSimulator(true);
+    setSimulatorStatusMsg(null);
+    try {
+      const res = await fetch('http://127.0.0.1:8000/api/simulator/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes)
+      });
+      if (!res.ok) throw new Error('rejected');
+      setSimulatorStatusMsg({ text: 'Simulator updated', isError: false });
+    } catch {
+      setSimulatorStatusMsg({ text: 'Failed to update the simulator', isError: true });
+    } finally {
+      setIsUpdatingSimulator(false);
+      setTimeout(() => setSimulatorStatusMsg(null), 4000);
+    }
+  };
+
+  const handleChangeSimulatorScenario = (scenario: 'normal' | 'flood' | 'electrocution' | 'pole_down') => {
+    setSimulatorScenario(scenario);
+    configureSimulator({ scenario });
+  };
+
+  const handleChangeSimulatorInterval = (interval: number) => {
+    setSimulatorInterval(interval);
+    configureSimulator({ interval_seconds: interval });
+  };
+
+  // The backend ingests exactly one stream; the button reflects what it confirms
+  const handleModeChange = async (mode: 'serial' | 'mqtt' | 'simulated') => {
+    setStreamError(null);
+    try {
+      const res = await fetch('http://127.0.0.1:8000/api/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stream: mode })
+      });
+      if (!res.ok) throw new Error('rejected');
+      setActiveInputMode((await res.json()).stream);
+    } catch {
+      setStreamError('Could not switch the telemetry stream. Is the backend running?');
+    }
+  };
+
   // Fetch initial db configuration, Ollama, and MQTT configuration from backend
   useEffect(() => {
     fetch('http://127.0.0.1:8000/api/telemetry/db-config')
@@ -97,6 +147,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (cfg.host) setMqttHost(cfg.host);
         if (cfg.port) setMqttPort(cfg.port);
         if (cfg.topic) setMqttTopic(cfg.topic);
+      })
+      .catch(() => {});
+
+    fetch('http://127.0.0.1:8000/api/stream')
+      .then((res) => res.json())
+      .then((cfg) => {
+        if (cfg.stream) setActiveInputMode(cfg.stream);
+      })
+      .catch(() => {});
+
+    fetch('http://127.0.0.1:8000/api/simulator')
+      .then((res) => res.json())
+      .then((cfg) => {
+        if (cfg.interval_seconds) setSimulatorInterval(cfg.interval_seconds);
+        if (cfg.scenario) setSimulatorScenario(cfg.scenario);
       })
       .catch(() => {});
 
@@ -235,7 +300,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           selectedPort={selectedPort}
           ports={ports}
           activeInputMode={activeInputMode}
-          setActiveInputMode={setActiveInputMode}
+          setActiveInputMode={handleModeChange}
+          streamError={streamError}
           onConfigUpdate={onConfigUpdate}
           onScanPorts={onScanPorts}
           baudRate={baudRate}
@@ -253,6 +319,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           mqttStatusMsg={mqttStatusMsg}
           isConnectingMqtt={isConnectingMqtt}
           onSaveMqtt={handleSaveMqtt}
+          simulatorInterval={simulatorInterval}
+          setSimulatorInterval={handleChangeSimulatorInterval}
+          simulatorScenario={simulatorScenario}
+          onChangeSimulatorScenario={handleChangeSimulatorScenario}
+          simulatorStatusMsg={simulatorStatusMsg}
+          isUpdatingSimulator={isUpdatingSimulator}
         />
 
         {/* Card 2: FloodCast site escalation thresholds */}

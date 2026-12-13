@@ -11,6 +11,8 @@ export interface HeaderProps {
   offlinePoles: PoleId[];
   liveHazardsCount?: number;
   isVoltageEmergency?: boolean;
+  /** Shows a persistent marker while test data is on screen */
+  isSimulated?: boolean;
   mlAnomalyPoles?: PoleId[];
   wsConnected: boolean;
   serialConnected?: boolean;
@@ -29,7 +31,7 @@ export interface HeaderProps {
 }
 
 const VIEW_METADATA: Record<ActiveView, { title: string; subtitle: string[] }> = {
-  dashboard: { title: 'NIRIKSHA Dashboard', subtitle: ['Real-Time Monitoring', 'Predictive Insights', 'Safer Communities'] },
+  dashboard: { title: 'CIVIC-AEGIS Dashboard', subtitle: ['Niriksha Prototype', 'Real-Time Monitoring', 'Predictive Insights'] },
   map: { title: 'Live Sensor Map', subtitle: ['Spatial Topology', 'Mesh Links', 'Field Coordinates'] },
   fleet: { title: 'Fleet Nodes', subtitle: ['Field Hardware', 'Sensor Arrays', 'Live Diagnostics'] },
   compare: { title: 'Node Comparison', subtitle: ['Side-by-Side Telemetry', 'Synchronized Curves', 'Differential Analysis'] },
@@ -53,6 +55,7 @@ export const Header: React.FC<HeaderProps> = ({
   offlinePoles,
   liveHazardsCount = 0,
   isVoltageEmergency = false,
+  isSimulated = false,
   mlAnomalyPoles = [],
   wsConnected,
   unresolvedAlertsCount = 0,
@@ -113,6 +116,11 @@ export const Header: React.FC<HeaderProps> = ({
             <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: live.dot, boxShadow: `0 0 0 3px ${live.dot}33` }} />
             {live.label}
           </span>
+          {isSimulated && (
+            <span style={{ padding: '7px 14px', borderRadius: '9999px', backgroundColor: '#ede9fe', color: '#5b21b6', fontSize: '13px', fontWeight: 800, whiteSpace: 'nowrap' }}>
+              SIMULATED DATA
+            </span>
+          )}
           <span className="nk-topbar-meta" style={{ width: '1px', height: '22px', backgroundColor: colors.borderStrong }} />
           <span className="nk-topbar-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: colors.text, whiteSpace: 'nowrap' }}>
             <span>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { ExternalLink, Zap, AlertTriangle, Activity } from 'lucide-react';
+import { ExternalLink, Zap, AlertTriangle, Activity, Droplets } from 'lucide-react';
+import { DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V } from '../../constants/hazards';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
 
 interface RealtimeIncidentsBannerProps {
@@ -8,6 +9,8 @@ interface RealtimeIncidentsBannerProps {
   latestPole3: TelemetryPacket | null;
   poleStateMap: Record<PoleId, PoleState>;
   onJumpToPole: (poleId: PoleId) => void;
+  /** Per-pole water warning depth in cm, where calibrated */
+  thresholds?: Record<number, number | null>;
 }
 
 export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = ({
@@ -15,7 +18,8 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
   latestPole2,
   latestPole3,
   poleStateMap,
-  onJumpToPole
+  onJumpToPole,
+  thresholds
 }) => {
   const realTimeIncidents = React.useMemo(() => {
     const allPackets: Record<PoleId, TelemetryPacket | null> = {
@@ -25,7 +29,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
     };
 
     const voltagePoles: PoleId[] = [];
-    const gridOvervoltagePoles: PoleId[] = [];
+    const floodPoles: PoleId[] = [];
     const downPoles: PoleId[] = [];
     const mlAnomalyPoles: PoleId[] = [];
     const offlinePoles: PoleId[] = [];
@@ -38,8 +42,8 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         offlinePoles.push(id);
       } else {
         if (st?.isDown || pkt?.is_upright === false) downPoles.push(id);
-        if (id === 1 && (pkt?.voltage ?? 0) > 5.0) voltagePoles.push(id);
-        if (id === 2 && (pkt?.voltage ?? 0) > 260.0) gridOvervoltagePoles.push(id);
+        if ((pkt?.voltage ?? 0) > VOLTAGE_ALARM_V) voltagePoles.push(id);
+        if ((pkt?.water_depth ?? 0) >= (thresholds?.[id] ?? DEFAULT_FLOOD_WARNING_CM)) floodPoles.push(id);
         if (pkt?.is_ml_anomaly) mlAnomalyPoles.push(id);
       }
     });
@@ -47,18 +51,10 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
     return [
       ...(voltagePoles.length > 0 ? [{
         id: 'voltage',
-        title: 'Stray Voltage Leakage Emergency (>5V ZMPT101B)',
+        title: `Voltage Hazard (>${VOLTAGE_ALARM_V} V)`,
         severity: 'critical' as const,
-        description: 'Pole 1 ZMPT101B leakage probe exceeded 5.0V. Sub-cutoff readings elsewhere do not prove floodwater is safe.',
+        description: 'Voltage detected at the pole. Keep clear and isolate power.',
         poles: voltagePoles,
-        icon: Zap
-      }] : []),
-      ...(gridOvervoltagePoles.length > 0 ? [{
-        id: 'grid_overvoltage',
-        title: 'Grid Overvoltage Surge (>260V PZEM-004T)',
-        severity: 'critical' as const,
-        description: 'Pole 2 mains line voltage exceeded 260V utility tolerance.',
-        poles: gridOvervoltagePoles,
         icon: Zap
       }] : []),
       ...(downPoles.length > 0 ? [{
@@ -68,6 +64,14 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         description: 'Upright orientation lost. Tilt / IMU sensor reported horizontal inclination.',
         poles: downPoles,
         icon: AlertTriangle
+      }] : []),
+      ...(floodPoles.length > 0 ? [{
+        id: 'flood',
+        title: 'Water Level High',
+        severity: 'warning' as const,
+        description: 'Water depth reached the warning limit.',
+        poles: floodPoles,
+        icon: Droplets
       }] : []),
       ...(mlAnomalyPoles.length > 0 ? [{
         id: 'ml_anomaly',
@@ -86,7 +90,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         icon: AlertTriangle
       }] : [])
     ];
-  }, [latestPole1, latestPole2, latestPole3, poleStateMap]);
+  }, [latestPole1, latestPole2, latestPole3, poleStateMap, thresholds]);
 
   if (realTimeIncidents.length === 0) return null;
 
@@ -115,11 +119,11 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
             }}
           />
           <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-            Real-Time Hardware Sensor State (Current Scan)
+            Live Hazards
           </h3>
         </div>
         <span style={{ fontSize: '12px', color: '#64748b' }}>
-          {`${realTimeIncidents.length} active physical hazards`}
+          {`${realTimeIncidents.length} active`}
         </span>
       </div>
 

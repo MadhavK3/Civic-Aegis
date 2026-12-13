@@ -1,5 +1,4 @@
 import React from 'react';
-import { CheckCircle2 } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 
 interface ReportExecutiveSummaryProps {
@@ -9,7 +8,6 @@ interface ReportExecutiveSummaryProps {
   totalSamples: number;
   criticalCount: number;
   warningCount: number;
-  fleetCompliancePct: string;
 }
 
 export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
@@ -18,8 +16,7 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
   generatedAt,
   totalSamples,
   criticalCount,
-  warningCount,
-  fleetCompliancePct
+  warningCount
 }) => {
   return (
     <>
@@ -27,7 +24,7 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0f172a', paddingBottom: '16px' }}>
         <div>
           <div style={{ fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#2563eb' }}>
-            NIRIKSHA Telemetry Platform • Air-Gapped Safety Audit
+            CIVIC-AEGIS • Niriksha Prototype Safety Report
           </div>
           <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>
             Mesh Fleet Telemetry & Safety Report
@@ -39,7 +36,6 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
         <div style={{ textAlign: 'right', fontSize: '12px', color: '#64748b' }}>
           <div><strong>Generated:</strong> {generatedAt.toLocaleString()}</div>
           <div><strong>Total Samples:</strong> {totalSamples.toLocaleString()} frames</div>
-          <div><strong>Database WAL:</strong> PostgreSQL 16 (Local)</div>
         </div>
       </div>
 
@@ -50,9 +46,6 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>
             {totalSamples.toLocaleString()}
           </div>
-          <span style={{ fontSize: '11px', color: '#059669', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
-            <CheckCircle2 style={{ width: '12px', height: '12px' }} /> 100% Ingestion Integrity
-          </span>
         </div>
 
         <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
@@ -72,16 +65,6 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
           </div>
           <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
             ML Anomaly &amp; Telemetry Notices
-          </span>
-        </div>
-
-        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
-          <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Fleet Compliance Index</span>
-          <div style={{ fontSize: '22px', fontWeight: '800', color: '#059669', marginTop: '4px' }}>
-            {fleetCompliancePct}
-          </div>
-          <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
-            Mesh Safety & Vertical Alignment
           </span>
         </div>
       </div>

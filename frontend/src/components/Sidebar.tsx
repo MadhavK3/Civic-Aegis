@@ -59,31 +59,41 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside className={`nk-sidebar${collapsed ? ' nk-sidebar--collapsed' : ''}`} aria-label="Primary navigation">
       {/* Brand */}
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: collapsed ? '22px 0 18px' : '26px 18px 22px', position: 'relative' }}>
-        <NirikshaShield size={collapsed ? 40 : 70} />
-        <div className="nk-hide-collapsed" style={{ display: collapsed ? 'none' : 'block', textAlign: 'center', marginTop: '10px' }}>
-          <div style={{ fontSize: '25px', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1 }}>NIRIKSHA</div>
-          <div style={{ fontSize: '12px', color: 'rgba(226,236,248,0.85)', marginTop: '6px', lineHeight: 1.4 }}>
-            Smart Flood &amp; Electrical
-            <br />
-            Hazard Monitoring
-          </div>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: collapsed ? 'column' : 'row',
+          alignItems: 'center',
+          justifyContent: collapsed ? 'center' : 'space-between',
+          gap: collapsed ? '10px' : '10px',
+          padding: collapsed ? '16px 0 12px' : '16px 14px 14px'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+          <NirikshaShield size={collapsed ? 34 : 36} />
+          {!collapsed && (
+            <div className="nk-hide-collapsed" style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
+                CIVIC-AEGIS
+              </div>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: '#7dd3fc', marginTop: '2px', whiteSpace: 'nowrap' }}>
+                Niriksha Prototype
+              </div>
+            </div>
+          )}
         </div>
         <button
           type="button"
-          className="nk-icon-btn nk-hide-collapsed"
+          className="nk-icon-btn"
           onClick={() => setCollapsed(!collapsed)}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           style={{
-            position: collapsed ? 'static' : 'absolute',
-            top: '10px',
-            right: '10px',
-            marginTop: collapsed ? '10px' : 0,
-            width: '24px',
+            flexShrink: 0,
+            width: collapsed ? '32px' : '26px',
             height: '24px',
             borderRadius: '8px',
-            color: 'rgba(226,236,248,0.7)',
+            color: 'rgba(226,236,248,0.75)',
             background: 'rgba(255,255,255,0.06)'
           }}
         >
@@ -91,7 +101,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      <div style={{ height: '1px', margin: '0 18px 14px', background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent)' }} />
+      <div style={{ height: '1px', margin: '0 14px 10px', background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent)' }} />
 
       {/* Navigation */}
       <nav style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
@@ -116,15 +126,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   title={id === 'fleet' ? `${badge} node(s) offline` : undefined}
                   style={{
                     position: collapsed ? 'absolute' : 'static',
-                    top: '8px',
+                    top: '6px',
                     right: '14px',
-                    minWidth: '22px',
-                    height: '22px',
-                    padding: '0 6px',
+                    minWidth: collapsed ? '16px' : '22px',
+                    height: collapsed ? '16px' : '22px',
+                    padding: collapsed ? '0 4px' : '0 6px',
                     borderRadius: '9999px',
                     backgroundColor: badgeColor,
                     color: '#ffffff',
-                    fontSize: '12px',
+                    fontSize: collapsed ? '10px' : '12px',
                     fontWeight: 700,
                     display: 'inline-flex',
                     alignItems: 'center',

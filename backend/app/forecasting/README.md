@@ -191,6 +191,5 @@ Run from `backend/`:
    The firmware reports `0.0 cm` when the ultrasonic echo times out, so a failed reading is indistinguishable from a dry street.
 2. **No electrical labels in FloodNet:** FloodCast forecasts water depth only — never electrocution probability.
 3. **Electrical sensing boundaries:**
-   - **Pole 1 (`ZMPT101B`):** Monitors stray/leakage AC voltage (`> 5.0V` alert), but firmware enforces `NOISE_CUTOFF = 1100` ADC counts — sub-cutoff readings (`0.0V`) do **not** guarantee floodwater is electrically safe.
-   - **Pole 2 (`PZEM-004T`):** Measures mains grid supply voltage (~110–240V RMS), **not** floodwater stray voltage; normal PZEM readings do **not** establish that surrounding floodwater is safe.
+   - **One voltage rule for every pole:** any reading above 5 V raises a critical alert, whether it comes from a ZMPT101B or a PZEM-004T. The Pole 1 firmware reports 0 V below `NOISE_CUTOFF = 1100` ADC counts, so `0.0V` does **not** guarantee floodwater is electrically safe.
 4. **Out-of-domain guarding:** Inputs outside `[0.0, 155.5] cm` or `|rise_rate_5m| > 21.3 cm/min` are flagged `OUT_OF_DOMAIN` with predictions suppressed.

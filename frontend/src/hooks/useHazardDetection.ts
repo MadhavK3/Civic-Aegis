@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { TelemetryPacket, PoleId, PoleState } from '../types/telemetry';
+import { OFFLINE_AFTER_SEC, VOLTAGE_ALARM_V } from '../constants/hazards';
 
 export function useHazardDetection(
   latestPole1: TelemetryPacket | null,
@@ -18,7 +19,7 @@ export function useHazardDetection(
   const getPoleState = (pkt: TelemetryPacket | null): PoleState => {
     if (!pkt) return { isDown: false, isOffline: true, secondsSince: null };
     const secondsSince = Math.max(0, Math.round(currentTimeSec - pkt.timestamp));
-    const isOffline = secondsSince > 7;
+    const isOffline = secondsSince > OFFLINE_AFTER_SEC;
     const isDown = pkt.is_upright === false;
     return { isDown, isOffline, secondsSince };
   };
@@ -35,18 +36,9 @@ export function useHazardDetection(
   const downPoles = ([1, 2, 3] as const).filter((id) => poleStateMap[id].isDown);
   const offlinePoles = ([1, 2, 3] as const).filter((id) => poleStateMap[id].isOffline);
 
-  // Pole 1 carries the ZMPT101B stray-voltage probe (>5.0V leakage alert).
-  // Pole 2 carries a PZEM-004T mains supply meter (normal line ~110-240V RMS), not a ground leakage probe.
-  const voltageHazardPoles = ([1] as const).filter((id) => {
+  const voltageHazardPoles = ([1, 2, 3] as const).filter((id) => {
     if (poleStateMap[id].isOffline) return false;
-    const pkt = getPacket(id);
-    return pkt && pkt.voltage !== null && pkt.voltage !== undefined && pkt.voltage > 5.0;
-  });
-
-  const gridOvervoltagePoles = ([2] as const).filter((id) => {
-    if (poleStateMap[id].isOffline) return false;
-    const pkt = getPacket(id);
-    return pkt && pkt.voltage !== null && pkt.voltage !== undefined && pkt.voltage > 260.0;
+    return (getPacket(id)?.voltage ?? 0) > VOLTAGE_ALARM_V;
   });
 
   const isVoltageEmergency = voltageHazardPoles.length > 0;
@@ -62,7 +54,6 @@ export function useHazardDetection(
     downPoles,
     offlinePoles,
     voltageHazardPoles,
-    gridOvervoltagePoles,
     isVoltageEmergency,
     mlAnomalyPoles,
   };

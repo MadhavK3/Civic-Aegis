@@ -33,6 +33,9 @@ jobs:
       - name: Run pytest suite
         run: python -m pytest -v
 
+      - name: Stream isolation checks
+        run: python -m pytest -v tests/test_stream_isolation.py
+
   frontend-checks:
     runs-on: ubuntu-latest
     defaults:

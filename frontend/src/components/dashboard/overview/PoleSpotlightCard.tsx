@@ -107,7 +107,7 @@ export const PoleSpotlightCard: React.FC<PoleSpotlightCardProps> = ({ poleId, in
   const pred15 = ready ? forecast?.horizons['15'] ?? null : null;
   const predictionText =
     info.depthCm === null && info.condition !== 'offline'
-      ? 'No depth sensor'
+      ? 'No sensor'
       : !forecast
         ? 'Unavailable'
         : forecast.status === 'MODEL_READY'

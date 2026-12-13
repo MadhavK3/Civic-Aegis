@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { TelemetryPacket, PortInfo, PoleId, WebSocketFloodForecast } from '../types/telemetry';
+import { trimPerPole } from '../utils/telemetrySeries';
+
+const HISTORY_PER_POLE = 90;
 
 export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPacket[]>([]);
@@ -15,6 +18,8 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const [mqttConnected, setMqttConnected] = useState<boolean>(false);
   const [wsConnected, setWsConnected] = useState<boolean>(false);
   const [packetRate, setPacketRate] = useState<number>(0);
+  const [streamSource, setStreamSource] = useState<string | null>(null);
+  const streamRef = useRef<string | null>(null);
 
   const packetCountRef = useRef<number>(0);
   const historyRef = useRef<TelemetryPacket[]>([]);
@@ -44,11 +49,11 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const hydrateRecent = useCallback(async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/telemetry/recent?limit=100');
+      const res = await fetch('http://127.0.0.1:8000/api/telemetry/recent?limit=300');
       const json = await res.json();
       if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-        historyRef.current = json.data;
-        setTelemetryHistory(json.data);
+        historyRef.current = trimPerPole(json.data, HISTORY_PER_POLE);
+        setTelemetryHistory(historyRef.current);
 
         const now = Date.now() / 1000;
         json.data.forEach((pkt: TelemetryPacket) => {
@@ -68,6 +73,27 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
     }
   }, []);
 
+  const clearLiveState = useCallback(() => {
+    historyRef.current = [];
+    setTelemetryHistory([]);
+    setLatestPole1(null);
+    setLatestPole2(null);
+    setLatestPole3(null);
+    setLatestAny(null);
+    setLatestForecastByPole({});
+  }, []);
+
+  /** Switching streams discards everything on screen; none of it came from the new one. */
+  const applyStream = useCallback((stream: string) => {
+    const previous = streamRef.current;
+    streamRef.current = stream;
+    setStreamSource(stream);
+    if (previous !== null && previous !== stream) {
+      clearLiveState();
+      hydrateRecent();
+    }
+  }, [clearLiveState, hydrateRecent]);
+
   const handleConfigUpdate = useCallback(async (portName: string) => {
     try {
       await fetch('http://127.0.0.1:8000/api/ports/config', {
@@ -85,17 +111,11 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const handleResetData = useCallback(async () => {
     try {
       await fetch('http://127.0.0.1:8000/api/telemetry/reset', { method: 'POST' });
-      historyRef.current = [];
-      setTelemetryHistory([]);
-      setLatestPole1(null);
-      setLatestPole2(null);
-      setLatestPole3(null);
-      setLatestAny(null);
-      setLatestForecastByPole({});
+      clearLiveState();
     } catch (err) {
       console.error('Telemetry reset failed', err);
     }
-  }, []);
+  }, [clearLiveState]);
 
   useEffect(() => {
     scanPorts();
@@ -122,17 +142,17 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
           if (packet.type === 'CONNECTION_ESTABLISHED') {
             setSerialConnected(Boolean(packet.serial_connected));
             setMqttConnected(Boolean(packet.mqtt_connected));
+            if (packet.stream) applyStream(packet.stream);
+            return;
+          }
+
+          if (packet.type === 'STREAM_CHANGED') {
+            applyStream(packet.stream);
             return;
           }
 
           if (packet.type === 'TELEMETRY_RESET') {
-            historyRef.current = [];
-            setTelemetryHistory([]);
-            setLatestPole1(null);
-            setLatestPole2(null);
-            setLatestPole3(null);
-            setLatestAny(null);
-            setLatestForecastByPole({});
+            clearLiveState();
             return;
           }
 
@@ -152,7 +172,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
               }));
             }
 
-            historyRef.current = [...historyRef.current, packet].slice(-90);
+            historyRef.current = trimPerPole([...historyRef.current, packet], HISTORY_PER_POLE);
             window.requestAnimationFrame(() => {
               setTelemetryHistory(historyRef.current);
             });
@@ -177,7 +197,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
       clearTimeout(reconnectTimer);
       if (wsRef.current) wsRef.current.close();
     };
-  }, [scanPorts, hydrateRecent]);
+  }, [scanPorts, hydrateRecent, applyStream, clearLiveState]);
 
   return {
     telemetryHistory,
@@ -192,6 +212,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
     mqttConnected,
     wsConnected,
     packetRate,
+    streamSource,
     scanPorts,
     handleConfigUpdate,
     handleResetData,

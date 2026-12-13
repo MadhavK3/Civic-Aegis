@@ -23,6 +23,8 @@ interface LeafletPoleMapProps {
   showCoverage: boolean;
   showGrid: boolean;
   rootHubId?: number;
+  /** Hides the legend and compass for small dashboard cards */
+  compact?: boolean;
   /** When set, clicking a pole flies the camera to it and then hands over to the 3D inspection view */
   onInspectPole?: (id: PoleId, origin: { x: number; y: number }) => void;
   /** Pole currently open in the 3D inspection view; going back to null flies the map out again */
@@ -81,6 +83,7 @@ export const LeafletPoleMap: React.FC<LeafletPoleMapProps> = ({
   showCoverage,
   showGrid,
   rootHubId = 3,
+  compact = false,
   onInspectPole,
   inspectingPoleId = null
 }) => {
@@ -161,11 +164,11 @@ export const LeafletPoleMap: React.FC<LeafletPoleMapProps> = ({
     mapRef.current = map;
 
     // Keep Leaflet's size in step with the card (fullscreen toggle, window resizes)
-    const observer = new ResizeObserver(() => map.invalidateSize());
-    observer.observe(el);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => map.invalidateSize());
+    observer?.observe(el);
 
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -304,7 +307,7 @@ export const LeafletPoleMap: React.FC<LeafletPoleMapProps> = ({
   }, [poles, statusByPole, selectedPoleId, focusPoleId, flyIntoPole, showMeshLinks, showCoverage, showGrid, rootHubId]);
 
   return (
-    <div className="nk-livemap">
+    <div className={compact ? 'nk-livemap nk-livemap--compact' : 'nk-livemap'}>
       <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
 
       <div className="nk-map-overlay nk-layer-tabs" role="group" aria-label="Base map">
@@ -315,12 +318,12 @@ export const LeafletPoleMap: React.FC<LeafletPoleMapProps> = ({
         ))}
       </div>
 
-      <div className="nk-map-overlay nk-compass" aria-label="North is up" role="img">
+      {!compact && <div className="nk-map-overlay nk-compass" aria-label="North is up" role="img">
         <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
           <path d="M7 0 L12 13 L7 10 L2 13 Z" fill="#ef4444" />
         </svg>
         <span style={{ marginTop: '3px' }}>N</span>
-      </div>
+      </div>}
 
       {tilesUnavailable && (
         <div className="nk-map-overlay nk-tiles-note" role="status">
@@ -342,7 +345,7 @@ export const LeafletPoleMap: React.FC<LeafletPoleMapProps> = ({
         </button>
       </div>
 
-      <div className="nk-map-overlay nk-legend" aria-label="Map legend">
+      {!compact && <div className="nk-map-overlay nk-legend" aria-label="Map legend">
         <span>
           <i style={{ width: '14px', height: '14px', borderRadius: '50%', background: ROOT_GREEN }} /> Root Hub
         </span>
@@ -358,7 +361,7 @@ export const LeafletPoleMap: React.FC<LeafletPoleMapProps> = ({
         <span>
           <i style={{ width: '14px', height: '14px', borderRadius: '50%', background: OFFLINE_RED }} /> Offline
         </span>
-      </div>
+      </div>}
     </div>
   );
 };

@@ -249,6 +249,7 @@ def test_forecast_api_endpoints_and_ingest_fault_isolation():
     # Ingest packet attaches flood_forecast to broadcast
     pkt = {
         "pole_id": 1,
+        "source": "SERIAL:TEST",
         "timestamp": datetime.now(timezone.utc).timestamp(),
         "voltage": 12.5,
         "water_depth": 20.0,
@@ -272,6 +273,7 @@ def test_forecast_api_endpoints_and_ingest_fault_isolation():
     # Failure in FloodCast MUST NOT break electrical alerts, DB buffer, or WebSocket broadcast
     pkt_fault = {
         "pole_id": 1,
+        "source": "SERIAL:TEST",
         "timestamp": datetime.now(timezone.utc).timestamp(),
         "voltage": 11.0,
         "water_depth": 25.0,

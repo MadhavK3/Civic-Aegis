@@ -63,11 +63,8 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
     if (st?.isDown || pkt?.is_upright === false) {
       return { label: 'TILT / TOPPLED', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
     }
-    if (poleId === 1 && (pkt?.voltage || 0) > 5.0) {
-      return { label: 'STRAY VOLTAGE LEAKAGE', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
-    }
-    if (poleId === 2 && (pkt?.voltage || 0) > 260.0) {
-      return { label: 'GRID OVERVOLTAGE', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
+    if ((pkt?.voltage || 0) > 5.0) {
+      return { label: 'VOLTAGE HAZARD', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
     }
     if (pkt?.is_ml_anomaly) {
       return { label: 'ML ANOMALY', color: '#7c3aed', bg: '#faf5ff', border: '#e9d5ff' };

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.connection_manager import ws_manager
+from app.protocols.stream_source import stream_selector
 
 
 def create_ws_router(serial_mgr, mqtt_mgr):
@@ -11,6 +12,7 @@ def create_ws_router(serial_mgr, mqtt_mgr):
 
         await websocket.send_json({
             "type": "CONNECTION_ESTABLISHED",
+            "stream": stream_selector.active,
             "serial_port": serial_mgr.port,
             "serial_connected": serial_mgr.is_connected,
             "mqtt_connected": mqtt_mgr.is_connected,

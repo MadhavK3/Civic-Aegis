@@ -13,6 +13,7 @@ import {
   type PoleConditionInfo
 } from '../../../hooks/useNirikshaStatus';
 import { LiveSensorMapCard } from './LiveSensorMapCard';
+import { RealtimeIncidentsBanner } from '../RealtimeIncidentsBanner';
 import { PoleSpotlightCard } from './PoleSpotlightCard';
 import { RecentAlertsCard, SystemStatusCard, AnalyticsOverviewCard, SensorHealthCard } from './OverviewCards';
 import { WaterLevelForecastCard } from './WaterLevelForecastCard';
@@ -29,6 +30,8 @@ interface DashboardOverviewProps {
   wsConnected: boolean;
   serialConnected: boolean;
   mqttConnected: boolean;
+  /** The simulator is the selected stream, so no hardware link is expected */
+  simulated?: boolean;
   onViewAlerts: () => void;
   onViewMap: () => void;
 }
@@ -50,6 +53,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   wsConnected,
   serialConnected,
   mqttConnected,
+  simulated = false,
   onViewAlerts,
   onViewMap
 }) => {
@@ -77,10 +81,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const depthSamples = useRollingSample(avgDepth, SAMPLE_MS);
   const healthSamples = useRollingSample(healthPct, SAMPLE_MS);
 
-  const sensorsOk = (serialConnected || mqttConnected) && online > 0;
-  const sensorsDetail = !(serialConnected || mqttConnected)
+  const linked = simulated || serialConnected || mqttConnected;
+  const sensorsOk = linked && online > 0;
+  const sensorsDetail = !linked
     ? 'No serial or MQTT link'
-    : `${online}/${POLE_IDS.length} poles reporting`;
+    : `${online}/${POLE_IDS.length} poles reporting${simulated ? ' (simulated)' : ''}`;
 
   const delta = (samples: number[], opts: { goodWhenUp?: boolean; format?: (v: number) => string } = {}) => {
     const v = windowDelta(samples);
@@ -89,6 +94,16 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Anything that needs action comes before the summary figures */}
+      <RealtimeIncidentsBanner
+        latestPole1={latestByPole[1]}
+        latestPole2={latestByPole[2]}
+        latestPole3={latestByPole[3]}
+        poleStateMap={poleStateMap}
+        thresholds={thresholds}
+        onJumpToPole={onSelectPole}
+      />
+
       <div className="nk-kpi-row">
         <KpiCard
           label="Monitored Poles"
@@ -144,8 +159,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           onViewDetails={onViewMap}
         />
         <div className="nk-stack">
-          <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} />
           <SystemStatusCard sensorsOk={sensorsOk} sensorsDetail={sensorsDetail} databaseOk={databaseOk} streamOk={wsConnected} />
+          <SensorHealthCard healthy={normal} warning={attention} offline={POLE_IDS.length - online} />
         </div>
       </div>
 
@@ -157,8 +172,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           hasSensor={latestByPole[selectedPoleId] === null ? selectedPoleId !== 3 : hasDepthSensor(latestByPole[selectedPoleId])}
         />
         <AnalyticsOverviewCard />
-        <SensorHealthCard healthy={normal} warning={attention} offline={POLE_IDS.length - online} />
       </div>
+
+      <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} />
     </div>
   );
 };

@@ -54,21 +54,19 @@ def build_offline_ai_response(
 
     if any(k in q for k in ["volt", "electric", "shock", "current", "power", "energy", "pzem"]):
         lines = ["### Electrical Safety Diagnostic\n"]
-        p1 = latest_by_pole.get(1, {})
-        p2 = latest_by_pole.get(2, {})
-        v1 = p1.get("voltage")
-        v2 = p2.get("voltage")
-        p2_power = p2.get("power")
-        p2_curr = p2.get("current_ma")
-        lines.append(f"- **Pole 1 (ZMPT101B Leakage Potential):** {f'{v1:.2f} V' if v1 is not None else 'No reading'}")
-        if v1 is not None and v1 > 5.0:
-            lines.append("  - **[CRITICAL]** Lethal leakage potential in flooded zone (> 5.0V).")
-        else:
-            lines.append("  - **[OK]** Within safe leakage threshold (< 5.0V).")
-        lines.append("- **Pole 2 (PZEM-004T Grid Telemetry):**")
-        lines.append(f"  - AC Voltage: {f'{v2:.1f} V' if v2 is not None else 'Not Connected'}")
-        lines.append(f"  - Current: {f'{p2_curr:.2f} A' if p2_curr is not None else 'Not Connected'}")
-        lines.append(f"  - Active Power: {f'{p2_power:.1f} W' if p2_power is not None else 'Not Connected'}")
+        for pid in sorted(set([1, 2]) | set(latest_by_pole.keys())):
+            data = latest_by_pole.get(pid, {})
+            volt = data.get("voltage")
+            amps = data.get("current_ma")
+            if volt is None and amps is None:
+                lines.append(f"- **Pole {pid}:** No electrical reading")
+                continue
+            lines.append(
+                f"- **Pole {pid}:** Voltage={f'{volt:.1f} V' if volt is not None else 'Not Connected'}, "
+                f"Current={f'{amps:.2f} A' if amps is not None else 'Not Connected'}"
+            )
+            if volt is not None and volt > 5.0:
+                lines.append("  - **[CRITICAL]** Voltage above the 5 V alarm limit. Keep clear and isolate power.")
         return "\n".join(lines)
 
     if any(k in q for k in ["water", "depth", "submersion"]):

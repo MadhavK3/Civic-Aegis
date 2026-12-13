@@ -82,44 +82,25 @@ class TestMultiSensorFusionEngine:
         assert packet["electrocution_risk_index"] == 0.0
         assert not any(a["alert_type"] == "voltage_surge" for a in alerts)
 
-    def test_pole2_pzem_mains_voltage_not_flagged_as_leakage(self):
+    def test_one_voltage_rule_for_every_pole(self):
         fusion = MultiSensorFusionEngine()
-        # Pole 2 carries a PZEM-004T mains supply meter; 230V is normal grid voltage, not water leakage.
-        packet_normal = {
-            "pole_id": 2,
-            "voltage": 230.1,
-            "current_ma": 1.25,
-            "water_depth": 15.0,
-            "is_upright": True,
-        }
-        alerts_normal = fusion.evaluate_hazards(packet_normal)
-        assert packet_normal["electrocution_risk_index"] == 0.0
-        assert not any(a["alert_type"] == "voltage_surge" for a in alerts_normal)
-        assert alerts_normal == []
+        for pole_id in (1, 2, 3):
+            alerts = fusion.evaluate_hazards({"pole_id": pole_id, "voltage": 230.1, "is_upright": True})
+            assert [(a["alert_type"], a["severity"]) for a in alerts] == [("voltage_surge", "critical")]
 
-        # Pole 2 overvoltage (>260V) should raise grid_overvoltage
-        packet_surge = {
-            "pole_id": 2,
-            "voltage": 272.0,
-            "water_depth": 15.0,
-            "is_upright": True,
-        }
-        alerts_surge = fusion.evaluate_hazards(packet_surge)
-        assert any(a["alert_type"] == "grid_overvoltage" for a in alerts_surge)
-
-    def test_environmental_and_standalone_flood_alerts_omitted(self):
+    def test_voltage_at_the_limit_is_not_an_alarm_on_dry_ground(self):
         fusion = MultiSensorFusionEngine()
-        packet = {
-            "pole_id": 2,
-            "voltage": 1.2,
-            "water_depth": 125.0,
-            "temperature": 48.0,
-            "humidity": 94.0,
-            "is_upright": True,
-        }
+        assert fusion.evaluate_hazards({"pole_id": 1, "voltage": 4.9, "is_upright": True}) == []
+
+    def test_rising_water_raises_a_warning_after_two_readings(self):
+        fusion = MultiSensorFusionEngine()
+        packet = {"pole_id": 2, "voltage": 0.0, "water_depth": 30.0, "is_upright": True}
+        assert fusion.evaluate_hazards(packet) == []
         alerts = fusion.evaluate_hazards(packet)
-        alert_types = {a["alert_type"] for a in alerts}
-        assert "flood_submersion" not in alert_types
-        assert "high_temperature" not in alert_types
-        assert "high_humidity" not in alert_types
-        assert alerts == []
+        assert [(a["alert_type"], a["severity"]) for a in alerts] == [("flood_level", "warning")]
+
+    def test_flood_warning_uses_the_calibrated_depth(self):
+        fusion = MultiSensorFusionEngine()
+        packet = {"pole_id": 1, "water_depth": 30.0, "is_upright": True}
+        for _ in range(3):
+            assert fusion.evaluate_hazards(packet, flood_warning_cm=50.0) == []

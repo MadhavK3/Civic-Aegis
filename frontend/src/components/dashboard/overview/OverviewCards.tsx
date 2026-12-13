@@ -20,7 +20,10 @@ const formatTime = (iso: string) => {
 };
 
 export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: () => void }> = ({ alerts, onViewAll }) => {
-  const recent = [...alerts].sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at)).slice(0, 3);
+  const recent = alerts
+    .filter((a) => !a.is_resolved)
+    .sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at))
+    .slice(0, 3);
   return (
     <Card
       title="Recent Alerts"

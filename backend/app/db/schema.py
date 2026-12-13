@@ -102,6 +102,7 @@ async def create_tables_and_indexes(conn: asyncpg.Connection):
         ("assigned_at", "TIMESTAMPTZ"),
         ("notes", "TEXT"),
         ("updated_at", "TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP"),
+        ("source", "VARCHAR(16)"),
     ]
     for col_name, col_type in alert_columns:
         await conn.execute(f"""
