@@ -1,6 +1,8 @@
 import asyncio
+import json
 from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
+from app.ai.ollama import ModelUnavailable
 from main import app, ingest_packet, mqtt_mgr
 
 
@@ -93,18 +95,22 @@ def test_alerts_assign_track_resolve_endpoints():
         assert resp.json()["alert"]["status"] == "RESOLVED"
 
 
-def test_ai_chat_heuristic_fallback_endpoint():
+def test_ai_chat_falls_back_to_the_rule_engine():
+    async def unavailable(*args, **kwargs):
+        raise ModelUnavailable("not running")
+        yield
+
     with (
-        patch("app.routers.ai_assistant.get_recent_telemetry", new=AsyncMock(return_value=[])),
-        patch("app.routers.ai_assistant.get_alerts", new=AsyncMock(return_value=[])),
-        patch("app.routers.ai_assistant.get_telemetry_stats", new=AsyncMock(return_value={"sample_count": 0})),
-        patch("app.routers.ai_assistant.query_ollama", new=AsyncMock(return_value=None)),
+        patch("app.ai.tools.get_recent_telemetry", new=AsyncMock(return_value=[])),
+        patch("app.ai.tools.get_alerts", new=AsyncMock(return_value=[])),
+        patch("app.routers.ai_assistant.chat_with_tools", new=unavailable),
+        patch("app.routers.ai_assistant.save_chat_to_markdown"),
     ):
         resp = client.post("/api/ai/chat", json={"message": "Assess overall fleet health"})
-        assert resp.status_code == 200
-        body = resp.json()
-        assert "Fleet Condition" in body["reply"]
-        assert body["context_summary"]["engine"] == "Offline Heuristic Rule Engine"
+    assert resp.status_code == 200
+    events = [json.loads(line) for line in resp.text.splitlines()]
+    assert "Fleet Condition" in events[0]["text"]
+    assert events[-1] == {"type": "done", "engine": "Rule engine"}
 
 
 def test_ingest_packet_populates_kalman_and_ml_fields():
@@ -127,4 +133,4 @@ def test_ingest_packet_populates_kalman_and_ml_fields():
         asyncio.run(ingest_packet(pkt))
     assert "anomaly_score" in pkt
     assert "is_ml_anomaly" in pkt
-    assert pkt["sensors"]["voltage"]["val"] == pkt["voltage"]
+    assert pkt["voltage"] == 2.0

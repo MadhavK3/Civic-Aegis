@@ -29,6 +29,9 @@ class SerialManager:
         self.serial_inst: Optional[serial.Serial] = None
         self.seq = 1
         self.last_error = ""
+        # Network this reader serves, and ports other readers own
+        self.network: Optional[int] = None
+        self.reserved_ports: set = set()
 
         # Auto-discover non-Bluetooth COM port if not specified
         if not self.port:
@@ -43,10 +46,10 @@ class SerialManager:
         ports = serial.tools.list_ports.comports()
         return [{"device": p.device, "description": p.description, "hwid": p.hwid} for p in ports]
 
-    @classmethod
-    def _select_preferred_port(cls) -> Optional[str]:
+    def _select_preferred_port(self) -> Optional[str]:
         """Selects a non-Bluetooth serial port for auto-discovery, preferring USB UART devices."""
-        available = cls.list_available_ports()
+        reserved = getattr(self, "reserved_ports", set())
+        available = [p for p in self.list_available_ports() if p["device"] not in reserved]
         non_bt = [
             p for p in available
             if "BTHENUM" not in p.get("hwid", "").upper()
@@ -121,6 +124,7 @@ class SerialManager:
                                 data = json.loads(json_str)
                                 if isinstance(data, dict):
                                     source = f"SERIAL:{self.port}"
+                                    data["network"] = self.network
                                     pkt = normalize_mesh_packet(data, source=source, seq=self.seq)
                                     self.seq += 1
                                     if self.broadcast_callback:

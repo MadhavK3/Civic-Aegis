@@ -25,6 +25,10 @@ class Settings:
     DB_MIN_POOL: int = int(os.getenv("DB_MIN_POOL_SIZE", "2"))
     DB_MAX_POOL: int = int(os.getenv("DB_MAX_POOL_SIZE", "10"))
 
+    # Reverse geocoding of node positions; empty turns it off
+    GEOCODER_URL: str = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/reverse")
+    BIGDATACLOUD_API_KEY: str = os.getenv("BIGDATACLOUD_API_KEY", "").strip()
+
     # Batch Flushing
     BATCH_INTERVAL_SEC: float = float(os.getenv("BATCH_FLUSH_INTERVAL_MS", "300")) / 1000.0
     BATCH_MAX_SIZE: int = int(os.getenv("BATCH_BUFFER_MAX_SIZE", "50"))
@@ -48,7 +52,7 @@ class Settings:
 
     # Ollama AI Engine
     OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
-    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen2.5:0.5b")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
     SAVE_AI_MARKDOWN: bool = _get_bool("SAVE_AI_MARKDOWN", True)
     AI_MARKDOWN_DIR: Path = BACKEND_DIR / os.getenv("AI_MARKDOWN_DIR", "data/ai_logs")
 

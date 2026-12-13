@@ -1,4 +1,4 @@
-from typing import Optional, List, Dict, Any
+from typing import Optional, List
 from pydantic import BaseModel
 
 
@@ -11,12 +11,7 @@ class ChatRequest(BaseModel):
     message: str
     history: Optional[List[ChatMessage]] = []
     active_pole: Optional[int] = None
-
-
-class ChatResponse(BaseModel):
-    reply: str
-    context_summary: Dict[str, Any]
-    timestamp: float
+    page: Optional[str] = None
 
 
 class OllamaConfigRequest(BaseModel):

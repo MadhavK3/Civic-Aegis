@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PoleId } from '../../types/telemetry';
+import { nodeLabel } from '../../state/nodes';
 
 interface ReportExecutiveSummaryProps {
   selectedPole: PoleId | 'all';
@@ -24,13 +25,13 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0f172a', paddingBottom: '16px' }}>
         <div>
           <div style={{ fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#2563eb' }}>
-            CIVIC-AEGIS • Niriksha Prototype Safety Report
+            CIVIC-AEGIS Niriksha Prototype Safety Report
           </div>
           <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>
             Mesh Fleet Telemetry & Safety Report
           </h1>
           <p style={{ fontSize: '13px', color: '#64748b', marginTop: '2px' }}>
-            Scope: {selectedPole === 'all' ? 'Entire Mesh Fleet' : `Pole ${selectedPole}`} | Window: {timeWindow}
+            Scope: {selectedPole === 'all' ? 'All nodes' : nodeLabel(selectedPole)}, window: {timeWindow}
           </p>
         </div>
         <div style={{ textAlign: 'right', fontSize: '12px', color: '#64748b' }}>

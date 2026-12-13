@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { API_BASE } from '../../constants/api';
+import { useNodes } from '../../state/nodes';
+import { CheckCircle2, Network } from 'lucide-react';
 import type { PortInfo } from '../../types/telemetry';
 import { TelemetrySourceCard } from '../settings/TelemetrySourceCard';
 import { VoltageFloodThresholdCard } from '../settings/VoltageFloodThresholdCard';
@@ -12,6 +14,7 @@ interface SettingsViewProps {
   onConfigUpdate: (portName: string) => void;
   onScanPorts: () => void;
   onResetData: () => void;
+  onOpenSiteSetup: () => void;
   audioMuted?: boolean;
   onToggleMute?: () => void;
 }
@@ -21,38 +24,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ports,
   onConfigUpdate,
   onScanPorts,
-  onResetData
+  onResetData,
+  onOpenSiteSetup
 }) => {
-  const [pole1SiteThreshold, setPole1SiteThreshold] = useState<string>('');
-  const [pole2SiteThreshold, setPole2SiteThreshold] = useState<string>('');
+  const depthNodes = useNodes().filter((n) => n.sensors.includes('water_depth'));
+  const [siteThresholds, setSiteThresholds] = useState<Record<number, string>>({});
+  const [allThreshold, setAllThreshold] = useState<string>('');
   const [baudRate, setBaudRate] = useState<string>('115200');
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
 
   // Database credential settings state
-  const [dbHost, setDbHost] = useState<string>('localhost');
+  const [dbHost, setDbHost] = useState<string>('');
   const [dbPort, setDbPort] = useState<number>(5432);
-  const [dbUser, setDbUser] = useState<string>('postgres');
-  const [dbPassword, setDbPassword] = useState<string>('postgres');
-  const [dbName, setDbName] = useState<string>('iot_dashboard');
+  const [dbUser, setDbUser] = useState<string>('');
+  const [dbPassword, setDbPassword] = useState<string>('');
+  const [dbName, setDbName] = useState<string>('');
   const [dbStatusMsg, setDbStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [isUpdatingDb, setIsUpdatingDb] = useState<boolean>(false);
 
   // Ollama AI local engine configuration state
-  const [ollamaHost, setOllamaHost] = useState<string>('http://127.0.0.1:11434');
-  const [ollamaModel, setOllamaModel] = useState<string>('qwen2.5:0.5b');
+  const [ollamaHost, setOllamaHost] = useState<string>('');
+  const [ollamaModel, setOllamaModel] = useState<string>('');
   const [ollamaStatusMsg, setOllamaStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [isUpdatingOllama, setIsUpdatingOllama] = useState<boolean>(false);
 
   // Operational mode & MQTT configuration state
-  const [activeInputMode, setActiveInputMode] = useState<'serial' | 'mqtt' | 'simulated'>('serial');
+  const [activeInputMode, setActiveInputMode] = useState<'serial' | 'mqtt'>('serial');
   const [streamError, setStreamError] = useState<string | null>(null);
-  const [simulatorInterval, setSimulatorInterval] = useState<number>(1.5);
-  const [simulatorScenario, setSimulatorScenario] = useState<'normal' | 'flood' | 'electrocution' | 'pole_down'>('normal');
-  const [simulatorStatusMsg, setSimulatorStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
-  const [isUpdatingSimulator, setIsUpdatingSimulator] = useState<boolean>(false);
-  const [mqttHost, setMqttHost] = useState<string>('192.168.1.100');
+  const [mqttHost, setMqttHost] = useState<string>('');
   const [mqttPort, setMqttPort] = useState<number>(1883);
-  const [mqttTopic, setMqttTopic] = useState<string>('sensors/smartpole/#');
+  const [mqttTopic, setMqttTopic] = useState<string>('');
   const [mqttUser, setMqttUser] = useState<string>('');
   const [mqttPassword, setMqttPassword] = useState<string>('');
   const [mqttStatusMsg, setMqttStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
@@ -63,7 +64,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsConnectingMqtt(true);
     setMqttStatusMsg(null);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/mqtt/config', {
+      const res = await fetch(`${API_BASE}/api/mqtt/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -76,7 +77,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
       const data = await res.json();
       setMqttStatusMsg({ text: data.message || `Connected to MQTT Broker [${mqttHost}:${mqttPort}]`, isError: false });
-    } catch (err) {
+    } catch {
       setMqttStatusMsg({ text: 'Failed to configure MQTT broker', isError: true });
     } finally {
       setIsConnectingMqtt(false);
@@ -84,40 +85,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const configureSimulator = async (changes: { interval_seconds?: number; scenario?: string }) => {
-    setIsUpdatingSimulator(true);
-    setSimulatorStatusMsg(null);
-    try {
-      const res = await fetch('http://127.0.0.1:8000/api/simulator/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes)
-      });
-      if (!res.ok) throw new Error('rejected');
-      setSimulatorStatusMsg({ text: 'Simulator updated', isError: false });
-    } catch {
-      setSimulatorStatusMsg({ text: 'Failed to update the simulator', isError: true });
-    } finally {
-      setIsUpdatingSimulator(false);
-      setTimeout(() => setSimulatorStatusMsg(null), 4000);
-    }
-  };
-
-  const handleChangeSimulatorScenario = (scenario: 'normal' | 'flood' | 'electrocution' | 'pole_down') => {
-    setSimulatorScenario(scenario);
-    configureSimulator({ scenario });
-  };
-
-  const handleChangeSimulatorInterval = (interval: number) => {
-    setSimulatorInterval(interval);
-    configureSimulator({ interval_seconds: interval });
-  };
-
-  // The backend ingests exactly one stream; the button reflects what it confirms
-  const handleModeChange = async (mode: 'serial' | 'mqtt' | 'simulated') => {
+  const handleModeChange = async (mode: 'serial' | 'mqtt') => {
     setStreamError(null);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/stream', {
+      const res = await fetch(`${API_BASE}/api/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stream: mode })
@@ -131,7 +102,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Fetch initial db configuration, Ollama, and MQTT configuration from backend
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/api/telemetry/db-config')
+    fetch(`${API_BASE}/api/telemetry/db-config`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.host) setDbHost(cfg.host);
@@ -141,7 +112,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })
       .catch(() => {});
 
-    fetch('http://127.0.0.1:8000/api/mqtt')
+    fetch(`${API_BASE}/api/mqtt`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.host) setMqttHost(cfg.host);
@@ -150,22 +121,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })
       .catch(() => {});
 
-    fetch('http://127.0.0.1:8000/api/stream')
+    fetch(`${API_BASE}/api/stream`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.stream) setActiveInputMode(cfg.stream);
       })
       .catch(() => {});
 
-    fetch('http://127.0.0.1:8000/api/simulator')
-      .then((res) => res.json())
-      .then((cfg) => {
-        if (cfg.interval_seconds) setSimulatorInterval(cfg.interval_seconds);
-        if (cfg.scenario) setSimulatorScenario(cfg.scenario);
-      })
-      .catch(() => {});
-
-    fetch('http://127.0.0.1:8000/api/ai/config')
+    fetch(`${API_BASE}/api/ai/config`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.host) setOllamaHost(cfg.host);
@@ -173,12 +136,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })
       .catch(() => {});
 
-    fetch('http://127.0.0.1:8000/api/forecast/thresholds')
+    fetch(`${API_BASE}/api/forecast/thresholds`)
       .then((res) => res.json())
       .then((cfg) => {
         const map = cfg?.pole_thresholds_cm || {};
-        if (map['1'] != null) setPole1SiteThreshold(String(map['1']));
-        if (map['2'] != null) setPole2SiteThreshold(String(map['2']));
+        if (cfg?.default_threshold_cm != null) setAllThreshold(String(cfg.default_threshold_cm));
+        setSiteThresholds(Object.fromEntries(Object.entries(map).filter(([, v]) => v != null).map(([k, v]) => [Number(k), String(v)])));
       })
       .catch(() => {});
   }, []);
@@ -188,7 +151,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsUpdatingDb(true);
     setDbStatusMsg(null);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/telemetry/db-config', {
+      const res = await fetch(`${API_BASE}/api/telemetry/db-config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -218,7 +181,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsUpdatingOllama(true);
     setOllamaStatusMsg(null);
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/ai/config', {
+      const res = await fetch(`${API_BASE}/api/ai/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -248,18 +211,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       return Number.isFinite(n) && n > 0 ? n : null;
     };
     try {
-      await Promise.all([
-        fetch('http://127.0.0.1:8000/api/forecast/thresholds', {
+      const limits = [
+        { pole_id: null, warning_threshold_cm: parseVal(allThreshold) },
+        ...depthNodes.map((node) => ({ pole_id: node.uid, warning_threshold_cm: parseVal(siteThresholds[node.uid] ?? '') }))
+      ];
+      // One at a time: the backend rewrites the whole file on each save
+      for (const limit of limits) {
+        await fetch(`${API_BASE}/api/forecast/thresholds`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pole_id: 1, warning_threshold_cm: parseVal(pole1SiteThreshold) })
-        }),
-        fetch('http://127.0.0.1:8000/api/forecast/thresholds', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pole_id: 2, warning_threshold_cm: parseVal(pole2SiteThreshold) })
-        })
-      ]);
+          body: JSON.stringify(limit)
+        });
+      }
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 2500);
     } catch {
@@ -288,13 +251,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Uniform Responsive 1x1 Grid Layout with Balanced Sized Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
-        gap: '20px',
-        alignItems: 'stretch'
-      }}>
+      <div className="nk-card nk-toolbar">
+        <div>
+          <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Site setup</h3>
+          <span className="nk-muted" style={{ fontSize: '12px' }}>Networks, node placement and fitted sensors</span>
+        </div>
+        <button type="button" className="nk-btn-secondary" onClick={onOpenSiteSetup}>
+          <Network size={14} /> Open site setup
+        </button>
+      </div>
+
+      <div className="nk-grid-2">
         {/* Card 1: Input source */}
         <TelemetrySourceCard
           selectedPort={selectedPort}
@@ -319,20 +286,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           mqttStatusMsg={mqttStatusMsg}
           isConnectingMqtt={isConnectingMqtt}
           onSaveMqtt={handleSaveMqtt}
-          simulatorInterval={simulatorInterval}
-          setSimulatorInterval={handleChangeSimulatorInterval}
-          simulatorScenario={simulatorScenario}
-          onChangeSimulatorScenario={handleChangeSimulatorScenario}
-          simulatorStatusMsg={simulatorStatusMsg}
-          isUpdatingSimulator={isUpdatingSimulator}
         />
 
         {/* Card 2: FloodCast site escalation thresholds */}
         <VoltageFloodThresholdCard
-          pole1SiteThreshold={pole1SiteThreshold}
-          setPole1SiteThreshold={setPole1SiteThreshold}
-          pole2SiteThreshold={pole2SiteThreshold}
-          setPole2SiteThreshold={setPole2SiteThreshold}
+          nodes={depthNodes}
+          values={siteThresholds}
+          allValue={allThreshold}
+          onAllChange={setAllThreshold}
+          onChange={(uid, value) => setSiteThresholds((prev) => ({ ...prev, [uid]: value }))}
           onApply={handleSaveThresholds}
         />
 

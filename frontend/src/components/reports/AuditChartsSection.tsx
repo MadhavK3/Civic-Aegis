@@ -151,7 +151,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
                 Incident Exposure by Node
               </h4>
               <p style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                Critical vs. warning event load across individual mesh poles
+                Critical vs. warning event load across individual nodes
               </p>
             </div>
             <span style={{ fontSize: '11px', color: '#64748b' }}>
@@ -200,18 +200,15 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
             <h4 style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
-              Mesh Ingestion Frame Volume per Pole Node
+              Packets stored per node
             </h4>
             <p style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-              Evaluates radio mesh packet delivery balance and PostgreSQL buffer consistency
+              A node far below the others may have a weak radio link
             </p>
           </div>
-          <span style={{ fontSize: '11px', fontWeight: '600', color: '#2563eb' }}>
-            High Throughput WAL
-          </span>
         </div>
 
-        <div style={{ height: '180px', width: '100%' }}>
+        <div style={{ height: `${Math.max(180, nodeSampleDistribution.length * 34)}px`, width: '100%' }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={nodeSampleDistribution} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

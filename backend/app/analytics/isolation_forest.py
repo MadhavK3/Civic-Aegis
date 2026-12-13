@@ -34,7 +34,7 @@ class PoleIsolationForestBank:
         return [
             num("voltage", 0.0),
             num("water_depth", 0.0),
-            num("current_ma", 0.0),
+            num("current_a", 0.0),
             num("tilt_angle", 0.0 if upright_flag == 1.0 else 25.0),
         ]
 

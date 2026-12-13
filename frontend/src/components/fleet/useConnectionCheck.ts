@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { API_BASE } from '../../constants/api';
+import { nodeLabel } from '../../state/nodes';
 
-const API_BASE = 'http://127.0.0.1:8000';
 const TIMEOUT_MS = 4000;
 
 export type DiagLevel = 'ok' | 'warn' | 'bad';
@@ -83,11 +84,11 @@ export const useConnectionCheck = (poleId: number, secondsSince: number | null, 
       }
 
       if (!hasPacket) {
-        lines.push({ level: 'bad', text: `No packets received from P${poleId} yet` });
+        lines.push({ level: 'bad', text: `No packets received from ${nodeLabel(poleId)} yet` });
       } else if (secondsSince !== null && secondsSince > 7) {
-        lines.push({ level: 'warn', text: `P${poleId} silent for ${secondsSince} s: check node power and mesh range` });
+        lines.push({ level: 'warn', text: `${nodeLabel(poleId)} silent for ${secondsSince} s: check node power and mesh range` });
       } else {
-        lines.push({ level: 'ok', text: `P${poleId} packets arriving` });
+        lines.push({ level: 'ok', text: `${nodeLabel(poleId)} packets arriving` });
       }
 
       setReport({ checkedAt: new Date(), lines });

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
 import type { PoleCondition } from '../theme/tokens';
 import { DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V } from '../constants/hazards';
+import { API_BASE } from '../constants/api';
+import { useNodes } from '../state/nodes';
 
-const API_BASE = 'http://127.0.0.1:8000';
-export const POLE_IDS: PoleId[] = [1, 2, 3];
 
 export const RAPID_RISE_CM_PER_MIN = 0.5;
 
@@ -39,7 +39,7 @@ export function classifyPole(
   if (state.isDown) critical.push('Pole tilted / fallen');
   if ((pkt.voltage ?? 0) > VOLTAGE_ALARM_V) critical.push(`Voltage ${pkt.voltage?.toFixed(1)} V`);
   const floodLimit = thresholdCm ?? DEFAULT_FLOOD_WARNING_CM;
-  if (depthCm !== null && depthCm >= floodLimit) warning.push(`Water at ${depthCm.toFixed(1)} cm ≥ ${floodLimit} cm limit`);
+  if (depthCm !== null && depthCm >= floodLimit) warning.push(`Water at ${depthCm.toFixed(1)} cm, limit ${floodLimit} cm`);
 
   if (pkt.is_ml_anomaly) warning.push('ML anomaly');
   if (forecast?.status === 'MODEL_READY') {
@@ -53,9 +53,11 @@ export function classifyPole(
   return { condition: 'normal', reasons: [], depthCm };
 }
 
-/** Per-pole site warning thresholds configured through the FloodCast API. */
+/** Warning threshold in force for each pole: its own, else the one set for all poles. */
 export function useSiteThresholds(refreshMs = 30000): Record<number, number | null> {
-  const [thresholds, setThresholds] = useState<Record<number, number | null>>({});
+  const nodes = useNodes();
+  const [own, setOwn] = useState<Record<number, number | null>>({});
+  const [forAll, setForAll] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
@@ -63,7 +65,9 @@ export function useSiteThresholds(refreshMs = 30000): Record<number, number | nu
         const res = await fetch(`${API_BASE}/api/forecast/thresholds`);
         if (!res.ok) return;
         const json = await res.json();
-        if (!cancelled && json.pole_thresholds_cm) setThresholds(json.pole_thresholds_cm);
+        if (cancelled) return;
+        if (json.pole_thresholds_cm) setOwn(json.pole_thresholds_cm);
+        setForAll(json.default_threshold_cm ?? null);
       } catch {
         // backend offline: keep the last known thresholds
       }
@@ -75,7 +79,10 @@ export function useSiteThresholds(refreshMs = 30000): Record<number, number | nu
       window.clearInterval(timer);
     };
   }, [refreshMs]);
-  return thresholds;
+  return useMemo(() => {
+    if (forAll === null) return own;
+    return { ...own, ...Object.fromEntries(nodes.map((n) => [n.uid, own[n.uid] ?? forAll])) };
+  }, [own, forAll, nodes]);
 }
 
 /** PostgreSQL pool status from the backend; null until the first answer. */

@@ -14,11 +14,7 @@ export const AlertsKpiStrip: React.FC<AlertsKpiStripProps> = ({
   resolvedCount
 }) => {
   return (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-      gap: '12px'
-    }}>
+    <div className="nk-stat-strip">
       <div style={{
         backgroundColor: '#ffffff',
         border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',

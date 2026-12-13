@@ -7,6 +7,7 @@ import {
   Download
 } from 'lucide-react';
 import type { AlertWorkflowStatus, PoleId, PoleState, PersistentAlert } from '../../types/telemetry';
+import { nodeLabel } from '../../state/nodes';
 import { AlertsStatusHeader } from '../alerts/AlertsStatusHeader';
 import { AlertsKpiStrip } from '../alerts/AlertsKpiStrip';
 import { LiveIncidentsCard, type LiveIncidentItem } from '../alerts/LiveIncidentsCard';
@@ -70,31 +71,31 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
       id: 'voltage',
       title: 'Voltage Hazard (>5 V)',
       severity: 'critical' as const,
-      description: 'Voltage detected at the pole. Keep clear and isolate power.',
+      description: 'Voltage detected at the node. Keep clear and isolate power.',
       poles: voltageHazardPoles,
       icon: Zap
     }] : []),
     ...(downPoles.length > 0 ? [{
       id: 'down',
-      title: 'Structural Pole Collapse / Tilt Detection',
+      title: 'Node tilted or fallen',
       severity: 'critical' as const,
-      description: 'Upright orientation lost. Microcontroller gyro reported horizontal inversion.',
+      description: 'The tilt switch or tilt angle shows the pole is no longer upright.',
       poles: downPoles,
       icon: AlertTriangle
     }] : []),
     ...(mlAnomalyPoles.length > 0 ? [{
       id: 'ml_anomaly',
-      title: 'Isolation Forest Multivariate Anomaly',
+      title: 'Unusual sensor pattern',
       severity: 'warning' as const,
-      description: 'Unsupervised ML scoring flagged abnormal sensor combination.',
+      description: 'The anomaly model flagged readings that do not match normal behaviour.',
       poles: mlAnomalyPoles,
       icon: Activity
     }] : []),
     ...(offlinePoles.length > 0 ? [{
       id: 'offline',
-      title: 'Mesh Node Heartbeat Timeout',
+      title: 'Node not reporting',
       severity: 'warning' as const,
-      description: 'Telemetry packets stopped arriving for >7 seconds. Possible power or radio loss.',
+      description: 'No data for more than 7 seconds. Check power and radio range.',
       poles: offlinePoles,
       icon: AlertTriangle
     }] : [])
@@ -133,7 +134,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
         const matchesTitle = item.title.toLowerCase().includes(q);
         const matchesDesc = (item.description || '').toLowerCase().includes(q);
         const matchesType = item.alert_type.toLowerCase().includes(q);
-        const matchesPole = `pole ${item.pole_id}`.includes(q);
+        const matchesPole = nodeLabel(item.pole_id).toLowerCase().includes(q);
         if (!matchesTitle && !matchesDesc && !matchesType && !matchesPole) {
           return false;
         }
@@ -144,9 +145,12 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   }, [persistentAlerts, activeTab, selectedStatusFilter, selectedPoleFilter, selectedSeverityFilter, searchQuery]);
 
   // Reset page when filters change
-  React.useEffect(() => {
+  const filterKey = JSON.stringify([searchQuery, selectedPoleFilter, selectedSeverityFilter, selectedStatusFilter, activeTab, pageSize]);
+  const [pagedKey, setPagedKey] = useState(filterKey);
+  if (pagedKey !== filterKey) {
+    setPagedKey(filterKey);
     setCurrentPage(1);
-  }, [searchQuery, selectedPoleFilter, selectedSeverityFilter, selectedStatusFilter, activeTab, pageSize]);
+  }
 
   // Paginated alerts slice
   const totalCount = filteredAlerts.length;
@@ -204,10 +208,10 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   const handleExportCSV = () => {
     if (filteredAlerts.length === 0) return;
 
-    const headers = ['ID', 'Pole ID', 'Severity', 'Status', 'Assigned To', 'Notes', 'Alert Type', 'Title', 'Description', 'Trigger Value', 'Unit', 'Triggered At', 'Resolved At', 'Resolved By'];
+    const headers = ['ID', 'Node', 'Severity', 'Status', 'Assigned To', 'Notes', 'Alert Type', 'Title', 'Description', 'Trigger Value', 'Unit', 'Triggered At', 'Resolved At', 'Resolved By'];
     const rows = filteredAlerts.map((a) => [
       a.id,
-      `Pole ${a.pole_id}`,
+      nodeLabel(a.pole_id),
       a.severity.toUpperCase(),
       a.status,
       a.assigned_to || '',

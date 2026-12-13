@@ -7,7 +7,7 @@ description: >-
 
 # PySerial Hardware Ingestion & Fault Tolerance Skill
 
-Patterns for reading ESP32 gateway USB UART streams in [serial_manager.py](file:///d:/proj/Civic-Aegis/backend/app/protocols/serial_manager.py) without crashing the backend on disconnects.
+Patterns for reading ESP32 gateway USB UART streams in [serial_manager.py](../../../backend/app/protocols/serial_manager.py) without crashing the backend on disconnects.
 
 ## Core Operational Principles
 
@@ -19,5 +19,5 @@ Patterns for reading ESP32 gateway USB UART streams in [serial_manager.py](file:
 3. **Non-Blocking I/O:**
    - Execute blocking `pyserial` reads via `loop.run_in_executor` (`SerialManager.run_loop()`), keeping FastAPI's async event loop responsive.
 4. **Gateway Parsing (`MESH_JSON:`):**
-   - Extract lines starting with `MESH_JSON:` or `{`, parse JSON safely, and pass to `normalize_mesh_packet()` in [normalizer.py](file:///d:/proj/Civic-Aegis/backend/app/protocols/normalizer.py).
+   - Extract lines starting with `MESH_JSON:` or `{`, parse JSON safely, and pass to `normalize_mesh_packet()` in [normalizer.py](../../../backend/app/protocols/normalizer.py).
    - Never introduce synthetic/mock streams into production code; unit tests validate parsing via deterministic fixture dicts.

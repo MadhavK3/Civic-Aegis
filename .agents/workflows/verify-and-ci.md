@@ -9,7 +9,8 @@ Run this workflow after code changes to verify both backend and frontend quality
 1. Run the backend test suite (covering Kalman, EWMA/CUSUM, IsolationForest, Fusion Engine, Mesh Normalization, MQTT reconnect, and Alert Assign/Track/Resolve APIs):
 ```powershell
 Push-Location backend
-python -m pytest -v
+ruff check .
+python -m pytest --cov=app --cov=main --cov-fail-under=85
 Pop-Location
 ```
 
@@ -17,7 +18,8 @@ Pop-Location
 ```powershell
 Push-Location frontend
 npm run lint
-npm run test
+npm run typecheck
+npm run coverage
 npm run build
 Pop-Location
 ```
@@ -28,7 +30,7 @@ python scripts/generate_api_docs.py "$env:TEMP\civic_aegis_docs_check"
 Remove-Item -Recurse -Force "$env:TEMP\civic_aegis_docs_check" -ErrorAction SilentlyContinue
 ```
 
-4. Commit and push to `main`, then monitor the `CI Checks` workflow (`.github/workflows/ci.yml`) via GitHub CLI:
+4. Only when the user asks to commit or push: monitor the `CI Checks` workflow (`.github/workflows/ci.yml`) via GitHub CLI:
 ```powershell
 $runId = gh run list --branch main --workflow "CI Checks" --limit 1 --json databaseId -q ".[0].databaseId"
 gh run watch $runId --exit-status

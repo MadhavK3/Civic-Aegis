@@ -79,6 +79,8 @@ class FloodCastService:
 
         # Per-pole configurable site warning thresholds (None = requires local calibration)
         self._site_thresholds_cm: Dict[int, Optional[float]] = self._load_site_thresholds()
+        # Applies to every node without a limit of its own
+        self._default_threshold_cm: Optional[float] = self._load_default_threshold()
 
     def reset_history(self):
         """Drops rolling windows and cached forecasts; model and site thresholds stay."""
@@ -108,13 +110,35 @@ class FloodCastService:
             logger.warning(f"Failed to read site thresholds config: {exc}")
         return defaults
 
+    def _load_default_threshold(self) -> Optional[float]:
+        try:
+            value = json.loads(self.thresholds_path.read_text(encoding="utf-8")).get("default_threshold_cm")
+            return float(value) if value is not None else None
+        except FileNotFoundError:
+            return None
+        except Exception as exc:
+            logger.warning(f"Failed to read the limit for all nodes: {exc}")
+            return None
+
+    def get_default_threshold(self) -> Optional[float]:
+        return self._default_threshold_cm
+
+    def limit_for(self, pole_id: int) -> Optional[float]:
+        """The node's own warning depth, else the one set for all nodes."""
+        own = self._site_thresholds_cm.get(pole_id)
+        return own if own is not None else self._default_threshold_cm
+
     def get_site_thresholds(self) -> Dict[int, Optional[float]]:
         return dict(self._site_thresholds_cm)
 
-    def set_site_threshold(self, pole_id: int, threshold_cm: Optional[float]) -> Dict[int, Optional[float]]:
+    def set_site_threshold(self, pole_id: Optional[int], threshold_cm: Optional[float]) -> Dict[int, Optional[float]]:
         if threshold_cm is not None and (math.isnan(threshold_cm) or math.isinf(threshold_cm) or threshold_cm <= 0):
             raise ValueError("Site warning threshold must be a positive number in centimetres, or null.")
-        self._site_thresholds_cm[int(pole_id)] = round(float(threshold_cm), 2) if threshold_cm is not None else None
+        value = round(float(threshold_cm), 2) if threshold_cm is not None else None
+        if pole_id is None:
+            self._default_threshold_cm = value
+        else:
+            self._site_thresholds_cm[int(pole_id)] = value
         try:
             self.thresholds_path.parent.mkdir(parents=True, exist_ok=True)
             payload = {
@@ -123,6 +147,7 @@ class FloodCastService:
                     "Site-specific flood escalation thresholds around electrical infrastructure must be calibrated "
                     "to local pole foundation, conduit junction box, and curb geometry."
                 ),
+                "default_threshold_cm": self._default_threshold_cm,
                 "pole_thresholds_cm": {str(k): v for k, v in sorted(self._site_thresholds_cm.items())},
             }
             self.thresholds_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -130,8 +155,7 @@ class FloodCastService:
             logger.warning(f"Could not persist site thresholds config: {exc}")
 
         # Re-evaluate threshold flags on cached forecast if available
-        cached = self._latest_forecast.get(int(pole_id))
-        if cached is not None:
+        for cached in list(self._latest_forecast.values()):
             self._apply_site_threshold(cached)
         return self.get_site_thresholds()
 
@@ -144,7 +168,7 @@ class FloodCastService:
         }
 
     def _apply_site_threshold(self, resp: PoleForecastResponse) -> None:
-        thresh = self._site_thresholds_cm.get(resp.pole_id)
+        thresh = self.limit_for(resp.pole_id)
         resp.site_warning_threshold_cm = thresh
         resp.threshold_breach_horizon_minutes = None
         resp.escalation_warning = False
@@ -477,7 +501,7 @@ class FloodCastService:
                     "depth_cm": round(median, 2),
                     "sample_count": count,
                 }
-                for end, median, count in zip(windows.end_times, windows.medians, windows.sample_counts)
+                for end, median, count in zip(windows.end_times, windows.medians, windows.sample_counts, strict=True)
             ]
             if windows
             else []

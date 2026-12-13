@@ -20,7 +20,7 @@ describe('useHazardDetection', () => {
     const p2 = makePacket({ pole_id: 2, voltage: 0.2, is_upright: false, is_ml_anomaly: true });
     const p3 = makePacket({ pole_id: 3, voltage: null });
 
-    const { result } = renderHook(() => useHazardDetection(p1, p2, p3));
+    const { result } = renderHook(() => useHazardDetection({ 1: p1, 2: p2, 3: p3 }, [1, 2, 3]));
 
     expect(result.current.isVoltageEmergency).toBe(true);
     expect(result.current.voltageHazardPoles).toEqual([1]);
@@ -32,9 +32,19 @@ describe('useHazardDetection', () => {
   it('applies the same voltage limit to every pole', () => {
     const p1 = makePacket({ pole_id: 1, voltage: 0.2 });
     const p2 = makePacket({ pole_id: 2, voltage: 230.1 });
-    const { result } = renderHook(() => useHazardDetection(p1, p2, null));
+    const { result } = renderHook(() => useHazardDetection({ 1: p1, 2: p2 }, [1, 2]));
 
     expect(result.current.voltageHazardPoles).toEqual([2]);
+  });
+
+  it('treats a tilt angle past the limit as tilted, and reports any number of nodes', () => {
+    const uids = [1, 2, 3, 4, 5, 6, 7, 8];
+    const latest = Object.fromEntries(uids.map((uid) => [uid, makePacket({ pole_id: uid, is_upright: null, tilt_angle: uid === 7 ? 22 : 1 })]));
+
+    const { result } = renderHook(() => useHazardDetection(latest, uids));
+
+    expect(result.current.downPoles).toEqual([7]);
+    expect(result.current.offlinePoles).toEqual([]);
   });
 
   it('marks stale packets (>7s) as offline and excludes them from live hazards', () => {
@@ -44,7 +54,7 @@ describe('useHazardDetection', () => {
       voltage: 12.0,
     });
 
-    const { result } = renderHook(() => useHazardDetection(stale, null, null));
+    const { result } = renderHook(() => useHazardDetection({ 1: stale }, [1, 2, 3]));
 
     expect(result.current.offlinePoles).toEqual([1, 2, 3]);
     expect(result.current.isVoltageEmergency).toBe(false);

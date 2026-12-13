@@ -1,12 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { LineChart as LineIcon, Droplets } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceDot } from 'recharts';
 import type { PoleId, TelemetryPacket, WebSocketFloodForecast } from '../../../types/telemetry';
 import { Card, SegmentedControl, EmptyState } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
 import { hasDepthSensor } from '../../../hooks/useNirikshaStatus';
+import { nodeLabel, useNodes } from '../../../state/nodes';
+import { useTelemetrySeries } from '../../../hooks/useTelemetrySeries';
 
-const API_BASE = 'http://127.0.0.1:8000';
 type Range = '1h' | '6h' | '24h';
 const RANGE_MIN: Record<Range, number> = { '1h': 60, '6h': 360, '24h': 1440 };
 const BUCKETS = 48;
@@ -28,40 +29,17 @@ const fmtTick = (t: number) => {
   if (Math.abs(t) < 0.5) return 'Now';
   const abs = Math.abs(t);
   const label = abs >= 60 && abs % 60 === 0 ? `${abs / 60}h` : `${Math.round(abs)} min`;
-  return `${t > 0 ? '+' : '−'}${label}`;
+  return t > 0 ? `+${label}` : `${label} ago`;
 };
 
 export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ poleId, livePackets, forecast, hasSensor }) => {
+  const depthNodes = useNodes().filter((n) => n.sensors.includes('water_depth'));
   const [range, setRange] = useState<Range>('1h');
-  const [history, setHistory] = useState<Array<{ ts: number; depth: number }>>([]);
-  const [loadedAt, setLoadedAt] = useState<number>(() => Date.now());
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const since = Date.now() / 1000 - RANGE_MIN[range] * 60;
-      try {
-        const res = await fetch(`${API_BASE}/api/telemetry/series?pole_id=${poleId}&since_timestamp=${since}&points=240`);
-        const json = await res.json();
-        if (cancelled || !Array.isArray(json.data)) return;
-        setHistory(
-          (json.data as TelemetryPacket[])
-            .filter((p) => hasDepthSensor(p) && typeof p.water_depth === 'number')
-            .map((p) => ({ ts: p.timestamp, depth: p.water_depth as number }))
-        );
-      } catch {
-        if (!cancelled) setHistory([]);
-      } finally {
-        if (!cancelled) setLoadedAt(Date.now());
-      }
-    };
-    load();
-    const timer = window.setInterval(load, 60000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [poleId, range]);
+  const { packets, loadedAt } = useTelemetrySeries(poleId, RANGE_MIN[range]);
+  const history = useMemo(
+    () => packets.filter((p) => hasDepthSensor(p) && typeof p.water_depth === 'number').map((p) => ({ ts: p.timestamp, depth: p.water_depth as number })),
+    [packets]
+  );
 
   const data = useMemo<Point[]>(() => {
     const now = Date.now() / 1000;
@@ -109,9 +87,9 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
       icon={<LineIcon size={20} />}
       action={<SegmentedControl<Range> ariaLabel="History range" value={range} onChange={setRange} options={[{ value: '1h', label: '1h' }, { value: '6h', label: '6h' }, { value: '24h', label: '24h' }]} />}
     >
-      <div style={{ fontSize: '12px', color: colors.textMuted, marginTop: '-8px', marginBottom: '6px' }}>Pole {poleId} · observed average, then FloodCast forecast</div>
+      <div style={{ fontSize: '12px', color: colors.textMuted, marginTop: '-8px', marginBottom: '6px' }}>{nodeLabel(poleId)}: observed average, then FloodCast forecast</div>
       {!hasSensor ? (
-        <EmptyState icon={<Droplets size={20} />} title={`Pole ${poleId} has no water-depth sensor`} detail="Select Pole 1 or Pole 2 on the map." minHeight={200} />
+        <EmptyState icon={<Droplets size={20} />} title={`${nodeLabel(poleId)} has no water-depth sensor`} detail={depthNodes.length ? `Pick a node with one: ${depthNodes.map((n) => n.number).join(', ')}.` : 'No node has a water-depth sensor yet.'} minHeight={200} />
       ) : data.length === 0 ? (
         <EmptyState icon={<Droplets size={20} />} title="No water-level readings in this window" detail="The chart fills as telemetry arrives." minHeight={200} />
       ) : (

@@ -18,8 +18,6 @@ def _stream_condition(stream: Optional[str], args: List[Any]) -> Optional[str]:
     if not stream:
         return None
     args.append(stream)
-    if stream == "simulated":
-        return f"source = ${len(args)}"
     return f"(source = ${len(args)} OR source IS NULL)"
 
 

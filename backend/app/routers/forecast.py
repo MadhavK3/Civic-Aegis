@@ -15,7 +15,8 @@ AUDIT_REPORT_PATH = DEFAULT_MODEL_DIR / "audit_report.json"
 
 
 class SiteThresholdRequest(BaseModel):
-    pole_id: int
+    # null sets the limit for all nodes
+    pole_id: Optional[int]
     warning_threshold_cm: Optional[float] = None
 
 
@@ -37,11 +38,12 @@ def create_forecast_router(floodcast_service):
                 "configure thresholds per pole based on local foundation and conduit height."
             ),
             "pole_thresholds_cm": floodcast_service.get_site_thresholds(),
+            "default_threshold_cm": floodcast_service.get_default_threshold(),
         }
 
     @router.post("/thresholds")
     async def update_site_threshold(req: SiteThresholdRequest):
-        """Updates a pole's site-specific water-depth escalation warning threshold."""
+        """Sets the water-depth warning threshold of one pole, or of all poles."""
         try:
             updated = floodcast_service.set_site_threshold(req.pole_id, req.warning_threshold_cm)
             return {
@@ -50,7 +52,7 @@ def create_forecast_router(floodcast_service):
                 "pole_thresholds_cm": updated,
             }
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.get("/evaluation")
     async def get_forecast_evaluation(threshold_cm: int = 10):
@@ -65,7 +67,7 @@ def create_forecast_router(floodcast_service):
             events = report["events"]["chrono_test"][f"{threshold_cm}cm"]
             current, previous = events["v2_rolling"], events["v1_as_deployed"]
         except (KeyError, ValueError, OSError) as exc:
-            raise HTTPException(status_code=404, detail=f"No evaluation for {threshold_cm} cm: {exc}")
+            raise HTTPException(status_code=404, detail=f"No evaluation for {threshold_cm} cm: {exc}") from exc
 
         lead = current.get("lead_time_minutes") or {}
         prev_rate = previous.get("detection_rate")

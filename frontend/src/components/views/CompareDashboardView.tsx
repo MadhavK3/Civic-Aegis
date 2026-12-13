@@ -1,298 +1,138 @@
-import React, { useState, useMemo } from 'react';
-import {
-  Zap,
-  Waves,
-  Compass,
-  Activity
-} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState } from '../../types/telemetry';
-import { CompareChartCard } from '../charts/CompareChartCard';
 import { pairByTime } from '../../utils/telemetrySeries';
+import { tiltAngleText, tiltSwitchText } from '../../utils/tilt';
+import { nodeTitle, useNodes, type NodeInfo, type SensorKind } from '../../state/nodes';
+import { TILT_ALARM_DEG, VOLTAGE_ALARM_V } from '../../constants/hazards';
+import { CompareChartCard, type ComparePoint } from '../charts/CompareChartCard';
 import { CompareControlsBar } from '../compare/CompareControlsBar';
-import { CompareNodeSummaryCard } from '../compare/CompareNodeSummaryCard';
-import { CompareMatrixTable, type ComparisonMetricRow } from '../compare/CompareMatrixTable';
+import { CompareMatrixTable, type ComparisonCell, type ComparisonMetricRow } from '../compare/CompareMatrixTable';
+import { EmptyState } from '../ui/primitives';
 
 interface CompareDashboardViewProps {
-  latestPole1: TelemetryPacket | null;
-  latestPole2: TelemetryPacket | null;
-  latestPole3: TelemetryPacket | null;
+  latestByNode: Record<number, TelemetryPacket | null>;
   telemetryHistory: TelemetryPacket[];
   historicalData: TelemetryPacket[];
   timeRange: TimeRangeOption;
   onTimeRangeChange: (range: TimeRangeOption) => void;
-  poleStateMap: Record<PoleId, PoleState>;
+  poleStateMap: Record<number, PoleState>;
 }
 
-const POLE_INFO: Record<PoleId, { name: string; role: string; sensors: string }> = {
-  1: {
-    name: 'Submersion & Leakage Sensing',
-    role: 'Leaf Sensor Node',
-    sensors: 'AC Voltage | HC-SR04 Ultrasonic Depth | SW-520D Tilt'
-  },
-  2: {
-    name: 'Grid & Power Monitoring',
-    role: 'Leaf Sensor Node',
-    sensors: 'AC Voltage, Current, Power | HC-SR04 Depth | SW-520D Tilt'
-  },
-  3: {
-    name: 'Gateway Hub & IMU Tilt',
-    role: 'Gateway Master Node',
-    sensors: 'MPU6050 6-Axis IMU | Mesh Gateway'
-  }
+type NumericKey = 'water_depth' | 'voltage' | 'current_a' | 'power' | 'tilt_angle' | 'anomaly_score';
+
+interface Metric {
+  key: NumericKey;
+  label: string;
+  unit: string;
+  digits: number;
+  /** Sensors that provide this reading. None means every node has it. */
+  sensors: SensorKind[];
+  hazard?: (value: number) => boolean;
+}
+
+const METRICS: Metric[] = [
+  { key: 'water_depth', label: 'Water depth', unit: 'cm', digits: 1, sensors: ['water_depth'] },
+  { key: 'voltage', label: 'Voltage', unit: 'V', digits: 2, sensors: ['voltage', 'power_meter'], hazard: (v) => v > VOLTAGE_ALARM_V },
+  { key: 'current_a', label: 'Current', unit: 'A', digits: 3, sensors: ['power_meter'] },
+  { key: 'power', label: 'Power', unit: 'W', digits: 1, sensors: ['power_meter'] },
+  { key: 'tilt_angle', label: 'Tilt angle', unit: '°', digits: 1, sensors: ['tilt_angle'], hazard: (v) => v >= TILT_ALARM_DEG },
+  { key: 'anomaly_score', label: 'Anomaly score', unit: '', digits: 3, sensors: [] }
+];
+
+const carries = (node: NodeInfo | undefined, sensors: SensorKind[]) =>
+  sensors.length === 0 || Boolean(node?.sensors.some((s) => sensors.includes(s)));
+
+const cellFor = (metric: Metric, node: NodeInfo | undefined, pkt: TelemetryPacket | null): ComparisonCell => {
+  const value = pkt?.[metric.key];
+  if (typeof value !== 'number') return { text: carries(node, metric.sensors) ? 'No data' : 'Not Connected' };
+  return {
+    text: `${value.toFixed(metric.digits)}${metric.unit === '°' ? '' : ' '}${metric.unit}`.trim(),
+    value,
+    hazard: metric.hazard?.(value)
+  };
 };
 
 export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
-  latestPole1,
-  latestPole2,
-  latestPole3,
+  latestByNode,
   telemetryHistory,
   historicalData,
   timeRange,
   onTimeRangeChange,
   poleStateMap
 }) => {
+  const nodes = useNodes();
+  const [pickedA, setPickedA] = useState<PoleId | null>(null);
+  const [pickedB, setPickedB] = useState<PoleId | null>(null);
 
-  const [poleA, setPoleA] = useState<PoleId>(1);
-  const [poleB, setPoleB] = useState<PoleId>(2);
+  const nodeA = nodes.find((n) => n.uid === pickedA) ?? nodes[0];
+  const nodeB = nodes.find((n) => n.uid === pickedB) ?? nodes.find((n) => n.uid !== nodeA?.uid) ?? nodes[0];
+  const uidA = nodeA?.uid ?? 0;
+  const uidB = nodeB?.uid ?? 0;
 
-  const handleSwapPoles = () => {
-    const temp = poleA;
-    setPoleA(poleB);
-    setPoleB(temp);
-  };
-
-  const getLatest = (id: PoleId): TelemetryPacket | null => {
-    if (id === 1) return latestPole1;
-    if (id === 2) return latestPole2;
-    if (id === 3) return latestPole3;
-    return null;
-  };
-
-  const latestA = getLatest(poleA);
-  const latestB = getLatest(poleB);
-  const stateA = poleStateMap[poleA];
-  const stateB = poleStateMap[poleB];
-
-  // Merge history streams for poleA and poleB
-  const comparisonTimeSeries = useMemo(() => {
-    const rawDataSource = timeRange === 'realtime' ? telemetryHistory : historicalData;
+  const series = useMemo(() => {
+    const live = timeRange === 'realtime';
     // Live packets arrive a second or two apart; history is already bucketed
-    const paired = pairByTime(rawDataSource, poleA, poleB, timeRange === 'realtime' ? 5 : 1);
-    const samples = timeRange === 'realtime' ? paired.slice(-40) : paired;
-
-    const buildMetricPoints = (key: keyof TelemetryPacket) =>
+    const paired = pairByTime(live ? telemetryHistory : historicalData, uidA, uidB, live ? 5 : 1);
+    const samples = live ? paired.slice(-40) : paired;
+    const format: Intl.DateTimeFormatOptions = live
+      ? { hour: '2-digit', minute: '2-digit', second: '2-digit' }
+      : { hour: '2-digit', minute: '2-digit' };
+    return (key: NumericKey): ComparePoint[] =>
       samples.map(({ timestamp, a, b }) => ({
         timestamp,
-        timeLabel: new Date(timestamp * 1000).toLocaleTimeString(
-          [],
-          timeRange === 'realtime' ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' }
-        ),
-        valA: (a?.[key] ?? null) as number | null,
-        valB: (b?.[key] ?? null) as number | null
+        timeLabel: new Date(timestamp * 1000).toLocaleTimeString([], format),
+        valA: a?.[key] ?? null,
+        valB: b?.[key] ?? null
       }));
+  }, [uidA, uidB, timeRange, telemetryHistory, historicalData]);
 
-    return {
-      voltage: buildMetricPoints('voltage'),
-      current: buildMetricPoints('current_ma'),
-      waterDepth: buildMetricPoints('water_depth'),
-      tiltAngle: buildMetricPoints('tilt_angle'),
-      anomalyScore: buildMetricPoints('anomaly_score')
-    };
-  }, [poleA, poleB, timeRange, telemetryHistory, historicalData]);
+  if (!nodeA || !nodeB) {
+    return <EmptyState title="No nodes to compare" detail="Add nodes in Site Setup first." minHeight={240} />;
+  }
 
-  // Metric Comparison Table Rows
-  const comparisonMetrics: ComparisonMetricRow[] = [
-    {
-      label: 'AC Voltage',
-      key: 'voltage',
-      unit: 'V',
-      valA: latestA?.voltage,
-      valB: latestB?.voltage,
-      icon: Zap,
-      isHazardA: (latestA?.voltage ?? 0) > 5.0,
-      isHazardB: (latestB?.voltage ?? 0) > 5.0
-    },
-    {
-      label: 'Electric Current',
-      key: 'current_ma',
-      unit: 'A',
-      valA: latestA?.current_ma,
-      valB: latestB?.current_ma,
-      icon: Zap,
-      isHazardA: false,
-      isHazardB: false
-    },
-    {
-      label: 'Water Submersion Depth',
-      key: 'water_depth',
-      unit: 'cm',
-      valA: latestA?.water_depth,
-      valB: latestB?.water_depth,
-      icon: Waves,
-      isHazardA: false,
-      isHazardB: false
-    },
-    {
-      label: 'Tilt Angle (IMU)',
-      key: 'tilt_angle',
-      unit: '°',
-      valA: latestA?.tilt_angle,
-      valB: latestB?.tilt_angle,
-      icon: Compass,
-      isHazardA: !!(latestA?.tilt_angle && latestA.tilt_angle >= 15.0),
-      isHazardB: !!(latestB?.tilt_angle && latestB.tilt_angle >= 15.0)
-    },
-    {
-      label: 'ML Anomaly Score',
-      key: 'anomaly_score',
-      unit: '',
-      valA: latestA?.anomaly_score,
-      valB: latestB?.anomaly_score,
-      icon: Activity,
-      isHazardA: Boolean(latestA?.is_ml_anomaly),
-      isHazardB: Boolean(latestB?.is_ml_anomaly)
-    }
+  const latestA = latestByNode[uidA] ?? null;
+  const latestB = latestByNode[uidB] ?? null;
+  const shown = METRICS.filter((m) => carries(nodeA, m.sensors) || carries(nodeB, m.sensors));
+
+  const status = (uid: number): ComparisonCell => {
+    const state = poleStateMap[uid];
+    return { text: !state || state.isOffline ? 'Offline' : 'Online' };
+  };
+  const tilt = (pkt: TelemetryPacket | null): ComparisonCell => ({ text: tiltSwitchText(pkt), hazard: pkt?.is_upright === false });
+  const angle = (pkt: TelemetryPacket | null): ComparisonCell => ({ text: tiltAngleText(pkt) });
+
+  const rows: ComparisonMetricRow[] = [
+    { key: 'status', label: 'Status', unit: '', a: status(uidA), b: status(uidB) },
+    { key: 'tilt', label: 'Tilt switch', unit: '', a: tilt(latestA), b: tilt(latestB) },
+    ...shown.map((m) => ({ key: m.key, label: m.label, unit: m.unit, a: cellFor(m, nodeA, latestA), b: cellFor(m, nodeB, latestB) }))
   ];
+  // Both switch and angle are listed even when neither node has an angle sensor
+  if (!shown.some((m) => m.key === 'tilt_angle')) {
+    rows.splice(2, 0, { key: 'tilt_angle', label: 'Tilt angle', unit: '°', a: angle(latestA), b: angle(latestB) });
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', marginBottom: '32px' }}>
-      {/* Top Controls Bar */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
       <CompareControlsBar
-        poleA={poleA}
-        poleB={poleB}
-        onSelectPoleA={setPoleA}
-        onSelectPoleB={setPoleB}
-        onSwapPoles={handleSwapPoles}
+        poleA={uidA}
+        poleB={uidB}
+        onSelectPoleA={setPickedA}
+        onSelectPoleB={setPickedB}
+        onSwapPoles={() => {
+          setPickedA(uidB);
+          setPickedB(uidA);
+        }}
         timeRange={timeRange}
         onTimeRangeChange={onTimeRangeChange}
         poleStateMap={poleStateMap}
       />
 
-      {/* Side-by-Side Node Summary Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-        <CompareNodeSummaryCard
-          label="Node A Reference"
-          poleId={poleA}
-          poleInfo={POLE_INFO[poleA]}
-          latest={latestA}
-          state={stateA}
-          accentColor="#2563eb"
-          borderColor="#bfdbfe"
-          shadowColor="rgba(37,99,235,0.08)"
-        />
-        <CompareNodeSummaryCard
-          label="Node B Reference"
-          poleId={poleB}
-          poleInfo={POLE_INFO[poleB]}
-          latest={latestB}
-          state={stateB}
-          accentColor="#ea580c"
-          borderColor="#fdba74"
-          shadowColor="rgba(234,88,12,0.08)"
-        />
-      </div>
+      <CompareMatrixTable titleA={nodeTitle(nodeA)} titleB={nodeTitle(nodeB)} rows={rows} />
 
-      {/* Side-by-Side Matrix Comparison Table */}
-      <CompareMatrixTable
-        poleA={poleA}
-        poleB={poleB}
-        metrics={comparisonMetrics}
-      />
-
-      {/* Comparative Graphs Grid (Dual lines for Pole A & Pole B) */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-            Synchronized Comparison Curves
-          </h3>
-          <span style={{ fontSize: '12px', color: '#64748b' }}>
-            Blue Solid: Pole {poleA} • Orange Dashed: Pole {poleB}
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 540px), 1fr))',
-            gap: '20px'
-          }}
-        >
-          <CompareChartCard
-            title="AC Voltage Comparison"
-            metricKey="voltage"
-            unit="V"
-            poleAId={poleA}
-            poleBId={poleB}
-            poleAName={POLE_INFO[poleA].name}
-            poleBName={POLE_INFO[poleB].name}
-            colorA="#2563eb"
-            colorB="#ea580c"
-            timeRange={timeRange}
-            data={comparisonTimeSeries.voltage}
-            latestValA={latestA?.voltage ?? null}
-            latestValB={latestB?.voltage ?? null}
-          />
-          <CompareChartCard
-            title="Electric Current Comparison"
-            metricKey="current_ma"
-            unit="A"
-            poleAId={poleA}
-            poleBId={poleB}
-            poleAName={POLE_INFO[poleA].name}
-            poleBName={POLE_INFO[poleB].name}
-            colorA="#2563eb"
-            colorB="#ea580c"
-            timeRange={timeRange}
-            data={comparisonTimeSeries.current}
-            latestValA={latestA?.current_ma ?? null}
-            latestValB={latestB?.current_ma ?? null}
-          />
-          <CompareChartCard
-            title="Water Submersion Depth Comparison"
-            metricKey="water_depth"
-            unit="cm"
-            poleAId={poleA}
-            poleBId={poleB}
-            poleAName={POLE_INFO[poleA].name}
-            poleBName={POLE_INFO[poleB].name}
-            colorA="#2563eb"
-            colorB="#ea580c"
-            timeRange={timeRange}
-            data={comparisonTimeSeries.waterDepth}
-            latestValA={latestA?.water_depth ?? null}
-            latestValB={latestB?.water_depth ?? null}
-          />
-          <CompareChartCard
-            title="IMU Tilt Deviation Comparison"
-            metricKey="tilt_angle"
-            unit="°"
-            poleAId={poleA}
-            poleBId={poleB}
-            poleAName={POLE_INFO[poleA].name}
-            poleBName={POLE_INFO[poleB].name}
-            colorA="#2563eb"
-            colorB="#ea580c"
-            timeRange={timeRange}
-            data={comparisonTimeSeries.tiltAngle}
-            latestValA={latestA?.tilt_angle ?? null}
-            latestValB={latestB?.tilt_angle ?? null}
-          />
-          <CompareChartCard
-            title="Isolation Forest Anomaly Comparison"
-            metricKey="anomaly_score"
-            unit=""
-            poleAId={poleA}
-            poleBId={poleB}
-            poleAName={POLE_INFO[poleA].name}
-            poleBName={POLE_INFO[poleB].name}
-            colorA="#2563eb"
-            colorB="#ea580c"
-            timeRange={timeRange}
-            data={comparisonTimeSeries.anomalyScore}
-            latestValA={latestA?.anomaly_score ?? null}
-            latestValB={latestB?.anomaly_score ?? null}
-          />
-        </div>
+      <div className="nk-grid-2">
+        {shown.map((m) => (
+          <CompareChartCard key={m.key} title={m.label} unit={m.unit} nameA={nodeTitle(nodeA)} nameB={nodeTitle(nodeB)} data={series(m.key)} />
+        ))}
       </div>
     </div>
   );

@@ -1,11 +1,14 @@
 import React from 'react';
 import { AlertTriangle, CheckCircle2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import type { TelemetryPacket } from '../../types/telemetry';
+import { nodeLabel } from '../../state/nodes';
+import { isTilted, tiltAngleText, tiltSwitchText } from '../../utils/tilt';
 
 export type SortColumn =
   | 'seq'
   | 'pole_id'
   | 'is_upright'
+  | 'tilt_angle'
   | 'voltage'
   | 'water_depth'
   | 'power'
@@ -33,9 +36,9 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
   onInspect
 }) => {
   const formatTimestamp = (ts: number | string) => {
-    if (!ts) return 'N/A';
+    if (!ts) return 'No data';
     const d = typeof ts === 'number' ? new Date(ts > 1e11 ? ts : ts * 1000) : new Date(ts);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + d.getMilliseconds();
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   };
 
   const renderSortHeader = (label: string, column: SortColumn, align: 'left' | 'right' = 'left') => {
@@ -71,8 +74,9 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
         <thead>
           <tr style={{ backgroundColor: '#f5f8fc', borderBottom: '1px solid #f1f5f9' }}>
             {renderSortHeader('Seq / Timestamp', 'seq')}
-            {renderSortHeader('Pole Node', 'pole_id')}
-            {renderSortHeader('Orientation', 'is_upright')}
+            {renderSortHeader('Node', 'pole_id')}
+            {renderSortHeader('Tilt switch', 'is_upright')}
+            {renderSortHeader('Tilt angle', 'tilt_angle')}
             {renderSortHeader('Voltage', 'voltage')}
             {renderSortHeader('Water Depth', 'water_depth')}
             {renderSortHeader('Power Grid', 'power')}
@@ -85,20 +89,20 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
         <tbody>
           {isLoading ? (
             <tr>
-              <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
-                Loading telemetry records from PostgreSQL...
+              <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+                Loading telemetry records
               </td>
             </tr>
           ) : records.length === 0 ? (
             <tr>
-              <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+              <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
                 {searchQuery ? `No telemetry records matched "${searchQuery}".` : 'No telemetry records available.'}
               </td>
             </tr>
           ) : (
             records.map((r, idx) => {
               const isSurge = (r.voltage || 0) > 5.0;
-              const isTilt = r.is_upright === false;
+              const isTilt = isTilted(r);
 
               return (
                 <tr
@@ -115,21 +119,26 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     <span style={{ fontSize: '11px', fontWeight: '700', padding: '3px 8px', borderRadius: '4px', backgroundColor: '#eff6ff', color: '#2563eb' }}>
-                      Pole {r.pole_id}
+                      {nodeLabel(r.pole_id)}
                     </span>
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     {r.is_upright === false ? (
-                      <span style={{ fontSize: '11px', fontWeight: '700', color: '#dc2626', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <AlertTriangle style={{ width: '13px', height: '13px' }} />
-                        TILTED
+                      <span className="nk-hazard-text" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <AlertTriangle size={13} />
+                        Tilted
                       </span>
-                    ) : (
-                      <span style={{ fontSize: '11px', fontWeight: '600', color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <CheckCircle2 style={{ width: '13px', height: '13px' }} />
+                    ) : r.is_upright === true ? (
+                      <span style={{ fontWeight: 600, color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <CheckCircle2 size={13} />
                         Upright
                       </span>
+                    ) : (
+                      <span className="nk-muted">{tiltSwitchText(r)}</span>
                     )}
+                  </td>
+                  <td style={{ padding: '12px 16px' }} className={r.tilt_angle === null ? 'nk-muted' : undefined}>
+                    {tiltAngleText(r)}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     {r.voltage !== null && r.voltage !== undefined ? (
@@ -161,10 +170,10 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                   <td style={{ padding: '12px 16px' }}>
                     {r.anomaly_score !== null && r.anomaly_score !== undefined ? (
                       <span style={{ fontSize: '11px', fontWeight: r.is_ml_anomaly ? '700' : '500', color: r.is_ml_anomaly ? '#dc2626' : '#475569' }}>
-                        {r.anomaly_score.toFixed(2)} {r.is_ml_anomaly ? '(ANOMALY)' : '(OK)'}
+                        {r.anomaly_score.toFixed(2)} {r.is_ml_anomaly ? '(anomaly)' : '(normal)'}
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Warmup</span>
+                      <span style={{ color: '#94a3b8' }}>Warming up</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>
@@ -181,7 +190,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                         cursor: 'pointer'
                       }}
                     >
-                      Inspect JSON
+                      View JSON
                     </button>
                   </td>
                 </tr>

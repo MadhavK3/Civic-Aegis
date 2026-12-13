@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Box, Tag, RotateCcw, Wifi, WifiOff, MapPin, Zap, Droplet, Activity, Gauge, Network, Clock, Plug, Radio } from 'lucide-react';
 import type { PoleId, PoleState, TelemetryPacket } from '../../../types/telemetry';
-import type { PoleGeoConfig } from '../../../constants/mapConfig';
+import { distanceMetres, meshRoutes, type PoleGeoConfig } from '../../../constants/mapConfig';
 import type { PoleMapStatus } from '../LeafletPoleMap';
 import { PoleScene, type PoleSceneState, type SceneNeighbour } from './PoleScene';
+import { getNode } from '../../../state/nodes';
 import { hardwareFor, moduleReading, moduleState, reading, MODULE_STATE_LABEL, type ModuleState } from './poleHardware';
 import './poleInspection.css';
 
@@ -15,7 +16,6 @@ export interface PoleInspectionOverlayProps {
   packets: Record<number, TelemetryPacket | null>;
   poleStateMap: Record<number, PoleState>;
   statusByPole: Record<number, PoleMapStatus>;
-  rootHubId?: number;
   onSwitchPole: (id: PoleId) => void;
   onClose: () => void;
 }
@@ -27,15 +27,6 @@ const bearing = (a: PoleGeoConfig, b: PoleGeoConfig) => {
   const y = Math.sin(toRad(b.lng - a.lng)) * Math.cos(toRad(b.lat));
   const x = Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(toRad(b.lng - a.lng));
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-};
-
-const haversine = (a: PoleGeoConfig, b: PoleGeoConfig) => {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
 };
 
 const coords = (p: PoleGeoConfig) =>
@@ -69,7 +60,6 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   packets,
   poleStateMap,
   statusByPole,
-  rootHubId = 3,
   onSwitchPole,
   onClose
 }) => {
@@ -83,28 +73,33 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   const [reducedMotion] = useState(prefersReducedMotion);
 
   const pole = poles.find((p) => p.id === poleId) ?? poles[0];
-  const isRoot = pole.id === rootHubId;
+  const isRoot = pole.isGateway;
+  // Only this node's own network
+  const peers = useMemo(() => poles.filter((p) => p.network === pole.network), [poles, pole.network]);
+  const gateway = peers.find((p) => p.isGateway);
   const packet = packets[pole.id] ?? null;
   const poleState = poleStateMap[pole.id];
   const online = Boolean(statusByPole[pole.id]?.online);
   const hazard = statusByPole[pole.id]?.hazard ?? null;
 
   const modules = useMemo(
-    () => hardwareFor(pole.id).map((spec) => ({ spec, state: moduleState(spec, packet, online), reading: moduleReading(spec, packet) })),
+    () => hardwareFor(getNode(pole.id)).map((spec) => ({ spec, state: moduleState(spec, packet, online), reading: moduleReading(spec, packet) })),
     [pole.id, packet, online]
   );
 
   const neighbours: (SceneNeighbour & { pole: PoleGeoConfig })[] = useMemo(() => {
-    const others = isRoot ? poles.filter((p) => p.id !== rootHubId) : poles.filter((p) => p.id === rootHubId);
+    // Only the nodes this one is in radio reach of on its route
+    const others = meshRoutes(peers).links.flatMap((l) => (l.from.id === pole.id ? [l.to] : l.to.id === pole.id ? [l.from] : []));
     return others.map((p) => ({
       id: p.id,
       pole: p,
-      isRoot: p.id === rootHubId,
+      label: String(p.number),
+      isRoot: p.isGateway,
       online: Boolean(statusByPole[p.id]?.online),
-      distanceM: haversine(pole, p),
+      distanceM: distanceMetres(pole, p),
       bearingDeg: bearing(pole, p)
     }));
-  }, [isRoot, poles, rootHubId, statusByPole, pole]);
+  }, [peers, statusByPole, pole]);
 
   const close = useCallback(() => {
     if (reducedMotion) onClose();
@@ -127,6 +122,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
       scene = new PoleScene(host, { reducedMotion });
       sceneRef.current = scene;
     } catch (err) {
+      // oxlint-disable-next-line react/set-state-in-effect -- the failure is only known after the canvas exists
       setWebglError(err instanceof Error ? err.message : 'WebGL is not available in this browser.');
     }
     return () => {
@@ -187,28 +183,29 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   const upright = packet?.is_upright;
   const secondsSince = poleState?.secondsSince ?? null;
 
-  const orientation =
+  const tiltSwitch =
     upright === null || upright === undefined
       ? null
-      : `${upright ? 'Upright' : 'Tilted'}${tiltAngle !== null ? ` · ${tiltAngle.toFixed(1)}°` : ''}`;
+      : upright ? 'Upright' : 'Tilted';
 
-  const relayCount = neighbours.length;
-  const relaysOnline = neighbours.filter((n) => n.online).length;
+  const relays = peers.filter((p) => !p.isGateway);
+  const relayCount = relays.length;
+  const relaysOnline = relays.filter((p) => statusByPole[p.id]?.online).length;
   const mesh = isRoot
     ? packet || relaysOnline > 0
-      ? { text: `Root sink · forwarding ${relaysOnline} of ${relayCount} relays`, ok: relaysOnline > 0 || online }
+      ? { text: `Gateway, forwarding ${relaysOnline} of ${relayCount} relays`, ok: relaysOnline > 0 || online }
       : { text: 'No traffic received', ok: null }
     : !packet
       ? { text: 'Never seen on the mesh', ok: null }
       : online
-        ? { text: `Reaching P${rootHubId} Root Hub`, ok: true }
-        : { text: `Lost · last packet ${secondsSince ?? '?'} s ago`, ok: false };
+        ? { text: `Reaching gateway node ${gateway?.number ?? ''}`, ok: true }
+        : { text: `Lost, last packet ${secondsSince ?? '?'} s ago`, ok: false };
 
   const powerStatus = !packet
-    ? { text: 'Unknown · no packets', ok: null }
+    ? { text: 'Unknown, no packets', ok: null }
     : online
-      ? { text: 'Powered · transmitting', ok: true }
-      : { text: `Unknown · silent ${secondsSince ?? '?'} s`, ok: false };
+      ? { text: 'Powered and transmitting', ok: true }
+      : { text: `Unknown, silent for ${secondsSince ?? '?'} s`, ok: false };
 
   const value = (v: number | null, unit: string, digits = 1) => (v === null ? null : `${v.toFixed(digits)} ${unit}`);
 
@@ -216,7 +213,8 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
     { icon: <Zap size={15} />, label: 'Voltage', text: value(voltage, 'V') },
     { icon: <Droplet size={15} />, label: 'Water depth', text: value(depth, 'cm') },
     { icon: <Activity size={15} />, label: 'Active power', text: value(power, 'W') },
-    { icon: <Gauge size={15} />, label: 'Orientation', text: orientation, ok: upright === undefined || upright === null ? null : upright },
+    { icon: <Gauge size={15} />, label: 'Tilt switch', text: tiltSwitch, ok: upright === undefined || upright === null ? null : upright },
+    { icon: <Gauge size={15} />, label: 'Tilt angle', text: tiltAngle === null ? null : `${tiltAngle.toFixed(1)}°` },
     { icon: <Network size={15} />, label: 'Mesh connectivity', text: mesh.text, ok: mesh.ok },
     { icon: <Plug size={15} />, label: 'Power status', text: powerStatus.text, ok: powerStatus.ok }
   ];
@@ -244,7 +242,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
           <div className="nk-pole3d__fallback">
             <Box size={28} />
             <strong>3D view unavailable</strong>
-            <span>WebGL could not start in this browser ({webglError}). Live pole data is still shown on the right.</span>
+            <span>WebGL could not start in this browser ({webglError}). Live node data is still shown on the right.</span>
           </div>
         )}
 
@@ -252,8 +250,8 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
           <button ref={backRef} type="button" className="nk-pole3d__back" onClick={close}>
             <ArrowLeft size={17} /> Back to map
           </button>
-          <div className="nk-pole3d__tabs" role="tablist" aria-label="Inspect pole">
-            {poles.map((p) => {
+          <div className="nk-pole3d__tabs" role="tablist" aria-label="Inspect node">
+            {peers.map((p) => {
               const st = statusByPole[p.id];
               return (
                 <button
@@ -264,7 +262,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
                   onClick={() => onSwitchPole(p.id as PoleId)}
                   title={`${p.name}: ${st?.online ? 'online' : 'offline'}`}
                 >
-                  <i className={st?.online ? (p.id === rootHubId ? 'is-root' : 'is-relay') : 'is-offline'} />P{p.id}
+                  <i className={st?.online ? (p.isGateway ? 'is-root' : 'is-relay') : 'is-offline'} />Node {p.number}
                 </button>
               );
             })}
@@ -282,7 +280,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
         <div className="nk-pole3d__caption">
           <span className="nk-pole3d__dot nk-pole3d__dot--pulse" /> Mesh pulse = a packet that actually arrived
           <span className="nk-pole3d__dot nk-pole3d__dot--ping" /> Ultrasonic ping on each water-depth reading
-          <span className="nk-pole3d__hint">Drag to orbit · scroll to zoom</span>
+          <span className="nk-pole3d__hint">Drag to orbit, scroll to zoom</span>
         </div>
       </div>
 
@@ -291,10 +289,10 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
           <span className={`nk-pole3d__badge-icon${online ? ' is-online' : ''}`}>{online ? <Wifi size={24} /> : <WifiOff size={22} />}</span>
           <div>
             <div className="nk-pole3d__title">
-              <h3>P{pole.id}</h3>
+              <h3>Node {pole.number}</h3>
               <span className={`nk-pole3d__status ${online ? 'is-online' : 'is-offline'}`}>{online ? 'ONLINE' : 'OFFLINE'}</span>
             </div>
-            <p>{isRoot ? 'Root Hub' : 'Relay Pole'} · {pole.role}</p>
+            <p>{pole.role}</p>
           </div>
         </header>
         {hazard && <div className="nk-pole3d__hazard">{hazard}</div>}
@@ -314,7 +312,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
             <dt><Clock size={15} /> Last telemetry</dt>
             <dd className={packet ? undefined : 'is-muted'}>
               {packet ? formatStamp(packet.timestamp) : 'No packets received'}
-              {packet && secondsSince !== null && <small>{secondsSince} s ago{packet.mesh_node_id ? ` · node ${packet.mesh_node_id}` : ''}</small>}
+              {packet && secondsSince !== null && <small>{secondsSince} s ago{packet.mesh_node_id ? `, hardware ${packet.mesh_node_id}` : ''}</small>}
             </dd>
           </div>
         </dl>
@@ -324,14 +322,14 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
           {neighbours.map((n) => (
             <button key={n.id} type="button" className="nk-pole3d__node" onClick={() => onSwitchPole(n.id as PoleId)}>
               <i className={n.online ? (n.isRoot ? 'is-root' : 'is-relay') : 'is-offline'} />
-              <span>P{n.id} · {n.isRoot ? 'Root Hub' : 'Relay'}</span>
-              <em>{formatDistance(n.distanceM)} · {n.online ? 'Online' : 'Offline'}</em>
+              <span>Node {n.label} {n.isRoot ? '(gateway)' : '(relay)'}</span>
+              <em>{formatDistance(n.distanceM)}, {n.online ? 'Online' : 'Offline'}</em>
             </button>
           ))}
         </section>
 
         <section className="nk-pole3d__section">
-          <h4><Box size={15} /> Hardware on this pole</h4>
+          <h4><Box size={15} /> Hardware on this node</h4>
           <ul className="nk-pole3d__hw">
             {modules.map((m) => (
               <li key={m.spec.id}>

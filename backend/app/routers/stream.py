@@ -24,7 +24,7 @@ def create_stream_router(on_change: Callable[[str], Awaitable[None]]):
         try:
             stream = stream_selector.select(req.stream.strip().lower())
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc))
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         if stream != previous:
             await on_change(stream)
         return {"stream": stream, "available": list(STREAMS)}

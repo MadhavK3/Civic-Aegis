@@ -11,7 +11,7 @@ export function useEmergencyAudio(audioMuted: boolean) {
   const isPlayingRef = useRef<boolean>(false);
   const cycleTimeoutRef = useRef<any>(null);
 
-  const playSirenCycle = useCallback(() => {
+  const playSirenCycle = useCallback(function cycle() {
     if (audioMuted || !isPlayingRef.current) return;
 
     try {
@@ -73,7 +73,7 @@ export function useEmergencyAudio(audioMuted: boolean) {
       // Schedule next cycle seamlessly
       cycleTimeoutRef.current = setTimeout(() => {
         if (isPlayingRef.current && !audioMuted) {
-          playSirenCycle();
+          cycle();
         }
       }, cycleDuration * 1000 - 50);
 

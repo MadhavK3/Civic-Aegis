@@ -1,11 +1,8 @@
 import type { TelemetryPacket } from '../../../types/telemetry';
+import type { NodeInfo, SensorKind } from '../../../state/nodes';
 
-/**
- * Physical build of each pole, taken from the flashed sketches in firmware/
- * (the .ino files are the source of truth; firmware/README.md still lists gas
- * sensors on Poles 1 and 2 that the sketches do not read).
- */
-export type ModuleKind = 'mcu' | 'ultrasonic' | 'voltage' | 'meter' | 'tilt' | 'imu' | 'gas' | 'climate' | 'usb';
+/** What is fitted on a node, taken from the sensors ticked for it in Site Setup. */
+export type ModuleKind = 'mcu' | 'ultrasonic' | 'voltage' | 'meter' | 'tilt' | 'imu' | 'usb';
 
 export interface HardwareModule {
   id: string;
@@ -26,30 +23,25 @@ const MCU = (purpose: string): HardwareModule => ({
   sensorKeys: []
 });
 
-export const POLE_HARDWARE: Record<number, HardwareModule[]> = {
-  1: [
-    MCU('painlessMesh 2.4 GHz node · IP65 enclosure'),
-    { id: 'hcsr04', kind: 'ultrasonic', part: 'HC-SR04', purpose: 'Water depth (ultrasonic)', sensorKeys: ['water_depth'] },
-    { id: 'zmpt101b', kind: 'voltage', part: 'ZMPT101B', purpose: 'AC voltage / leakage', sensorKeys: ['voltage'] },
-    { id: 'sw520d', kind: 'tilt', part: 'SW-520D', purpose: 'Tilt switch', sensorKeys: ['tilt'] }
-  ],
-  2: [
-    MCU('painlessMesh 2.4 GHz node · IP65 enclosure'),
-    { id: 'pzem', kind: 'meter', part: 'PZEM-004T v3.0', purpose: 'Voltage · current · power', sensorKeys: ['voltage', 'current', 'power'] },
-    { id: 'hcsr04', kind: 'ultrasonic', part: 'HC-SR04', purpose: 'Water depth (ultrasonic)', sensorKeys: ['water_depth'] },
-    { id: 'sw520d', kind: 'tilt', part: 'SW-520D', purpose: 'Tilt switch', sensorKeys: ['tilt'] }
-  ],
-  3: [
-    MCU('painlessMesh root · gateway sink'),
-    { id: 'mpu6050', kind: 'imu', part: 'MPU6050', purpose: '6-axis IMU · tilt angle', sensorKeys: ['accel_x', 'accel_y', 'accel_z', 'tilt_angle'] },
-    { id: 'mq135', kind: 'gas', part: 'MQ-135', purpose: 'Air quality (raw ADC)', sensorKeys: [] },
-    { id: 'mq7', kind: 'gas', part: 'MQ-7', purpose: 'Carbon monoxide (raw ADC)', sensorKeys: [] },
-    { id: 'dht11', kind: 'climate', part: 'DHT11', purpose: 'Temperature · humidity', sensorKeys: [] },
-    { id: 'usb', kind: 'usb', part: 'USB UART 115200', purpose: 'Serial bridge to backend host', sensorKeys: [] }
-  ]
+const SENSOR_MODULES: Record<SensorKind, HardwareModule> = {
+  water_depth: { id: 'hcsr04', kind: 'ultrasonic', part: 'HC-SR04', purpose: 'Water depth (ultrasonic)', sensorKeys: ['water_depth'] },
+  voltage: { id: 'zmpt101b', kind: 'voltage', part: 'ZMPT101B', purpose: 'Voltage in the water', sensorKeys: ['voltage'] },
+  power_meter: { id: 'pzem', kind: 'meter', part: 'PZEM-004T', purpose: 'Voltage, current and power', sensorKeys: ['voltage', 'current', 'power'] },
+  tilt_switch: { id: 'sw520d', kind: 'tilt', part: 'SW-520D', purpose: 'Tilt switch', sensorKeys: ['tilt'] },
+  tilt_angle: { id: 'mpu6050', kind: 'imu', part: 'MPU6050', purpose: 'Angle of inclination', sensorKeys: ['accel_x', 'accel_y', 'accel_z', 'tilt_angle'] }
 };
 
-export const hardwareFor = (poleId: number): HardwareModule[] => POLE_HARDWARE[poleId] ?? [MCU('painlessMesh node')];
+export const hardwareFor = (node: Pick<NodeInfo, 'role' | 'sensors'> | undefined): HardwareModule[] => {
+  if (!node) return [MCU('painlessMesh node')];
+  // The power meter already measures voltage, so it replaces the separate voltage sensor
+  const fitted = node.sensors.filter((s) => !(s === 'voltage' && node.sensors.includes('power_meter')));
+  const gateway = node.role === 'gateway';
+  return [
+    MCU(gateway ? 'painlessMesh gateway' : 'painlessMesh relay'),
+    ...fitted.map((s) => SENSOR_MODULES[s]),
+    ...(gateway ? [{ id: 'usb', kind: 'usb' as const, part: 'USB serial 115200', purpose: 'Link to the backend computer', sensorKeys: [] }] : [])
+  ];
+};
 
 const sensorLive = (pkt: TelemetryPacket, key: string) => {
   const entry = pkt.sensors?.[key];
@@ -72,14 +64,14 @@ export const MODULE_STATE_LABEL: Record<ModuleState, string> = {
   live: 'Live',
   stale: 'Last value (stale)',
   not_connected: 'Not Connected',
-  not_reported: 'Fitted · not in dashboard telemetry',
+  not_reported: 'Fitted, not in dashboard data',
   no_data: 'No packets received'
 };
 
 /** Reading of a numeric schema field, or null when the sensor is absent / not connected. */
-export const reading = (pkt: TelemetryPacket | null, key: 'voltage' | 'water_depth' | 'power' | 'current_ma' | 'tilt_angle'): number | null => {
+export const reading = (pkt: TelemetryPacket | null, key: 'voltage' | 'water_depth' | 'power' | 'current_a' | 'tilt_angle'): number | null => {
   if (!pkt) return null;
-  const schemaKey = key === 'current_ma' ? 'current' : key;
+  const schemaKey = key === 'current_a' ? 'current' : key;
   const entry = pkt.sensors?.[schemaKey];
   if (entry && entry.status === 'NOT_CONNECTED') return null;
   const v = pkt[key];
@@ -100,7 +92,7 @@ export const moduleReading = (mod: HardwareModule, pkt: TelemetryPacket | null):
       const v = reading(pkt, 'voltage');
       const p = reading(pkt, 'power');
       if (v === null && p === null) return null;
-      return [v === null ? null : `${v.toFixed(1)} V`, p === null ? null : `${p.toFixed(1)} W`].filter(Boolean).join(' · ');
+      return [v === null ? null : `${v.toFixed(1)} V`, p === null ? null : `${p.toFixed(1)} W`].filter(Boolean).join(', ');
     }
     case 'tilt':
       if (!pkt || pkt.is_upright === null || pkt.is_upright === undefined) return null;

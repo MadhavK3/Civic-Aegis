@@ -51,10 +51,3 @@ export const CONDITION_STYLE: Record<PoleCondition, { label: string; color: stri
   critical: { label: 'Critical', color: colors.critical, soft: colors.criticalSoft },
   offline: { label: 'Offline', color: colors.offline, soft: colors.offlineSoft }
 };
-
-export const OPERATOR = {
-  name: 'Sidhant Mattoo',
-  initials: 'SM',
-  team: 'Team Hustlers',
-  institute: 'PCCOE, Pune'
-} as const;

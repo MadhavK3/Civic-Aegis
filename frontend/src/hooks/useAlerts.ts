@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { AlertWorkflowStatus, PersistentAlert, PoleId } from '../types/telemetry';
-
-const API_BASE = 'http://127.0.0.1:8000';
+import { API_BASE } from '../constants/api';
+import { OPERATOR } from '../constants/operator';
 
 export function useAlerts() {
   const [alerts, setAlerts] = useState<PersistentAlert[]>([]);
@@ -57,7 +57,7 @@ export function useAlerts() {
     []
   );
 
-  const resolveAlert = useCallback(async (alertId: number, operatorName: string = 'Operator') => {
+  const resolveAlert = useCallback(async (alertId: number, operatorName: string = OPERATOR.name) => {
     try {
       const res = await fetch(`${API_BASE}/api/alerts/${alertId}/resolve`, {
         method: 'POST',
@@ -73,7 +73,7 @@ export function useAlerts() {
     }
   }, []);
 
-  const resolveSelectedAlerts = useCallback(async (alertIds: number[], operatorName: string = 'Operator') => {
+  const resolveSelectedAlerts = useCallback(async (alertIds: number[], operatorName: string = OPERATOR.name) => {
     if (!alertIds || alertIds.length === 0) return;
     try {
       const res = await fetch(`${API_BASE}/api/alerts/resolve-multiple`, {
@@ -96,7 +96,7 @@ export function useAlerts() {
     }
   }, []);
 
-  const resolveAllAlerts = useCallback(async (poleId?: PoleId, operatorName: string = 'Operator') => {
+  const resolveAllAlerts = useCallback(async (poleId?: PoleId, operatorName: string = OPERATOR.name) => {
     try {
       const url = poleId
         ? `${API_BASE}/api/alerts/resolve-all?pole_id=${poleId}`
@@ -122,6 +122,7 @@ export function useAlerts() {
   }, []);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- marks the list as loading on first fetch
     fetchAlerts();
   }, [fetchAlerts]);
 
@@ -151,7 +152,7 @@ export function useAlerts() {
       setAlerts((prev) =>
         prev.map((a) => {
           if (targetPole && a.pole_id !== targetPole) return a;
-          return { ...a, status: 'RESOLVED', resolved_at: nowIso, resolved_by: 'Operator' };
+          return { ...a, status: 'RESOLVED', resolved_at: nowIso, resolved_by: OPERATOR.name };
         })
       );
     } else if (eventData.type === 'ALERTS_CLEARED' || eventData.type === 'TELEMETRY_RESET') {

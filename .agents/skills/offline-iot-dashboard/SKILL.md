@@ -19,12 +19,12 @@ Documents the end-to-end architecture and operational standards for running CIVI
    - Telemetry is ingested strictly via Physical Serial (`SerialManager` with 2s retry backoff) and Industrial MQTT (`MqttManager` via `aiomqtt`).
    - Synthetic mock simulators are prohibited in production runtimes.
 3. **Client Performance & Air-Gapped Rendering (`frontend/`):**
-   - Zero external CDNs; fonts (`@fontsource/inter`) and icons (`lucide-react`) bundle statically.
+   - Map tiles load from the internet; zero external CDNs for code, fonts or icons; fonts (`@fontsource/inter`) and icons (`lucide-react`) bundle statically.
    - Enforce a 50-100 point sliding window and `requestAnimationFrame` throttling in `useWebSocketTelemetry.ts`.
    - Maintain a clean laboratory light aesthetic (`#f8fafc` canvas, `#ffffff` cards, `#2563eb` cobalt accents).
 
 ## Verification Workflow
 
-1. Start local services: `.\manage.ps1 start` (or run backend & frontend manually).
+1. Start local services: see the `system-management-ops` skill.
 2. Backend unit/API tests: `Push-Location backend; python -m pytest -v; Pop-Location`.
 3. Frontend lint, unit tests, and build: `Push-Location frontend; npm run lint; npm run test; npm run build; Pop-Location`.

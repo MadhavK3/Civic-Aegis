@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { TelemetryPacket, PoleId } from '../../types/telemetry';
+import { API_BASE } from '../../constants/api';
+import { fromWire, isTelemetry, type WireTelemetry } from '../../utils/wire';
+import { isTilted } from '../../utils/tilt';
+import { nodeLabel, nodeNumber, useNodes } from '../../state/nodes';
 import { HistoryFilterBar } from '../history/HistoryFilterBar';
 import { HistoryTable, type SortColumn, type SortDirection } from '../history/HistoryTable';
 import { HistoryPagination } from '../history/HistoryPagination';
 import { HistoryPacketModal } from '../history/HistoryPacketModal';
 
 export const HistoryView: React.FC = () => {
+  useNodes(); // rows are labelled by node number
   const [records, setRecords] = useState<TelemetryPacket[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -27,7 +32,7 @@ export const HistoryView: React.FC = () => {
     setIsLoading(true);
     try {
       const offset = (currentPage - 1) * pageSize;
-      let url = `http://127.0.0.1:8000/api/telemetry/history?limit=${pageSize}&offset=${offset}`;
+      let url = `${API_BASE}/api/telemetry/history?limit=${pageSize}&offset=${offset}`;
 
       if (poleFilter !== 'all') {
         url += `&pole_id=${poleFilter}`;
@@ -41,7 +46,7 @@ export const HistoryView: React.FC = () => {
       const res = await fetch(url);
       const json = await res.json();
       if (json && json.data && Array.isArray(json.data)) {
-        setRecords(json.data);
+        setRecords(json.data.filter(isTelemetry).map((doc: WireTelemetry) => ({ ...fromWire(doc), wire: doc })));
         setTotalCount(json.total || 0);
       }
     } catch (err) {
@@ -52,6 +57,7 @@ export const HistoryView: React.FC = () => {
   }, [currentPage, pageSize, poleFilter, uprightFilter]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- shows the loading row while the page is fetched
     fetchHistory();
   }, [fetchHistory]);
 
@@ -70,8 +76,8 @@ export const HistoryView: React.FC = () => {
 
     return records.filter((r) => {
       if (`#${r.seq}`.includes(q) || String(r.seq).includes(q)) return true;
-      if (`pole ${r.pole_id}`.toLowerCase().includes(q) || String(r.pole_id) === q) return true;
-      const orientationStr = r.is_upright === false ? 'tilted fallen' : 'upright';
+      if (nodeLabel(r.pole_id).toLowerCase().includes(q) || String(nodeNumber(r.pole_id)) === q) return true;
+      const orientationStr = isTilted(r) ? 'tilted fallen' : 'upright';
       if (orientationStr.includes(q)) return true;
       if (r.voltage !== null && r.voltage !== undefined && `${r.voltage.toFixed(1)}v`.includes(q)) return true;
       if (r.water_depth !== null && r.water_depth !== undefined && `${r.water_depth.toFixed(1)}cm`.includes(q)) return true;

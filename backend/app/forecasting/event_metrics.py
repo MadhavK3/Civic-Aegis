@@ -207,7 +207,7 @@ def event_warning_metrics(
         active = valid & (tl.current_cm < threshold_cm) & (tl.max_pred_cm >= threshold_cm)
         starts = tl.decision_s[np.flatnonzero(active & ~np.concatenate(([False], active[:-1])))]
 
-        for cross_t, is_covered in zip(tl.crossing_s, tl.covered):
+        for cross_t, is_covered in zip(tl.crossing_s, tl.covered, strict=True):
             if not is_covered:
                 uncovered += 1
                 continue

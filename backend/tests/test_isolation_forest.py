@@ -11,7 +11,7 @@ class TestPoleIsolationForestBank:
                 {
                     "voltage": 0.5,
                     "water_depth": 12.0,
-                    "current_ma": 0.0,
+                    "current_a": 0.0,
                     "tilt_angle": 0.5,
                     "is_upright": True,
                 },
@@ -25,7 +25,7 @@ class TestPoleIsolationForestBank:
             {
                 "voltage": 45.0,
                 "water_depth": 145.0,
-                "current_ma": 15.0,
+                "current_a": 15.0,
                 "tilt_angle": 35.0,
                 "is_upright": False,
             },

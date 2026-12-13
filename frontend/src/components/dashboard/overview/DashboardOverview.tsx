@@ -1,26 +1,28 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { Waves, TriangleAlert, Droplet, ShieldCheck } from 'lucide-react';
 import type { PersistentAlert, PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../../../types/telemetry';
 import { KpiCard } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
 import {
-  POLE_IDS,
-  classifyPole,
   hasDepthSensor,
   useDatabaseConnected,
   useRollingSample,
-  useSiteThresholds,
-  type PoleConditionInfo
+  useSiteThresholds
 } from '../../../hooks/useNirikshaStatus';
+import { useNodes } from '../../../state/nodes';
+import { useNodeConditions } from '../../../hooks/useNodeConditions';
+import { useNodeAddresses } from '../../../hooks/useNodeAddresses';
+import { NodePickerCard } from './NodePickerCard';
 import { LiveSensorMapCard } from './LiveSensorMapCard';
 import { RealtimeIncidentsBanner } from '../RealtimeIncidentsBanner';
 import { PoleSpotlightCard } from './PoleSpotlightCard';
 import { RecentAlertsCard, SystemStatusCard, AnalyticsOverviewCard, SensorHealthCard } from './OverviewCards';
 import { WaterLevelForecastCard } from './WaterLevelForecastCard';
+import { AnomalyScoreCard } from './AnomalyScoreCard';
 
 interface DashboardOverviewProps {
-  latestByPole: Record<PoleId, TelemetryPacket | null>;
-  poleStateMap: Record<PoleId, PoleState>;
+  latestByNode: Record<number, TelemetryPacket | null>;
+  poleStateMap: Record<number, PoleState>;
   forecastByPole: Partial<Record<PoleId, WebSocketFloodForecast>>;
   telemetryHistory: TelemetryPacket[];
   alerts: PersistentAlert[];
@@ -30,10 +32,9 @@ interface DashboardOverviewProps {
   wsConnected: boolean;
   serialConnected: boolean;
   mqttConnected: boolean;
-  /** The simulator is the selected stream, so no hardware link is expected */
-  simulated?: boolean;
   onViewAlerts: () => void;
   onViewMap: () => void;
+  onSetUpSite: () => void;
 }
 
 /** Change across the sampled window; hidden until there are two real samples. */
@@ -42,7 +43,7 @@ const SAMPLE_MS = 15000;
 const deltaTitle = (n: number) => `Change over the last ${Math.max(1, Math.round(((n - 1) * SAMPLE_MS) / 60000))} min of this session`;
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
-  latestByPole,
+  latestByNode,
   poleStateMap,
   forecastByPole,
   telemetryHistory,
@@ -53,39 +54,40 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   wsConnected,
   serialConnected,
   mqttConnected,
-  simulated = false,
   onViewAlerts,
-  onViewMap
+  onViewMap,
+  onSetUpSite
 }) => {
   const thresholds = useSiteThresholds();
   const databaseOk = useDatabaseConnected();
 
-  const conditions = useMemo(() => {
-    const out = {} as Record<PoleId, PoleConditionInfo>;
-    for (const id of POLE_IDS) {
-      out[id] = classifyPole(id, latestByPole[id], poleStateMap[id], forecastByPole[id], thresholds[id] ?? null);
-    }
-    return out;
-  }, [latestByPole, poleStateMap, forecastByPole, thresholds]);
+  const nodes = useNodes();
+  const addresses = useNodeAddresses(nodes);
+  const uids = nodes.map((n) => n.uid);
+  const total = uids.length;
+  const shownId = uids.includes(selectedPoleId) ? selectedPoleId : (uids[0] ?? selectedPoleId);
+  const conditions = useNodeConditions(uids, latestByNode, poleStateMap, forecastByPole, thresholds);
+  const shown = conditions[shownId];
+  const shownPacket = latestByNode[shownId] ?? null;
 
-  const list = POLE_IDS.map((id) => conditions[id]);
+  const list = uids.map((id) => conditions[id]);
   const online = list.filter((c) => c.condition !== 'offline').length;
   const normal = list.filter((c) => c.condition === 'normal').length;
   const attention = list.filter((c) => c.condition === 'warning' || c.condition === 'critical').length;
   const depths = list.map((c) => c.depthCm).filter((d): d is number => d !== null);
   const avgDepth = depths.length ? depths.reduce((a, b) => a + b, 0) / depths.length : null;
-  const healthPct = Math.round((normal / POLE_IDS.length) * 100);
+  const healthPct = total ? Math.round((normal / total) * 100) : 0;
 
   const onlineSamples = useRollingSample(online, SAMPLE_MS);
   const alertSamples = useRollingSample(unresolvedCount, SAMPLE_MS);
   const depthSamples = useRollingSample(avgDepth, SAMPLE_MS);
   const healthSamples = useRollingSample(healthPct, SAMPLE_MS);
 
-  const linked = simulated || serialConnected || mqttConnected;
+  const linked = serialConnected || mqttConnected;
   const sensorsOk = linked && online > 0;
   const sensorsDetail = !linked
     ? 'No serial or MQTT link'
-    : `${online}/${POLE_IDS.length} poles reporting${simulated ? ' (simulated)' : ''}`;
+    : `${online} of ${total} nodes reporting`;
 
   const delta = (samples: number[], opts: { goodWhenUp?: boolean; format?: (v: number) => string } = {}) => {
     const v = windowDelta(samples);
@@ -96,9 +98,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Anything that needs action comes before the summary figures */}
       <RealtimeIncidentsBanner
-        latestPole1={latestByPole[1]}
-        latestPole2={latestByPole[2]}
-        latestPole3={latestByPole[3]}
+        latestByNode={latestByNode}
         poleStateMap={poleStateMap}
         thresholds={thresholds}
         onJumpToPole={onSelectPole}
@@ -106,8 +106,8 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
       <div className="nk-kpi-row">
         <KpiCard
-          label="Monitored Poles"
-          value={POLE_IDS.length}
+          label="Monitored Nodes"
+          value={total}
           icon={<Waves size={30} color={colors.blue} />}
           iconBg={colors.blueSoft}
           delta={delta(onlineSamples)}
@@ -127,7 +127,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         />
         <KpiCard
           label="Avg Water Depth"
-          value={avgDepth === null ? '—' : avgDepth.toFixed(1)}
+          value={avgDepth === null ? 'No data' : avgDepth.toFixed(1)}
           unit={avgDepth === null ? undefined : 'cm'}
           icon={<Droplet size={30} color={colors.teal} />}
           iconBg="#e0f7f4"
@@ -142,39 +142,57 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           icon={<ShieldCheck size={30} color={colors.normal} />}
           iconBg={colors.normalSoft}
           delta={delta(healthSamples, { format: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
-          note={`${normal}/${POLE_IDS.length} normal`}
+          note={`${normal} of ${total} normal`}
           spark={healthSamples}
           sparkColor={colors.normal}
           tint="#ecfaef"
         />
       </div>
 
-      <div className="nk-row-main">
-        <LiveSensorMapCard conditions={conditions} selectedPoleId={selectedPoleId} onSelectPole={onSelectPole} live={wsConnected && online > 0} />
-        <PoleSpotlightCard
-          poleId={selectedPoleId}
-          info={conditions[selectedPoleId]}
-          forecast={forecastByPole[selectedPoleId]}
-          thresholdCm={thresholds[selectedPoleId] ?? null}
-          onViewDetails={onViewMap}
-        />
-        <div className="nk-stack">
-          <SystemStatusCard sensorsOk={sensorsOk} sensorsDetail={sensorsDetail} databaseOk={databaseOk} streamOk={wsConnected} />
-          <SensorHealthCard healthy={normal} warning={attention} offline={POLE_IDS.length - online} />
+      <LiveSensorMapCard
+        latestByNode={latestByNode}
+        poleStateMap={poleStateMap}
+        conditions={conditions}
+        selectedPoleId={shownId}
+        onSelectPole={onSelectPole}
+        live={wsConnected && online > 0}
+        onViewMap={onViewMap}
+        onSetUpSite={onSetUpSite}
+      >
+        <NodePickerCard nodes={nodes} conditions={conditions} addresses={addresses} selectedPoleId={shownId} onSelectPole={onSelectPole} />
+        {shown && (
+          <PoleSpotlightCard
+            poleId={shownId}
+            info={shown}
+            address={addresses[shownId]}
+            packet={shownPacket}
+            forecast={forecastByPole[shownId]}
+            onViewDetails={onViewMap}
+          />
+        )}
+      </LiveSensorMapCard>
+
+      {shown && (
+        <div className="nk-row-pair">
+          <WaterLevelForecastCard
+            poleId={shownId}
+            livePackets={telemetryHistory}
+            forecast={forecastByPole[shownId]}
+            hasSensor={shownPacket ? hasDepthSensor(shownPacket) : Boolean(nodes.find((n) => n.uid === shownId)?.sensors.includes('water_depth'))}
+          />
+          <AnomalyScoreCard poleId={shownId} livePackets={telemetryHistory} />
         </div>
-      </div>
+      )}
 
-      <div className="nk-row-bottom">
-        <WaterLevelForecastCard
-          poleId={selectedPoleId}
-          livePackets={telemetryHistory}
-          forecast={forecastByPole[selectedPoleId]}
-          hasSensor={latestByPole[selectedPoleId] === null ? selectedPoleId !== 3 : hasDepthSensor(latestByPole[selectedPoleId])}
-        />
+      <div className="nk-row-pair">
         <AnalyticsOverviewCard />
+        <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} />
       </div>
 
-      <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} />
+      <div className="nk-row-pair">
+        <SensorHealthCard healthy={normal} warning={attention} offline={total - online} />
+        <SystemStatusCard sensorsOk={sensorsOk} sensorsDetail={sensorsDetail} databaseOk={databaseOk} streamOk={wsConnected} />
+      </div>
     </div>
   );
 };

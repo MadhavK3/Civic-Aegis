@@ -11,7 +11,7 @@ import datetime
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -224,7 +224,6 @@ def train_floodcast_regressor(
     metadata_path = model_dir / DEFAULT_METADATA_PATH.name
     model.save_model(str(model_path))
 
-    best_iter = getattr(model, "best_iteration", None)
     metadata: Dict[str, Any] = {
         "model_name": "NIRIKSHA FloodCast",
         "model_version": MODEL_VERSION,

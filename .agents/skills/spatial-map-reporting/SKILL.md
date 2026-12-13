@@ -1,25 +1,17 @@
 ---
 name: spatial-map-reporting
 description: >-
-  Architectural and operational guidelines for the offline Live Map vector schematic,
-  scalable pole navigation with search dropdowns, and PostgreSQL telemetry audit reporting.
+  The Leaflet live map, Site Setup, node layout, pole selector, history, reports and CSV export.
+  Use when changing maps, node placement, or reporting views.
 ---
 
-# Spatial Map, Search & Audit Reporting Skill
+# Maps, site layout and reports
 
-Patterns for operating offline spatial topologies, fleet navigation, and audit reports in CIVIC-AEGIS.
+Already built. Do not draw a second map or hardcode coordinates.
 
-## Live Vector Map (`LiveMapView.tsx`, `MapSvgCanvas.tsx`)
-
-- **100% Offline SVG Rendering:** External map tile servers are prohibited. Coordinates live in `frontend/src/constants/mapConfig.ts` mapped onto declarative SVG (`viewBox="0 0 1000 650"`).
-- **Hazard Overlays:** Highlights voltage leaks (`>5.0V`), structural tilt (`is_upright === false`), and `scikit-learn` Isolation Forest anomalies (`is_ml_anomaly`).
-
-## Scalable Pole Navigation (`PoleSelectDropdown.tsx`)
-
-- Searchable pole selector supporting arbitrary fleet expansion with live online, tilted, and offline status dots.
-
-## Impact & Audit Reporting (`ReportsView.tsx`, `CompareDashboardView.tsx`)
-
-- `GET /api/telemetry/stats`: Aggregates min/max/avg electrical, water depth, tilt angle, `tilt_incidents`, and `ml_anomalies` per pole.
-- `GET /api/telemetry/export`: Exports CSV covering voltage, current, power, water depth, tilt angle, and `anomaly_score`.
-- Supports browser-native Print to PDF (`window.print()`).
+- One map component: `frontend/src/components/map/LeafletPoleMap.tsx` (Leaflet, online tiles from OpenStreetMap, Esri and OpenTopoMap).
+- Node positions, numbers and networks come from the database through `GET /api/nodes` and `frontend/src/state/nodes.ts`; `constants/mapConfig.ts` only shapes them for the map.
+- Layout editing: `components/views/SiteSetupView.tsx`, `components/setup/`, `backend/app/nodes/registry.py`, `backend/app/routers/nodes.py`.
+- 3D pole inspection: `components/map/inspection/` (three.js).
+- Pole selection: `components/PoleSelectDropdown.tsx`. Never assume three poles.
+- Reports and history: `views/ReportsView.tsx`, `views/HistoryView.tsx`; API `GET /api/telemetry/{history,series,stats,export}`.

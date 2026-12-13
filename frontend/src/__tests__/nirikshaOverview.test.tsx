@@ -2,7 +2,9 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, within } from '@testing-library/react';
 import { classifyPole } from '../hooks/useNirikshaStatus';
 import { DashboardOverview } from '../components/dashboard/overview/DashboardOverview';
-import type { PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
+import { resetLayout, setLayout } from '../state/nodes';
+import { makeLayout } from './helpers';
+import type { PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
 
 // Leaflet needs a real layout engine; the card's own labels are what matter here
 vi.mock('../components/map/LeafletPoleMap', () => ({ LeafletPoleMap: () => null }));
@@ -55,29 +57,32 @@ describe('classifyPole', () => {
 describe('DashboardOverview without telemetry', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    setLayout(makeLayout());
   });
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    resetLayout();
   });
 
   it('shows unavailable states instead of invented readings', () => {
-    const states: Record<PoleId, PoleState> = { 1: offline, 2: offline, 3: offline };
+    const states: Record<number, PoleState> = { 1: offline, 2: offline, 3: offline };
     render(
       <DashboardOverview
-        latestByPole={{ 1: null, 2: null, 3: null }}
+        latestByNode={{}}
         poleStateMap={states}
         forecastByPole={{}}
         telemetryHistory={[]}
         alerts={[]}
         unresolvedCount={0}
-        selectedPoleId={1}
+        selectedPoleId={2}
         onSelectPole={() => {}}
         wsConnected={false}
         serialConnected={false}
         mqttConnected={false}
         onViewAlerts={() => {}}
         onViewMap={() => {}}
+        onSetUpSite={() => {}}
       />
     );
 
@@ -89,7 +94,7 @@ describe('DashboardOverview without telemetry', () => {
     expect(screen.getByText('No water-level readings in this window')).toBeTruthy();
 
     const map = screen.getByLabelText(/live sensor map/i);
-    expect(within(map).getAllByText('Offline').length).toBeGreaterThanOrEqual(3);
+    expect(within(screen.getByLabelText('Select a node')).getAllByText('Offline')).toHaveLength(3);
     expect(within(map).queryByText(/\d+(\.\d+)? cm/)).toBeNull();
   });
 });

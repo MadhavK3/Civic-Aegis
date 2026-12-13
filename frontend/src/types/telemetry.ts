@@ -9,13 +9,16 @@ export interface TelemetryPacket {
   seq: number;
   timestamp: number;
   pole_id: number;
-  mesh_node_id?: number;
+  mesh_node_id?: number | string | null;
+  created_at?: string | null;
+  /** The backend document this was read from, for the packet inspector */
+  wire?: unknown;
   is_online?: boolean;
   alert_message?: string | null;
   water_depth?: number | null;
   is_upright?: boolean | null;
   voltage?: number | null;
-  current_ma?: number | null;
+  current_a?: number | null;
   power?: number | null;
   energy?: number | null;
   frequency?: number | null;
@@ -93,7 +96,8 @@ export interface PortInfo {
   hwid: string;
 }
 
-export type PoleId = 1 | 2 | 3;
+/** A node's permanent key (uid). The number shown to people can differ. */
+export type PoleId = number;
 
 export interface PoleState {
   isDown: boolean;

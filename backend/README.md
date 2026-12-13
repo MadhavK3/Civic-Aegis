@@ -1,127 +1,68 @@
-# CIVIC-AEGIS Backend Engine
+# CIVIC-AEGIS Backend
 
-High-performance, asynchronous Python backend service powering real-time hardware telemetry ingestion, signal conditioning, multi-hazard risk fusion, PostgreSQL persistence, and WebSocket broadcasting.
+FastAPI service that reads sensor nodes over serial or MQTT, checks for hazards, stores readings in PostgreSQL and sends them live to the dashboard.
 
----
-
-## 🏗️ Architecture & Package Layout
-
-The backend follows clean, modular design where every module adheres to the Single Responsibility Principle:
+## Layout
 
 ```
 backend/
+├── main.py                 Startup, shutdown, ingest path, health check
+├── init_postgres.py        Creates the database and tables
+├── clean_db.py             Wipes stored data
 ├── app/
-│   ├── core/
-│   │   └── config.py               # Pydantic BaseSettings environment parsing (.env)
-│   ├── db/
-│   │   ├── connection.py           # asyncpg Pool lifecycle, reconnection & health
-│   │   ├── schema.py               # PostgreSQL DDL, idempotent column migration & B-tree indexes
-│   │   ├── buffer.py               # Decoupled in-memory batch ring buffer (250-300ms flush)
-│   │   ├── telemetry_repo.py       # Time-series querying, aggregate statistics & CSV exports
-│   │   └── alerts_repo.py          # Persistent alert logging, deduplication & multi-row resolution
-│   ├── protocols/
-│   │   ├── normalizer.py           # Multi-node payload mapping to unified sensor schema
-│   │   ├── serial_manager.py       # Dedicated PySerial daemon thread with auto-reconnect
-│   │   └── mqtt_manager.py         # Asynchronous aiomqtt MQTT client subscriber & publisher
-│   ├── analytics/
-│   │   ├── kalman.py               # 1D discrete-time linear Kalman filter for analog & ultrasonic
-│   │   ├── anomaly.py              # Streaming EWMA baseline, Z-score surge & CUSUM drift detection
-│   │   └── fusion_engine.py        # Composite hazard scoring (Electrocution Risk, Tilt debouncing)
-│   ├── ai/
-│   │   ├── schemas.py              # Pydantic schemas for assistant conversations and responses
-│   │   ├── diagnostics.py          # Fast deterministic domain heuristics (0ms fallback)
-│   │   └── ollama.py               # Local Ollama HTTP client with dynamic prompt slot injection
-│   ├── routers/
-│   │   ├── telemetry.py            # Historical queries, node summaries, and CSV streaming
-│   │   ├── alerts.py               # Incident query, multi-select resolve, and audit cleanup
-│   │   ├── ports.py                # Serial COM port auto-discovery and baud configuration
-│   │   ├── mqtt.py                 # MQTT client status and broker diagnostics
-│   │   ├── websockets.py           # Real-time WebSocket telemetry broadcast endpoint
-│   │   └── ai_assistant.py         # Conversational assistant and session management
-│   ├── prompts/
-│   │   └── ollama_system_prompt.md # Industrial telemetry prompt with dynamic slot injection
-│   ├── connection_manager.py       # Thread-safe WebSocket connection registry & broadcaster
-│   └── schemas.py                  # Shared Pydantic data models
-│
-├── tests/                          # Automated pytest verification test suite
-│   ├── test_kalman.py              # Kalman convergence and noise rejection tests
-│   ├── test_anomaly.py             # EWMA baseline and CUSUM drift tests
-│   ├── test_fusion_engine.py       # Hazard risk indexing and tilt debouncer tests
-│   ├── test_mesh_protocol.py       # Multi-pole payload normalization tests
-│   └── test_api_endpoints.py       # FastAPI HTTP and WebSocket route tests
-│
-├── data/
-│   └── ai_logs/                    # Local JSON/Markdown diagnostic logs
-├── main.py                         # Application entrypoint & FastAPI lifespan context
-├── init_postgres.py                # Standalone database table & index creation script
-├── clean_db.py                     # Database wipe / maintenance script
-├── requirements.txt                # Pinned production Python dependencies
-└── README.md                       # This documentation guide
+│   ├── core/               config (.env), hazards (limits), wire (message format), text
+│   ├── nodes/              registry of nodes and networks, board to node matching
+│   ├── protocols/          normalizer, serial_manager, serial_pool, mqtt_manager, stream_source
+│   ├── analytics/          kalman, anomaly, isolation_forest, tilt_kinematics, fusion_engine
+│   ├── forecasting/        FloodCast training and inference, see its README
+│   ├── db/                 connection, schema, buffer, and one repository per table group
+│   ├── ai/                 tools, ollama client, diagnostics (rule based fallback)
+│   ├── routers/            nodes, telemetry, alerts, forecast, stream, ports, mqtt, assistant, websockets
+│   └── prompts/            assistant system prompt
+└── tests/
+    ├── support/            fake boards and site layouts used only by tests
+    └── e2e_server.py       server with fake boards for the browser tests
 ```
 
----
+## Data path
 
-## ⚡ Telemetry Processing Pipeline
+1. A packet arrives from a serial gateway or the MQTT broker. Only the active stream is accepted.
+2. The registry matches the board to a node. Unknown boards are registered as unplaced.
+3. The normalizer maps it to the common sensor set. A sensor the node does not carry is `NOT_CONNECTED` with value `null`. A non zero reading is always kept, so a wrong sensor setting can never hide a voltage hazard.
+4. Kalman filtering, anomaly detection and hazard fusion run.
+5. The reading is queued for a batch write and sent to connected dashboards.
 
-Every telemetry packet follows a strictly decoupled asynchronous path:
+## Run
 
-```
-[ ESP32 Mesh Gateway ] (UART Serial @ 115200) OR [ MQTT Broker ] (TCP 1883)
-                     │
-                     ▼
-          [ protocols/normalizer.py ]
-          - Normalizes payload into Unified Sensor Schema
-          - Marks inactive sensors as "NOT_CONNECTED" / val: null
-                     │
-                     ▼
-          [ analytics/ Pipeline ]
-          - kalman.py: 1D noise filtering on water depth & electrical ADC
-          - anomaly.py: Streaming EWMA Z-score spike & CUSUM drift detection
-          - fusion_engine.py: Composite Electrocution & Tilt hazard indexing
-                     │
-         ┌───────────┴───────────┐
-         ▼                       ▼
-[ db/buffer.py Ring Buffer ]  [ connection_manager.py ]
-- Multi-row in-memory queue    - Broadcasts to all connected WebSocket clients
-- Flushed every 250-300ms      - Throttled to prevent client frame drops
-- Direct to asyncpg Pool
-```
-
----
-
-## 🚀 Running & Developing
-
-### Environment Setup
-Ensure your `.env` file exists in `backend/.env` (or configure via root `manage.ps1`):
-```ini
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=civic-aegis_db
-DB_USER=postgres
-DB_PASSWORD=your_password
-SERIAL_PORT=COM3
-SERIAL_BAUD=115200
-MQTT_BROKER=localhost
-MQTT_PORT=1883
-OLLAMA_HOST=http://localhost:11434
-OLLAMA_MODEL=qwen2.5:0.5b
-```
-
-### Initialize Database Schema
 ```powershell
-python backend/init_postgres.py
+..\scripts\setup-backend.ps1
+..\scripts\start-backend.ps1
 ```
 
-### Run Server Locally
+The start script uses `uvicorn main:app`. On Windows it selects the selector event loop, which the MQTT client needs.
+
+## Settings
+
+Copy `.env.example` to `.env`.
+
+| Keys | Purpose |
+| :--- | :--- |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL connection |
+| `DB_MIN_POOL_SIZE`, `DB_MAX_POOL_SIZE` | Connection pool |
+| `BATCH_FLUSH_INTERVAL_MS`, `BATCH_BUFFER_MAX_SIZE` | Batch writes |
+| `SERVER_HOST`, `SERVER_PORT` | HTTP server |
+| `STREAM_SOURCE` | Stream used until one is chosen in Settings, `serial` or `mqtt` |
+| `SERIAL_PORT`, `SERIAL_BAUD` | Gateway port. Blank port means auto detect |
+| `MQTT_ENABLED`, `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT`, `MQTT_TOPIC`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_CLIENT_ID` | Broker |
+| `OLLAMA_HOST`, `OLLAMA_MODEL` | Assistant model |
+| `SAVE_AI_MARKDOWN`, `AI_MARKDOWN_DIR` | Assistant logs |
+
+## Tests
+
 ```powershell
-uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
-```
-Or use the root orchestration CLI:
-```powershell
-.\manage.ps1 start backend
+pip install -r requirements-dev.txt
+ruff check .
+python -m pytest --cov
 ```
 
-### Run Test Suite
-```powershell
-python -m pytest backend/tests
-```
+The database tests need PostgreSQL and use a separate `civic_aegis_test` database. Your data is not touched.

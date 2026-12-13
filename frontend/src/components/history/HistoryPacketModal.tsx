@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileCode, X } from 'lucide-react';
 import type { TelemetryPacket } from '../../types/telemetry';
+import { nodeLabel } from '../../state/nodes';
 
 export interface HistoryPacketModalProps {
   packet: TelemetryPacket | null;
@@ -52,7 +53,7 @@ export const HistoryPacketModal: React.FC<HistoryPacketModalProps> = ({ packet, 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileCode style={{ width: '18px', height: '18px', color: '#2563eb' }} />
             <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a' }}>
-              Packet #{packet.seq} (Pole {packet.pole_id})
+              Packet {packet.seq}, {nodeLabel(packet.pole_id)}
             </h3>
           </div>
           <button
@@ -77,7 +78,7 @@ export const HistoryPacketModal: React.FC<HistoryPacketModalProps> = ({ packet, 
               wordBreak: 'break-word'
             }}
           >
-            {JSON.stringify(packet, null, 2)}
+            {JSON.stringify(packet.wire ?? packet, null, 2)}
           </pre>
         </div>
       </div>

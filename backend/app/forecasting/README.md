@@ -1,4 +1,4 @@
-# NIRIKSHA FloodCast — Predictive Flood Intelligence for Electrical Safety
+# NIRIKSHA FloodCast: Predictive Flood Intelligence for Electrical Safety
 
 **NIRIKSHA FloodCast** is the water-level forecasting subsystem of **Civic-Aegis**. It uses a **single horizon-conditioned `xgboost.XGBRegressor`** model trained on real urban flood sensor telemetry to predict expected water depth **5, 10, and 15 minutes ahead** around monitored electrical utility poles.
 
@@ -11,7 +11,7 @@ Its purpose is early preventive intervention (such as prioritizing field isolati
 - **Previous model:** v1 is archived in `models/floodcast/previous_v1/` for comparison.
 - **Single model artifact (`floodcast_xgb.json`):** Accepts `forecast_horizon_minutes` (`5`, `10`, or `15`) directly as an input feature rather than training three separate models or using `MultiOutputRegressor`.
 - **Tabular time-series efficiency:** Gradient-boosted decision trees handle non-linear flood escalation and flat-zero dry periods cleanly on CPU with sub-millisecond inference latency and native JSON serialization (no unsafe `pickle` files).
-- **Coexistence with existing analytics:** FloodCast runs alongside — and never replaces — 1D Kalman filtering, streaming EWMA/CUSUM, `IsolationForest` multivariate anomaly scoring, and `MultiSensorFusionEngine` hazard rules.
+- **Coexistence with existing analytics:** FloodCast runs alongside, and never replaces, 1D Kalman filtering, streaming EWMA/CUSUM, `IsolationForest` multivariate anomaly scoring, and `MultiSensorFusionEngine` hazard rules.
 
 ---
 
@@ -181,7 +181,7 @@ Run from `backend/`:
   - `GET /api/forecast/{pole_id}/history`
   - `GET /api/forecast/thresholds` & `POST /api/forecast/thresholds`
 - **WebSocket:** Each telemetry packet broadcast includes `flood_forecast` (`{ status, horizons: { "5", "10", "15" }, ... }`).
-- **Dashboard:** `FloodCastPanel.tsx` renders **`FLOODCAST — Predictive Water-Level Monitoring`** with observed vs dashed forecast curves and configurable per-pole site warning thresholds.
+- **Dashboard:** `FloodCastPanel.tsx` renders **`FLOODCAST, Predictive Water-Level Monitoring`** with observed vs dashed forecast curves and configurable per-pole site warning thresholds.
 
 ---
 
@@ -189,7 +189,7 @@ Run from `backend/`:
 
 1. **Geographic & hardware domain shift:** Model weights were trained on NYC street-sign ultrasonic deployments, **not** physical NIRIKSHA ESP32 nodes. The model is **not** field-validated until evaluated against local physical telemetry.
    The firmware reports `0.0 cm` when the ultrasonic echo times out, so a failed reading is indistinguishable from a dry street.
-2. **No electrical labels in FloodNet:** FloodCast forecasts water depth only — never electrocution probability.
+2. **No electrical labels in FloodNet:** FloodCast forecasts water depth only, never electrocution probability.
 3. **Electrical sensing boundaries:**
    - **One voltage rule for every pole:** any reading above 5 V raises a critical alert, whether it comes from a ZMPT101B or a PZEM-004T. The Pole 1 firmware reports 0 V below `NOISE_CUTOFF = 1100` ADC counts, so `0.0V` does **not** guarantee floodwater is electrically safe.
 4. **Out-of-domain guarding:** Inputs outside `[0.0, 155.5] cm` or `|rise_rate_5m| > 21.3 cm/min` are flagged `OUT_OF_DOMAIN` with predictions suppressed.

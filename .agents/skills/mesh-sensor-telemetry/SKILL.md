@@ -16,9 +16,9 @@ Documents the hardware sensor suite, painlessMesh RF topology, read-only firmwar
 - **Pole 3 (`firmware/pole3_gateway_hub/pole3_gateway_hub.ino`, 3000ms local cadence):** `painlessMesh` gateway hub forwarding `MESH_JSON:{...}\n` over USB UART (`115200` baud), plus local `MPU6050` 6-axis IMU (`SDA 32`, `SCL 33`, `0x68`). Legacy `MQ-135`/`MQ-7` raw ADC and `DHT11` environmental fields from Pole 3 are ignored by `normalizer.py`.
 
 ### Critical Rule: Firmware Read-Only Guardrail
-Microcontroller `.ino` sketches inside [firmware/](file:///d:/proj/Civic-Aegis/firmware/README.md) are **READ-ONLY** per `.agents/rules/firmware_lock.md`. Never modify `.ino` files unless explicitly authorized by the user. Perform all calibration filtering, kinematic derivation, and schema alignment in Python (`backend/app/protocols/normalizer.py` and `backend/app/analytics/`).
+Microcontroller `.ino` sketches inside [firmware/](../../../firmware/README.md) are **READ-ONLY** per `.agents/rules/firmware_lock.md`. Never modify `.ino` files unless explicitly authorized by the user. Perform all calibration filtering, kinematic derivation, and schema alignment in Python (`backend/app/protocols/normalizer.py` and `backend/app/analytics/`).
 
 ## 2. Unified Normalization (`normalizer.py`)
 
-- Computes `pitch`, `roll`, and `tilt_angle` from accelerometer vectors (`accel_x`, `accel_y`, `accel_z`) via `compute_tilt_angles()`, deriving `is_upright = tilt_angle < 15.0` when needed.
+- Computes `pitch`, `roll`, and `tilt_angle` from accelerometer vectors (`accel_x`, `accel_y`, `accel_z`) via `compute_tilt_angles()`. The tilt switch and the angle are separate readings; never derive one from the other.
 - Absent sensors on any node MUST receive `{"val": None, "status": "NOT_CONNECTED", "unit": ...}` in `packet["sensors"]` and `None` at the top level.

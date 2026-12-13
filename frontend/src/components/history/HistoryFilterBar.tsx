@@ -2,7 +2,6 @@ import React, { useRef, useEffect } from 'react';
 import { Search, Filter, X, RefreshCw } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
-import { DEFAULT_POLES } from '../../constants/polesCatalog';
 
 export interface HistoryFilterBarProps {
   searchQuery: string;
@@ -79,7 +78,7 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
           <Search style={{ width: '15px', height: '15px', color: '#94a3b8', flexShrink: 0 }} />
           <input
             type="text"
-            placeholder="Search seq, pole, voltage, temp, water..."
+            placeholder="Search sequence, node, voltage or water"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -170,20 +169,19 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>Field Pole Node:</label>
+                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>Node</label>
                 <PoleSelectDropdown
-                  poles={DEFAULT_POLES}
                   selectedPoleId={poleFilter}
                   onSelectPole={(id) => setPoleFilter(id)}
                   allowAllOption={true}
-                  allOptionLabel="All Field Poles"
+                  allOptionLabel="All nodes"
                   width="100%"
                   size="sm"
                 />
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>Orientation Status:</label>
+                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>Tilt switch</label>
                 <select
                   value={uprightFilter}
                   onChange={(e) => setUprightFilter(e.target.value as any)}
@@ -197,9 +195,9 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
                     cursor: 'pointer'
                   }}
                 >
-                  <option value="all">Any Orientation</option>
+                  <option value="all">Any</option>
                   <option value="upright">Upright Only</option>
-                  <option value="tilted">Tilted / Fallen Hazards Only</option>
+                  <option value="tilted">Tilted only</option>
                 </select>
               </div>
 

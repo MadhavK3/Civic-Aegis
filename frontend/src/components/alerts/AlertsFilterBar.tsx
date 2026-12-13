@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Search, Filter, X } from 'lucide-react';
 import type { AlertWorkflowStatus, PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
-import { DEFAULT_POLES } from '../../constants/polesCatalog';
 
 export type AlertStatusFilter = 'all' | AlertWorkflowStatus;
 
@@ -84,7 +83,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
           <Search style={{ width: '15px', height: '15px', color: '#94a3b8', flexShrink: 0 }} />
           <input
             type="text"
-            placeholder="Search alerts by title, description, or sensor..."
+            placeholder="Search alerts by title, description or sensor"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
@@ -190,14 +189,13 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
               {/* Scalable Pole Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
-                  Field Pole Node:
+                  Node
                 </label>
                 <PoleSelectDropdown
-                  poles={DEFAULT_POLES}
                   selectedPoleId={selectedPoleFilter}
                   onSelectPole={(id) => setSelectedPoleFilter(id)}
                   allowAllOption={true}
-                  allOptionLabel="All Nodes"
+                  allOptionLabel="All nodes"
                   width="100%"
                   size="sm"
                 />
@@ -206,7 +204,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
               {/* Severity Filter */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
-                  Severity Level:
+                  Severity
                 </label>
                 <select
                   value={selectedSeverityFilter}
@@ -235,7 +233,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
               {activeTab === 'all' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
-                    Resolution Status:
+                    Status
                   </label>
                   <select
                     value={selectedStatusFilter}

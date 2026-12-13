@@ -16,7 +16,7 @@ async def create_tables_and_indexes(conn: asyncpg.Connection):
             water_depth DOUBLE PRECISION,
             is_upright BOOLEAN,
             voltage DOUBLE PRECISION,
-            current_ma DOUBLE PRECISION,
+            current_a DOUBLE PRECISION,
             power DOUBLE PRECISION,
             energy DOUBLE PRECISION,
             frequency DOUBLE PRECISION,
@@ -38,6 +38,17 @@ async def create_tables_and_indexes(conn: asyncpg.Connection):
             raw_payload TEXT,
             created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
         );
+    """)
+
+    # The column always held amperes; the old name said milliamps
+    await conn.execute("""
+        DO $$
+        BEGIN
+            IF EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_name='telemetry' AND column_name='current_ma') THEN
+                ALTER TABLE telemetry RENAME COLUMN current_ma TO current_a;
+            END IF;
+        END $$;
     """)
 
     telemetry_columns = [
@@ -74,6 +85,40 @@ async def create_tables_and_indexes(conn: asyncpg.Connection):
                 END IF;
             END $$;
         """)
+
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS networks (
+            number INT PRIMARY KEY,
+            name TEXT NOT NULL,
+            serial_port TEXT
+        );
+    """)
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS nodes (
+            uid INT PRIMARY KEY,
+            number INT NOT NULL,
+            name TEXT NOT NULL,
+            network INT NOT NULL DEFAULT 1,
+            role VARCHAR(16) NOT NULL DEFAULT 'relay',
+            lat DOUBLE PRECISION,
+            lng DOUBLE PRECISION,
+            radius DOUBLE PRECISION NOT NULL DEFAULT 170,
+            sensors TEXT NOT NULL DEFAULT '[]',
+            hardware_id TEXT,
+            legacy_pole_id INT,
+            deleted BOOLEAN NOT NULL DEFAULT FALSE
+        );
+    """)
+
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS node_addresses (
+            lat DOUBLE PRECISION NOT NULL,
+            lng DOUBLE PRECISION NOT NULL,
+            address TEXT NOT NULL,
+            PRIMARY KEY (lat, lng)
+        );
+    """)
+    await conn.execute("ALTER TABLE node_addresses ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'nominatim'")
 
     # Persistent alerts supporting Alert -> Assign -> Track -> Resolve workflow
     await conn.execute("""

@@ -1,5 +1,5 @@
 import math
-from typing import Dict, Any, Optional, Tuple
+from typing import Dict, Optional
 
 
 def compute_tilt_angles(

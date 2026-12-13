@@ -5,8 +5,8 @@ import type { PortInfo } from '../../types/telemetry';
 export interface TelemetrySourceCardProps {
   selectedPort: string;
   ports: PortInfo[];
-  activeInputMode: 'serial' | 'mqtt' | 'simulated';
-  setActiveInputMode: (mode: 'serial' | 'mqtt' | 'simulated') => void;
+  activeInputMode: 'serial' | 'mqtt';
+  setActiveInputMode: (mode: 'serial' | 'mqtt') => void;
   streamError: string | null;
   onConfigUpdate: (portName: string) => void;
   onScanPorts: () => void;
@@ -25,12 +25,6 @@ export interface TelemetrySourceCardProps {
   mqttStatusMsg: { text: string; isError: boolean } | null;
   isConnectingMqtt: boolean;
   onSaveMqtt: (e: React.FormEvent) => void;
-  simulatorInterval: number;
-  setSimulatorInterval: (interval: number) => void;
-  simulatorScenario: 'normal' | 'flood' | 'electrocution' | 'pole_down';
-  onChangeSimulatorScenario: (scenario: 'normal' | 'flood' | 'electrocution' | 'pole_down') => void;
-  simulatorStatusMsg: { text: string; isError: boolean } | null;
-  isUpdatingSimulator: boolean;
 }
 
 export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
@@ -55,13 +49,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
   setMqttPassword,
   mqttStatusMsg,
   isConnectingMqtt,
-  onSaveMqtt,
-  simulatorInterval,
-  setSimulatorInterval,
-  simulatorScenario,
-  onChangeSimulatorScenario,
-  simulatorStatusMsg,
-  isUpdatingSimulator
+  onSaveMqtt
 }) => {
   return (
     <section style={{
@@ -93,7 +81,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
           <label style={{ fontSize: '12px', fontWeight: '600', color: '#334155', display: 'block', marginBottom: '6px' }}>
             Operational Mode
           </label>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <button
               type="button"
               onClick={() => {
@@ -136,25 +124,6 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
             >
               MQTT
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveInputMode('simulated')}
-              style={{
-                padding: '8px 10px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                border: '1px solid',
-                backgroundColor: activeInputMode === 'simulated' ? '#4338ca' : '#ffffff',
-                color: activeInputMode === 'simulated' ? '#ffffff' : '#475569',
-                borderColor: activeInputMode === 'simulated' ? '#4338ca' : '#d5dfeb',
-                textAlign: 'center',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              Simulated
-            </button>
           </div>
           {streamError && (
             <div role="alert" style={{ marginTop: '6px', fontSize: '12px', fontWeight: 600, color: '#dc2626' }}>
@@ -163,77 +132,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
           )}
         </div>
 
-        {activeInputMode === 'simulated' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{
-              padding: '10px 12px',
-              borderRadius: '8px',
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              fontSize: '12px',
-              color: '#475569',
-              lineHeight: '1.45'
-            }}>
-              Test packets for Poles 1-3. They are stored and listed separately from serial and MQTT data, and are never published to the broker.
-            </div>
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: '600', color: '#475569', display: 'block', marginBottom: '4px' }}>
-                Simulation Scenario
-              </label>
-              <select
-                disabled={isUpdatingSimulator}
-                value={simulatorScenario}
-                onChange={(e) => onChangeSimulatorScenario(e.target.value as 'normal' | 'flood' | 'electrocution' | 'pole_down')}
-                style={{
-                  width: '100%',
-                  padding: '7px 10px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  border: '1px solid #d5dfeb',
-                  backgroundColor: '#ffffff',
-                  color: '#0f172a'
-                }}
-              >
-                <option value="normal">Normal Operation</option>
-                <option value="flood">Flood Surge (High Water Depth)</option>
-                <option value="electrocution">Electrocution Risk (Water + Voltage)</option>
-                <option value="pole_down">Pole Down (Severe Tilt / Not Upright)</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ fontSize: '11px', fontWeight: '600', color: '#475569', display: 'block', marginBottom: '4px' }}>
-                Emit Interval (seconds)
-              </label>
-              <select
-                value={simulatorInterval}
-                onChange={(e) => setSimulatorInterval(parseFloat(e.target.value))}
-                style={{
-                  width: '100%',
-                  padding: '7px 10px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  border: '1px solid #d5dfeb',
-                  backgroundColor: '#ffffff',
-                  color: '#0f172a'
-                }}
-              >
-                <option value={0.5}>0.5s (Fast)</option>
-                <option value={1.0}>1.0s (Standard)</option>
-                <option value={1.5}>1.5s (Default)</option>
-                <option value={3.0}>3.0s (Low Rate)</option>
-              </select>
-            </div>
-            {simulatorStatusMsg && (
-              <div style={{
-                fontSize: '12px',
-                fontWeight: '600',
-                color: simulatorStatusMsg.isError ? '#dc2626' : '#15803d'
-              }}>
-                {simulatorStatusMsg.text}
-              </div>
-            )}
-          </div>
-        ) : activeInputMode === 'mqtt' ? (
+        {activeInputMode === 'mqtt' ? (
           <form onSubmit={onSaveMqtt} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '8px' }}>
               <div>
@@ -252,7 +151,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                     border: '1px solid #d5dfeb',
                     backgroundColor: '#ffffff'
                   }}
-                  placeholder="192.168.1.100"
+                  placeholder="Broker address"
                   required
                 />
               </div>
@@ -277,7 +176,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <div>
                 <label style={{ fontSize: '11px', fontWeight: '600', color: '#475569', display: 'block', marginBottom: '4px' }}>
                   Client User
@@ -334,7 +233,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   border: '1px solid #d5dfeb',
                   backgroundColor: '#ffffff'
                 }}
-                placeholder="sensors/smartpole/#"
+                placeholder="Topic filter"
                 required
               />
             </div>

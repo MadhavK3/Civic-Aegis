@@ -19,6 +19,7 @@ desktop.ini
 .env
 .env.*
 *.env
+!.env.example
 
 # Local Databases
 *.db
@@ -67,3 +68,12 @@ backend/data/floodcast/raw/
 backend/data/floodcast/processed/
 # Generated Docs Build Artifacts
 api_docs_dist/
+
+# Tool output
+.ruff_cache/
+coverage/
+test-results/
+playwright-report/
+
+# Personal Claude Code settings
+.claude/settings.local.json

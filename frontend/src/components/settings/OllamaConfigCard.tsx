@@ -63,7 +63,7 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
               backgroundColor: '#ffffff',
               fontFamily: 'monospace'
             }}
-            placeholder="qwen2.5:0.5b or llama3.2:1b"
+            placeholder="Model name, for example qwen2.5:7b"
             required
           />
           <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '3px' }}>
@@ -88,7 +88,7 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
               backgroundColor: '#ffffff',
               fontFamily: 'monospace'
             }}
-            placeholder="http://127.0.0.1:11434"
+            placeholder="Address of the Ollama server"
             required
           />
           <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '3px' }}>

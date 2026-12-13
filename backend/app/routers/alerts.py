@@ -75,7 +75,7 @@ def create_alerts_router():
                 notes=req.notes,
             )
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
         if not result:
             raise HTTPException(status_code=404, detail="Alert not found.")
         event_type = "ALERT_RESOLVED" if result.get("status") == "RESOLVED" else "ALERT_UPDATED"

@@ -77,7 +77,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff'
               }}
-              placeholder="localhost"
+              placeholder="Database host"
               required
             />
           </div>
@@ -138,8 +138,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff'
               }}
-              placeholder="••••••••"
-              required
+              placeholder="Leave blank to keep the current one"
             />
           </div>
         </div>

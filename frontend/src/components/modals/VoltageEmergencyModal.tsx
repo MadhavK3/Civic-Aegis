@@ -2,7 +2,7 @@ import React from 'react';
 import { ShieldAlert, Zap, Compass, MapPin, Volume2, VolumeX, X } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import type { Emergency } from '../../hooks/useEmergencyAlarm';
-import { getPoleById } from '../../constants/polesCatalog';
+import { getNode, nodeLabel } from '../../state/nodes';
 
 interface VoltageEmergencyModalProps {
   /** Emergencies the operator has not acknowledged yet */
@@ -58,18 +58,18 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
 
         <ul style={{ listStyle: 'none', margin: 0, padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '10px', overflowY: 'auto' }}>
           {emergencies.map((e) => {
-            const pole = getPoleById(e.poleId);
+            const node = getNode(e.poleId);
             const Icon = e.kind === 'voltage' ? Zap : Compass;
             return (
               <li key={e.key} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', border: '1px solid #fca5a5', backgroundColor: '#fef2f2', borderRadius: '8px' }}>
                 <Icon size={24} color="#dc2626" style={{ flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
-                    Pole {e.poleId}: {e.kind === 'voltage' ? `voltage ${e.value?.toFixed(1)} V` : 'tilted or fallen'}
+                    {nodeLabel(e.poleId)}: {e.kind === 'voltage' ? `voltage ${e.value?.toFixed(1)} V` : 'tilted or fallen'}
                   </div>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    {pole?.location}
-                    {e.signalLost && <strong style={{ color: '#b91c1c' }}> · Signal lost, treat as still live</strong>}
+                    {node?.name}
+                    {e.signalLost && <strong style={{ color: '#b91c1c' }}> Signal lost, treat as still live</strong>}
                   </div>
                 </div>
                 <button type="button" onClick={() => onNavigateToLocation(e.poleId)} style={buttonStyle}>

@@ -1,8 +1,7 @@
 import React from 'react';
-import { Radio, Grid3x3, Compass, Maximize2, Minimize2 } from 'lucide-react';
+import { Radio, Grid3x3, Grid2x2, ArrowLeft } from 'lucide-react';
 import type { PoleId, PoleState } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
-import { DEFAULT_POLES } from '../../constants/polesCatalog';
 
 interface MapHeaderBarProps {
   selectedPoleId?: PoleId;
@@ -14,8 +13,7 @@ interface MapHeaderBarProps {
   onToggleCoverage: () => void;
   showGrid: boolean;
   onToggleGrid: () => void;
-  isFullscreen: boolean;
-  onToggleFullscreen: () => void;
+  onBack: () => void;
 }
 
 const pill = (active: boolean): React.CSSProperties => ({
@@ -43,8 +41,7 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
   onToggleCoverage,
   showGrid,
   onToggleGrid,
-  isFullscreen,
-  onToggleFullscreen
+  onBack
 }) => {
   return (
     <div
@@ -60,15 +57,17 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
         gap: '12px'
       }}
     >
-      {/* Left: Focused Node Selector */}
-      <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+        <button type="button" onClick={onBack} style={pill(true)}>
+          <ArrowLeft style={{ width: '16px', height: '16px' }} />
+          Back to Dashboard
+        </button>
         {selectedPoleId && onSelectPoleId ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '14px', fontWeight: '700', color: '#0f1f3a' }}>
-              Inspect Node:
+              Inspect node
             </span>
             <PoleSelectDropdown
-              poles={DEFAULT_POLES}
               selectedPoleId={selectedPoleId}
               onSelectPole={onSelectPoleId}
               poleStateMap={poleStateMap}
@@ -87,7 +86,7 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
           style={pill(showMeshLinks)}
         >
           <Radio style={{ width: '16px', height: '16px' }} />
-          Mesh RF Links
+          Mesh links
         </button>
 
         <button
@@ -96,7 +95,7 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
           style={pill(showCoverage)}
         >
           <Grid3x3 style={{ width: '16px', height: '16px' }} />
-          Coverage Radius
+          Coverage
         </button>
 
         <button
@@ -104,16 +103,8 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
           aria-pressed={showGrid}
           style={pill(showGrid)}
         >
-          <Compass style={{ width: '16px', height: '16px' }} />
-          Grid Overlay
-        </button>
-
-        <button
-          onClick={onToggleFullscreen}
-          style={pill(false)}
-        >
-          {isFullscreen ? <Minimize2 style={{ width: '16px', height: '16px' }} /> : <Maximize2 style={{ width: '16px', height: '16px' }} />}
-          {isFullscreen ? 'Exit Fullscreen' : 'Expand'}
+          <Grid2x2 style={{ width: '16px', height: '16px' }} />
+          Grid
         </button>
       </div>
     </div>

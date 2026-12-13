@@ -26,7 +26,7 @@ Much of the list depends on them.
 
 - [x] **One name.** The UI says NIRIKSHA; the README, AI replies, firmware, MQTT topics and scripts say CIVIC-AEGIS. **Done:** CIVIC-AEGIS is the project, Niriksha the prototype.
 - [x] **One dashboard.** The home page renders two complete dashboards, one above the other ([App.tsx](frontend/src/App.tsx)). Recommended: keep the new overview and move the useful custom cards into a separate page. **Done:** alerts on top; custom cards moved to their own page.
-- [x] **Simulator: keep or remove.** The uncommitted simulator breaks rule 10 of [AGENTS.md](AGENTS.md). If you need it for demos, make it an explicit dev-only flag, keep it out of the database and show a permanent "SIMULATED" banner. Otherwise remove it. **Done:** kept as one of three isolated streams.
+- [x] **Simulator: keep or remove.** The uncommitted simulator breaks rule 10 of [AGENTS.md](AGENTS.md). If you need it for demos, make it an explicit dev-only flag, keep it out of the database and show a permanent "SIMULATED" banner. Otherwise remove it. **Done:** removed from the application. Fake boards now exist only in the tests.
 - [x] **Offline or online maps.** The project rules require air-gapped operation, but the maps load tiles from Esri, OpenStreetMap and OpenTopoMap. **Done:** online.
 - [ ] **What each pole really has.** Firmware, backend, UI text and simulator disagree. Write one hardware table and derive everything from it.
 
@@ -80,12 +80,12 @@ The firmware items need your explicit go-ahead, since AGENTS.md makes the sketch
 - [ ] CSV export from Reports silently stops at 2,000 rows.
 
 **Settings page**
-- [x] Saving MQTT sends the literal mask `••••••••` as the password, and user `iot_user`.
+- [x] Saving MQTT sends the literal mask `********` as the password, and user `iot_user`.
 - [ ] Saving database settings sends `postgres` as the password unless you retype it.
 - [ ] Baud rate choice is ignored; 115200 is always sent.
 - [ ] MQTT and Ollama settings are lost on restart, although Ollama says "saved".
 - [ ] Threshold save reports success even when the server rejects it; invalid input silently clears the value.
-- [ ] MQTT topic has three different defaults (`niriksha/…`, `civic-aegis/…`, `sensors/smartpole/#`).
+- [ ] MQTT topic has three different defaults (`niriksha/...`, `civic-aegis/...`, `sensors/smartpole/#`).
 
 ## 5. Backend reliability (P1)
 
@@ -105,6 +105,7 @@ The firmware items need your explicit go-ahead, since AGENTS.md makes the sketch
 - [ ] CORS allows every origin, so any web page open in your browser can call the API, including wiping data and changing database, MQTT and Ollama settings. Restrict origins and protect the destructive routes.
 - [ ] The database settings route writes values into `.env` unescaped.
 - [ ] The mesh password is hardcoded in all three sketches. Change it if the repository is public.
+- [ ] AWS deployment (private VPN-only access, Cognito MFA, phone-call alerts, Bedrock with redaction). Plan and decisions: [docs/AWS_INTEGRATION_PLAN.md](docs/AWS_INTEGRATION_PLAN.md).
 
 ## 7. Frontend structure and design (P2)
 

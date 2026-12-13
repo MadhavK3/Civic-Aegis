@@ -1,106 +1,58 @@
 import time
-from typing import Dict, Any
+from typing import Any, Dict
 from app.analytics.tilt_kinematics import compute_tilt_angles
+
+_METER_FIELDS = ("current_a", "power", "energy", "frequency", "pf")
 
 
 def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Dict[str, Any]:
     """
-    Normalizes incoming sensor readings from Serial COM or MQTT into a unified schema.
-    Sensors without active hardware readings are explicitly marked 'NOT_CONNECTED'.
+    Turns a raw serial or MQTT message into the flat internal packet.
+    A reading the message does not carry stays None.
+
+    The tilt switch (`is_upright`) and the measured angle (`tilt_angle`) are kept
+    apart: neither is ever filled in from the other.
     """
-    pole_id = int(data.get("pole_id", 1))
-    mesh_node_id = data.get("mesh_node_id")
-    timestamp = float(data.get("timestamp", time.time()))
-
-    water_depth_val = data.get("water_depth")
-    is_upright_val = data.get("is_upright")
-    voltage_val = data.get("voltage")
-    current_val = data.get("current", data.get("current_ma"))
-    power_val = data.get("power")
-    energy_val = data.get("energy")
-    freq_val = data.get("frequency")
-    pf_val = data.get("pf")
-
-    # Pole 1 firmware emits stubbed 0.0 values for PZEM-004T fields despite lacking PZEM hardware
-    if (
-        pole_id == 1
-        and (current_val or 0.0) == 0.0
-        and (power_val or 0.0) == 0.0
-        and (energy_val or 0.0) == 0.0
-    ):
-        current_val = None
-        power_val = None
-        energy_val = None
-        freq_val = None
-        pf_val = None
-
-    # 6-Axis IMU (MPU6050)
-    ax_val = data.get("accel_x")
-    ay_val = data.get("accel_y")
-    az_val = data.get("accel_z")
-    gx_val = data.get("gyro_x")
-    gy_val = data.get("gyro_y")
-    gz_val = data.get("gyro_z")
-
-    angles = compute_tilt_angles(ax_val, ay_val, az_val)
-    pitch_val = angles["pitch"]
-    roll_val = angles["roll"]
-    tilt_angle_val = angles["tilt_angle"]
-
-    if is_upright_val is None and tilt_angle_val is not None:
-        is_upright_val = tilt_angle_val < 15.0
-
-    def sensor_entry(val: Any, unit: str = "") -> Dict[str, Any]:
-        if val is not None:
-            return {"val": val, "status": "CONNECTED", "unit": unit}
-        return {"val": None, "status": "NOT_CONNECTED", "unit": unit}
-
-    sensors = {
-        "water_depth": sensor_entry(water_depth_val, "cm"),
-        "tilt": {
-            "val": 1 if is_upright_val is True else (0 if is_upright_val is False else None),
-            "status": "CONNECTED" if is_upright_val is not None else "NOT_CONNECTED",
-            "is_upright": is_upright_val,
-        },
-        "voltage": sensor_entry(voltage_val, "V"),
-        "current": sensor_entry(current_val, "A"),
-        "power": sensor_entry(power_val, "W"),
-        "energy": sensor_entry(energy_val, "kWh"),
-        "frequency": sensor_entry(freq_val, "Hz"),
-        "pf": sensor_entry(pf_val, ""),
-        "accel_x": sensor_entry(ax_val, "m/s²"),
-        "accel_y": sensor_entry(ay_val, "m/s²"),
-        "accel_z": sensor_entry(az_val, "m/s²"),
-        "gyro_x": sensor_entry(gx_val, "°/s"),
-        "gyro_y": sensor_entry(gy_val, "°/s"),
-        "gyro_z": sensor_entry(gz_val, "°/s"),
-        "pitch": sensor_entry(pitch_val, "°"),
-        "roll": sensor_entry(roll_val, "°"),
-        "tilt_angle": sensor_entry(tilt_angle_val, "°"),
-    }
-
-    return {
+    reported = data.get("pole_id")
+    packet: Dict[str, Any] = {
         "seq": data.get("seq", seq),
-        "timestamp": round(timestamp, 3),
-        "pole_id": pole_id,
-        "mesh_node_id": mesh_node_id,
-        "water_depth": sensors["water_depth"]["val"],
-        "is_upright": sensors["tilt"]["is_upright"],
-        "voltage": sensors["voltage"]["val"],
-        "current_ma": sensors["current"]["val"],
-        "power": sensors["power"]["val"],
-        "energy": sensors["energy"]["val"],
-        "frequency": sensors["frequency"]["val"],
-        "pf": sensors["pf"]["val"],
-        "accel_x": ax_val,
-        "accel_y": ay_val,
-        "accel_z": az_val,
-        "gyro_x": gx_val,
-        "gyro_y": gy_val,
-        "gyro_z": gz_val,
-        "pitch": pitch_val,
-        "roll": roll_val,
-        "tilt_angle": tilt_angle_val,
-        "sensors": sensors,
+        "timestamp": round(float(data.get("timestamp", time.time())), 3),
+        "pole_id": None if reported is None else int(reported),
+        "mesh_node_id": data.get("mesh_node_id"),
+        "node_uid": data.get("node_uid"),
+        "network": data.get("network"),
+        "water_depth": data.get("water_depth"),
+        "is_upright": data.get("is_upright"),
+        "voltage": data.get("voltage"),
+        "current_a": data.get("current", data.get("current_a")),
+        "power": data.get("power"),
+        "energy": data.get("energy"),
+        "frequency": data.get("frequency"),
+        "pf": data.get("pf"),
         "source": source,
     }
+    for axis in ("accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z"):
+        packet[axis] = data.get(axis)
+    packet.update(compute_tilt_angles(packet["accel_x"], packet["accel_y"], packet["accel_z"]))
+    if data.get("tilt_angle") is not None and packet["tilt_angle"] is None:
+        packet["tilt_angle"] = data["tilt_angle"]
+    return packet
+
+
+def apply_capabilities(packet: Dict[str, Any], sensors) -> Dict[str, Any]:
+    """
+    Some firmware sends 0 for hardware it does not have. A zero from a sensor the
+    node is not fitted with becomes "not connected". Anything non-zero is kept,
+    so a wrong tick box can never hide a real hazard.
+    """
+    if not sensors:
+        return packet
+    if "power_meter" not in sensors and all(not packet.get(k) for k in ("current_a", "power", "energy")):
+        for key in _METER_FIELDS:
+            packet[key] = None
+    for sensor, key in (("water_depth", "water_depth"), ("voltage", "voltage")):
+        if sensor not in sensors and packet.get(key) == 0 and not (sensor == "voltage" and "power_meter" in sensors):
+            packet[key] = None
+    if "tilt_switch" not in sensors and packet.get("is_upright") is True:
+        packet["is_upright"] = None
+    return packet

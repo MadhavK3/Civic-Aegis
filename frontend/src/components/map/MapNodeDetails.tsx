@@ -65,17 +65,13 @@ const coords = (p: PoleGeoConfig) => `${Math.abs(p.lat).toFixed(4)}° ${p.lat >=
 export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, selectedPacket, poleState, statusInfo, onSelectPole }) => {
   const pole = selectedPole;
   const online = Boolean(selectedPacket) && poleState?.isOffline === false;
-  const hazard = online && statusInfo.label !== 'OPTIMAL ONLINE' ? statusInfo : null;
+  const hazard = online && statusInfo.label !== 'Normal' ? statusInfo : null;
 
   const voltage = sensorValue(selectedPacket, 'voltage');
   const depth = sensorValue(selectedPacket, 'water_depth');
-  const orientation =
-    !selectedPacket || selectedPacket.is_upright === null || selectedPacket.is_upright === undefined
-      ? null
-      : selectedPacket.is_upright
-        ? 'Upright'
-        : 'Tilted';
-  const meshStatus = !selectedPacket ? 'No packets received' : online ? 'Connected' : `Lost · ${poleState?.secondsSince ?? '?'} s ago`;
+  const upright = selectedPacket?.is_upright ?? null;
+  const angle = selectedPacket?.tilt_angle ?? null;
+  const meshStatus = !selectedPacket ? 'No packets received' : online ? 'Connected' : `Lost ${poleState?.secondsSince ?? '?'} s ago`;
 
   const valueStyle = (ok: boolean | null): React.CSSProperties => ({
     fontWeight: 600,
@@ -162,9 +158,15 @@ export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, se
         </div>
         <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
-            <Gauge size={19} color={MUTED} /> Orientation
+            <Gauge size={19} color={MUTED} /> Tilt switch
           </span>
-          <span style={valueStyle(orientation === null ? null : orientation === 'Upright')}>{orientation ?? 'Not Connected'}</span>
+          <span style={valueStyle(upright)}>{upright === null ? 'Not Connected' : upright ? 'Upright' : 'Tilted'}</span>
+        </div>
+        <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Gauge size={19} color={MUTED} /> Tilt angle
+          </span>
+          <span style={angle === null ? valueStyle(null) : { fontWeight: 600 }}>{angle === null ? 'Not Connected' : `${angle.toFixed(1)}°`}</span>
         </div>
         <div style={row}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
@@ -190,13 +192,13 @@ export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, se
       </section>
 
       {/* Pole details */}
-      <section style={card} aria-label="Pole details">
+      <section style={card} aria-label="Node details">
         <h4 style={sectionTitle}>
-          <MapPin size={21} color={NAVY} fill={NAVY} stroke="#ffffff" /> Pole Details
+          <MapPin size={21} color={NAVY} fill={NAVY} stroke="#ffffff" /> Node details
         </h4>
         <div style={{ ...row, padding: '4px 2px', fontSize: '14.5px' }}>
-          <span style={{ color: MUTED }}>Pole ID</span>
-          <span style={{ fontWeight: 600 }}>P{pole.id}</span>
+          <span style={{ color: MUTED }}>Node number</span>
+          <span style={{ fontWeight: 600 }}>{pole.number}</span>
         </div>
         <div style={{ ...row, padding: '4px 2px', fontSize: '14.5px' }}>
           <span style={{ color: MUTED }}>Role</span>

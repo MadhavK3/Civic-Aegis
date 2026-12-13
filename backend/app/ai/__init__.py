@@ -1,21 +1,15 @@
-from .schemas import ChatMessage, ChatRequest, ChatResponse, OllamaConfigRequest
+from .schemas import ChatMessage, ChatRequest, OllamaConfigRequest
 from .diagnostics import build_offline_ai_response
-from .ollama import (
-    query_ollama,
-    save_chat_to_markdown,
-    get_ollama_host,
-    get_ollama_model,
-    save_ollama_config,
-)
+from .ollama import chat_with_tools, get_ollama_host, get_ollama_model, save_ollama_config
+from .tools import AssistantToolbox
 
 __all__ = [
+    "AssistantToolbox",
     "ChatMessage",
     "ChatRequest",
-    "ChatResponse",
     "OllamaConfigRequest",
     "build_offline_ai_response",
-    "query_ollama",
-    "save_chat_to_markdown",
+    "chat_with_tools",
     "get_ollama_host",
     "get_ollama_model",
     "save_ollama_config",

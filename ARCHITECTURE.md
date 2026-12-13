@@ -1,8 +1,8 @@
 # Architecture Reference: CIVIC-AEGIS Infrastructure Safety Network
 
-CIVIC-AEGIS is an offline-capable, distributed electrocution and structural tilt hazard monitoring platform. This document serves as the high-level technical architecture reference, outlining the end-to-end telemetry pipeline: distributed wireless mesh sensor nodes, dual-protocol ingestion (UART/MQTT), local algorithmic signal conditioning (Kalman filtering, EWMA/CUSUM & IsolationForest anomaly detection, hazard fusion), asynchronous database persistence, and real-time dashboard rendering.
+CIVIC-AEGIS is a locally hosted, distributed electrocution and structural tilt hazard monitoring platform. This document serves as the high-level technical architecture reference, outlining the end-to-end telemetry pipeline: distributed wireless mesh sensor nodes, serial or MQTT ingestion, local algorithmic signal conditioning (Kalman filtering, EWMA/CUSUM & IsolationForest anomaly detection, hazard fusion), asynchronous database persistence, and real-time dashboard rendering.
 
-For detailed subsystem documentation, refer to the [Technical Documentation Hub](file:///d:/proj/SIH/docs/README.md).
+Any number of nodes is supported. They are grouped into mesh networks, each with one gateway, and laid out by the operator on the full-window Site Setup screen, opened from Settings. A water warning limit set for a node wins over the limit set for all nodes; with neither, 15 cm applies. Devices can be added at any time without renumbering existing ones. A node's radio range is capped at 170 m; the map draws likely hop-by-hop routes to the gateway from the placed positions (not reported by the mesh) and lists nodes with no route.
 
 ---
 
@@ -24,20 +24,20 @@ For detailed subsystem documentation, refer to the [Technical Documentation Hub]
   "flowchart": { "curve": "basis", "htmlLabels": true, "nodeSpacing": 25, "rankSpacing": 40 }
 } }%%
 flowchart TB
-    subgraph EDGE["Field Sensor Nodes (2.4 GHz RF Mesh)"]
+    subgraph EDGE["One mesh network (2.4 GHz), for each network on the site"]
         direction LR
-        P1["<b>Pole 1: Electrocution &amp; Submersion</b><br/>ZMPT101B · HC-SR04<br/>SW-520D Tilt<br/><i>TX: 2300ms</i>"]
-        P2["<b>Pole 2: Grid &amp; Current</b><br/>PZEM-004T (V, I, W, kWh, PF)<br/>HC-SR04 · SW-520D Tilt<br/><i>TX: 2700ms</i>"]
-        P3["<b>Pole 3: Gateway &amp; IMU Hub</b><br/>painlessMesh Root Sink · MPU6050 IMU<br/>Serial UART Bridge (115200)"]
+        P1["<b>Relay node</b><br/>Voltage probe or PZEM-004T<br/>HC-SR04, tilt switch"]
+        P2["<b>Relay node</b><br/>Any mix of the supported sensors"]
+        P3["<b>Gateway node</b><br/>painlessMesh root, motion sensor<br/>USB serial (115200)"]
         P1 -.->|"painlessMesh RF"| P3
         P2 -.->|"painlessMesh RF"| P3
     end
 
-    subgraph INGEST["Dual Concurrent Protocols (FastAPI)"]
+    subgraph INGEST["Ingestion, one active stream (FastAPI)"]
         direction LR
-        SER["<b>PySerial Ingestor</b><br/>Daemon thread · 2s backoff"]
+        SER["<b>PySerial Ingestor</b><br/>One reader per gateway port"]
         MQ["<b>Async MQTT Ingestor</b><br/>aiomqtt client (TCP 1883)"]
-        NORM["<b>Unified Normalizer</b><br/>Maps payload → Canonical schema<br/>Inactive → NOT_CONNECTED"]
+        NORM["<b>Unified Normalizer</b><br/>Maps payload to Canonical schema<br/>Inactive to NOT_CONNECTED"]
         SER --> NORM
         MQ --> NORM
     end
@@ -47,7 +47,7 @@ flowchart TB
     subgraph PIPELINE["Algorithmic Signal Processing Pipeline"]
         direction LR
         KAL["<b>1D Kalman Filter Bank</b><br/>Tuned Q/R noise rejection"]
-        ANOM["<b>Streaming Anomaly Bank</b><br/>EWMA baseline · CUSUM drift"]
+        ANOM["<b>Streaming Anomaly Bank</b><br/>EWMA baseline, CUSUM drift"]
         FUS["<b>Hazard Fusion Engine</b><br/>Electrocution &amp; Tilt Indices"]
         KAL --> ANOM --> FUS
     end
@@ -63,10 +63,10 @@ flowchart TB
     FUS -->|"Enriched record"| BUF
     FUS -->|"Real-time stream"| WS
 
-    PG[("<b>PostgreSQL 14+</b><br/>asyncpg pool · executemany")]
+    PG[("<b>PostgreSQL 14+</b><br/>asyncpg pool, executemany")]
     BUF ==>|"Multi-row batch transaction"| PG
 
-    CLIENT["<b>React 19 + Vite Dashboard (Air-Gapped)</b><br/>Sliding window (50-100 pts) · rAF 60 FPS throttler · Web Audio siren"]
+    CLIENT["<b>React 19 + Vite Dashboard</b><br/>Sliding window (50-100 pts), rAF 60 FPS throttler, Web Audio siren"]
     WS ==>|"WebSocket /ws/telemetry"| CLIENT
 
     classDef default fill:#ffffff,stroke:#64748b,stroke-width:1px,color:#0f172a;
@@ -87,53 +87,48 @@ flowchart TB
 
 ---
 
-## 2. Layered Modular Architecture
-
-Every module across the backend and frontend enforces single responsibility and clear separation of concerns:
+## 2. Where things live
 
 ```
-SIH/
-├── backend/app/
-│   ├── core/
-│   │   ├── config.py              # Strongly typed settings from .env (44 lines)
-│   │   └── __init__.py
-│   ├── db/
-│   │   ├── connection.py          # asyncpg pool lifecycle & re-auth (114 lines)
-│   │   ├── schema.py              # DDL schema migrations & performance indexes (87 lines)
-│   │   ├── buffer.py              # Memory batch buffer & flusher (78 lines)
-│   │   ├── telemetry_repo.py      # Telemetry history, stats, and queries (188 lines)
-│   │   ├── alerts_repo.py         # Incident persistence, resolution, dedup (169 lines)
-│   │   └── __init__.py
-│   ├── protocols/
-│   │   ├── normalizer.py          # Unified sensor schema transformation (77 lines)
-│   │   ├── serial_manager.py      # Crash-resilient PySerial listener (116 lines)
-│   │   ├── mqtt_manager.py        # Asynchronous aiomqtt subscriber & publisher (122 lines)
-│   │   └── __init__.py
-│   ├── analytics/
-│   │   ├── kalman.py              # 1D discrete-time linear Kalman filter (59 lines)
-│   │   ├── anomaly.py             # Streaming EWMA and CUSUM drift detection (71 lines)
-│   │   ├── fusion_engine.py       # Electrocution Risk & Tilt debounce scoring
-│   │   └── __init__.py
-│   ├── ai/
-│   │   ├── schemas.py             # Pydantic models for chat & Ollama (16 lines)
-│   │   ├── diagnostics.py         # Deterministic domain rule heuristics (118 lines)
-│   │   ├── ollama.py              # Ollama LLM integration & Markdown audit (85 lines)
-│   │   └── __init__.py
-│   ├── routers/
-│   │   ├── ports.py               # Serial COM listing & baud setup (26 lines)
-│   │   ├── mqtt.py                # MQTT client status & configuration (26 lines)
-│   │   ├── telemetry.py           # Recent, historical, stats, and CSV export (134 lines)
-│   │   ├── alerts.py              # Incident query and resolution endpoints (65 lines)
-│   │   ├── websockets.py          # Real-time WebSocket streaming (23 lines)
-│   │   ├── ai_assistant.py        # Assistant chat endpoint (85 lines)
-│   │   └── __init__.py
-│   ├── connection_manager.py      # Thread-safe WebSocket connection registry (39 lines)
-│   └── schemas.py                 # Common schemas (16 lines)
-├── backend/database.py            # Backward-compatibility facade (46 lines)
-├── backend/serial_manager.py      # Backward-compatibility facade (7 lines)
-├── backend/mock_simulator.py      # Deprecation stub enforcing zero-mock directive (11 lines)
-└── backend/main.py                # Application entrypoint & lifespan (108 lines)
+backend/
+├── main.py              Startup, shutdown and the ingest path
+└── app/
+    ├── core/            Settings, hazard limits, the wire message, text cleanup
+    ├── nodes/           Node and network registry, board to node matching
+    ├── protocols/       Normalizer, serial readers, MQTT, stream choice
+    ├── analytics/       Kalman, EWMA and CUSUM, Isolation Forest, tilt, hazard fusion
+    ├── forecasting/     FloodCast water level model
+    ├── db/              Pool, schema, batch buffer, readings, alerts, nodes, forecasts
+    ├── ai/              Assistant tools, Ollama client, rule based fallback
+    └── routers/         REST and WebSocket endpoints
+
+frontend/src/
+├── components/          Views, map, 3D pole view, assistant panel, settings
+├── hooks/               Live readings, alerts, hazards and siren
+├── state/               Site layout shared by every page
+├── utils/               Wire message parsing, series and tilt helpers
+└── constants/, theme/, types/
 ```
+
+### Node identity
+
+Each node has a permanent `uid`, stored with readings and alerts, and a `number` that the operator sees and can edit. A packet is matched to a node by the board's mesh ID. An unknown board is registered as unplaced and is analysed and alarmed like any other until it is assigned.
+
+### Node addresses
+
+`GET /api/nodes/addresses` reverse-geocodes placed nodes: through BigDataCloud's keyed API when `BIGDATACLOUD_API_KEY` is set (area level, no street), otherwise a Nominatim-compatible service (`GEOCODER_URL`, street level). Both empty turns it off. One request a second, cached by position and service in `node_addresses`. BigDataCloud's keyless endpoint must not be used: its terms forbid stored or server-side coordinates. Node coordinates leave the site for that lookup. The dashboard node list searches number, name and address.
+
+### One message format
+
+`app/core/wire.py` builds the message used by the WebSocket, the REST API and the CSV export, and `frontend/src/utils/wire.ts` reads it. Both test suites check against `shared/telemetry.example.json`, so the two cannot drift apart. A sensor a node does not carry has status `NOT_CONNECTED` and value `null`.
+
+### Streams
+
+Serial and MQTT are the only streams, and exactly one is active. History, alerts and the assistant are filtered by stream, and filter and model state resets on a switch. `backend/tests/test_stream_isolation.py` enforces this.
+
+### Assistant
+
+The assistant reads through tools over the registry, repositories and status objects. Actions are only proposals: the dashboard shows a Confirm button that calls the ordinary alert and water limit endpoints.
 
 ---
 
@@ -166,14 +161,14 @@ flowchart TB
 
     subgraph ANOMALY["Stage 2: Streaming Anomaly &amp; Drift Engine"]
         direction TB
-        A_OP["• EWMA Baseline: μₖ = μₖ₋₁ + α(xₖ - μₖ₋₁)<br/>• Surge Spike Test: |zₖ| = |xₖ - μₖ| / σₖ &gt; 3.0<br/>• Two-Sided CUSUM: Sₖ⁺ = max(0, Sₖ₋₁⁺ + eₖ - k)"]
+        A_OP["- EWMA Baseline: μₖ = μₖ₋₁ + α(xₖ - μₖ₋₁)<br/>- Surge Spike Test: |zₖ| = |xₖ - μₖ| / σₖ &gt; 3.0<br/>- Two-Sided CUSUM: Sₖ⁺ = max(0, Sₖ₋₁⁺ + eₖ - k)"]
     end
 
     KALMAN -->|"Noise-Suppressed x̂"| ANOMALY
 
     subgraph FUSION["Stage 3: Multi-Sensor Composite Hazard Fusion"]
         direction TB
-        F_OP["• Electrocution Risk Index: min(100, V_score × Depth_factor)<br/>• Tilt Debounce: Multi-frame persistence check"]
+        F_OP["- Electrocution Risk Index: min(100, V_score × Depth_factor)<br/>- Tilt Debounce: Multi-frame persistence check"]
     end
 
     ANOMALY -->|"Conditioned metric stream"| FUSION
@@ -203,26 +198,9 @@ flowchart TB
 
 ---
 
-## 4. Ingestion & Storage Decoupling Architecture
+## 4. Ingestion and storage
 
-To guarantee the backend handles bursts without locking the asyncio loop:
-1. **Serial Background Thread**: Dedicated thread reads UART non-blockingly, catching `SerialException` and reconnecting with fixed 2-second backoff.
-2. **aiomqtt Ingestion Task**: Concurrent async coroutine subscribing to `civic-aegis/poles/+/telemetry`.
-3. **Decoupled Batch Buffer**: Packets append to an in-memory queue. Flushes occur every 250-300 ms or upon reaching 50 records via `asyncpg.Connection.executemany`.
-4. **WebSocket Fan-Out**: Thread-safe async registry broadcasts packets to connected browser tabs without blocking database transactions.
-
----
-
-## 5. Comprehensive Documentation Matrix
-
-For complete technical specifications, consult the dedicated documentation chapters:
-
-- **[01. System Architecture](file:///d:/proj/SIH/docs/01_SYSTEM_ARCHITECTURE.md)**: End-to-end topology, fault boundaries, and data lifecycles.
-- **[02. Hardware & Mesh Network](file:///d:/proj/SIH/docs/02_HARDWARE_AND_MESH.md)**: Microcontroller pinout tables, painlessMesh RF cadence, and sensor calibration math.
-- **[03. Ingestion & Protocols](file:///d:/proj/SIH/docs/03_INGESTION_AND_PROTOCOLS.md)**: PySerial thread, aiomqtt client, zero-mock directive, and unified schema normalizer.
-- **[04. Analytics & Algorithms](file:///d:/proj/SIH/docs/04_ANALYTICS_AND_ALGORITHMS.md)**: 1D Kalman filter state equations, EWMA, CUSUM drift detection, and hazard fusion scoring.
-- **[05. Database & Storage](file:///d:/proj/SIH/docs/05_DATABASE_AND_STORAGE.md)**: PostgreSQL DDL schemas, indexing strategies, and asyncpg batch buffering.
-- **[06. Frontend & Dashboard](file:///d:/proj/SIH/docs/06_FRONTEND_AND_DASHBOARD.md)**: React 19 architecture, 60fps RAF throttling, sliding window buffer, and procedural Web Audio sirens.
-- **[07. AI Diagnostics Engine](file:///d:/proj/SIH/docs/07_AI_DIAGNOSTICS_ENGINE.md)**: Deterministic heuristic safety rules, Ollama local LLM runtime, and dynamic telemetry injection.
-- **[08. Operations & Runbook](file:///d:/proj/SIH/docs/08_OPERATIONS_AND_RUNBOOK.md)**: PowerShell CLI (`manage.ps1`), port mappings, configuration, and troubleshooting runbooks.
-- **[09. Modular Architecture](file:///d:/proj/SIH/docs/09_MODULAR_COMPONENTS.md)**: Frontend and backend component hierarchy, sub-file directory breakdown, and single-responsibility guidelines.
+1. **Serial readers:** one per network gateway port. They catch `SerialException` and reconnect after 2 seconds, so an unplugged cable never stops the server. Identical packets heard by two gateways are stored once.
+2. **MQTT task:** an `aiomqtt` subscriber on the topic set in `MQTT_TOPIC`.
+3. **Batch buffer:** readings queue in memory and are written with `executemany` every 250 to 300 ms, or at 50 records.
+4. **WebSocket fan out:** every connected browser gets each message without waiting for the database.

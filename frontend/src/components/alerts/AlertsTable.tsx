@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Clock, ExternalLink, Check, UserPlus, Play } from 'lucide-react';
 import type { AlertWorkflowStatus, PersistentAlert, PoleId } from '../../types/telemetry';
+import { nodeLabel } from '../../state/nodes';
 
 export interface AlertsTableProps {
   paginatedAlerts: PersistentAlert[];
@@ -37,10 +38,11 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
   activeTab
 }) => {
   const [assigningId, setAssigningId] = useState<number | null>(null);
-  const [assigneeInput, setAssigneeInput] = useState<string>('Field Team A');
+  const [assigneeInput, setAssigneeInput] = useState<string>('');
 
   const submitAssign = (id: number) => {
-    const trimmed = assigneeInput.trim() || 'Field Team A';
+    const trimmed = assigneeInput.trim();
+    if (!trimmed) return;
     if (onAssignAlert) {
       onAssignAlert(id, trimmed);
     }
@@ -179,7 +181,7 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                         cursor: 'pointer'
                       }}
                     >
-                      Pole {alert.pole_id}
+                      {nodeLabel(alert.pole_id)}
                       <ExternalLink style={{ width: '10px', height: '10px', color: '#64748b' }} />
                     </button>
                   </td>
@@ -245,7 +247,8 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                               style={{ width: '96px', padding: '3px 6px', fontSize: '11px', border: '1px solid #d5dfeb', borderRadius: '4px' }}
                             />
                             <button
-                              onClick={() => submitAssign(alert.id)}
+                              disabled={!assigneeInput.trim()}
+                                onClick={() => submitAssign(alert.id)}
                               style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #2563eb', backgroundColor: '#eff6ff', color: '#2563eb', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}
                             >
                               Save
@@ -255,7 +258,7 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                           onAssignAlert && (
                             <button
                               onClick={() => {
-                                setAssigneeInput(alert.assigned_to || 'Field Team A');
+                                setAssigneeInput(alert.assigned_to || '');
                                 setAssigningId(alert.id);
                               }}
                               style={{

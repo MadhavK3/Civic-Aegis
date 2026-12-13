@@ -20,6 +20,7 @@ export interface SceneModule {
 
 export interface SceneNeighbour {
   id: number;
+  label: string;
   isRoot: boolean;
   online: boolean;
   distanceM: number;
@@ -105,10 +106,9 @@ export class PoleScene {
   private introT = 1;
   private introStartedAt = 0;
   private readonly introFrom = new THREE.Vector3(1.5, 46, 6);
-  private readonly introTo = new THREE.Vector3(7.0, 5.7, 9.2);
+  private readonly introTo = new THREE.Vector3(4.5, 3.9, 5.9);
   private readonly targetFrom = new THREE.Vector3(0, 0, 0);
-  private readonly targetTo = new THREE.Vector3(0, 3.6, 0);
-  private resumeRotateAt = 0;
+  private readonly targetTo = new THREE.Vector3(0, 2.5, 0);
   private frame = 0;
   private slowFrames = 0;
   private sampledFrames = 0;
@@ -147,14 +147,6 @@ export class PoleScene {
     this.controls.minDistance = 4.5;
     this.controls.maxDistance = 30;
     this.controls.maxPolarAngle = 1.48;
-    this.controls.autoRotateSpeed = 0.55;
-    this.controls.addEventListener('start', () => {
-      this.controls.autoRotate = false;
-      this.resumeRotateAt = Number.POSITIVE_INFINITY;
-    });
-    this.controls.addEventListener('end', () => {
-      this.resumeRotateAt = this.clock.elapsedTime + 6;
-    });
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
@@ -165,7 +157,6 @@ export class PoleScene {
 
   /** Camera travels from a map-like overhead view down to the pole. */
   playIntro() {
-    this.controls.autoRotate = false;
     if (this.reducedMotion) {
       this.introT = 1;
       this.camera.position.copy(this.introTo);
@@ -428,8 +419,8 @@ export class PoleScene {
     this.anchors.set('esp32', this.worldOf(anchor));
     const mcu = st.modules.find((m) => m.spec.kind === 'mcu');
     if (mcu && st.showLabels) {
-      const role = st.isRoot ? 'Root hub radio' : 'Relay radio';
-      this.addLeader(anchor, new THREE.Vector3(0.95, 3.75, z), mcu, `${role} · 2.4 GHz`);
+      const role = st.isRoot ? 'Gateway radio' : 'Relay radio';
+      this.addLeader(anchor, new THREE.Vector3(0.95, 3.75, z), mcu, `${role}, 2.4 GHz`);
     }
   }
 
@@ -513,28 +504,6 @@ export class PoleScene {
         side = 'right';
         break;
       }
-      case 'gas':
-      case 'climate': {
-        const index = m.spec.id === 'mq135' ? 0 : m.spec.id === 'mq7' ? 1 : 2;
-        const y = 2.62 - index * 0.17;
-        const x = -(r + 0.05);
-        if (m.spec.kind === 'gas') {
-          const body = this.mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 16), metal);
-          body.rotation.z = Math.PI / 2;
-          body.position.set(x, y, 0.02);
-          this.tiltGroup.add(body);
-          const base = this.mesh(new THREE.BoxGeometry(0.03, 0.07, 0.07), pcbBlue);
-          base.position.set(x + 0.03, y, 0.02);
-          this.tiltGroup.add(base);
-        } else {
-          const body = this.mesh(new THREE.BoxGeometry(0.03, 0.08, 0.06), new THREE.MeshStandardMaterial({ color: '#60a5fa', roughness: 0.6 }));
-          body.position.set(x, y, 0.02);
-          this.tiltGroup.add(body);
-        }
-        this.wireTo(new THREE.Vector3(x + 0.03, y, 0.02));
-        anchor = new THREE.Vector3(x - 0.03, y, 0.02);
-        break;
-      }
       case 'usb': {
         const z = radiusAt(ENCLOSURE_Y) + 0.06;
         const path = new THREE.CatmullRomCurve3([
@@ -604,11 +573,11 @@ export class PoleScene {
       line.computeLineDistances();
       this.linkGroup.add(line);
 
-      const role = n.isRoot ? 'Root Hub' : 'Relay';
+      const role = n.isRoot ? 'gateway' : 'relay';
       const dist = n.distanceM >= 1000 ? `${(n.distanceM / 1000).toFixed(2)} km` : `${Math.round(n.distanceM)} m`;
       const tag = document.createElement('div');
       tag.className = `nk-pole3d-node nk-pole3d-node--${n.online ? (n.isRoot ? 'root' : 'relay') : 'offline'}`;
-      tag.innerHTML = `<b>P${n.id} · ${role}</b><span>${dist} · ${n.online ? 'Online' : 'Offline'}</span>`;
+      tag.innerHTML = `<b>Node ${n.label} (${role})</b><span>${dist}, ${n.online ? 'Online' : 'Offline'}</span>`;
       const obj = new CSS2DObject(tag);
       obj.position.set(pos.x, 6.25, pos.z);
       this.linkGroup.add(obj);
@@ -654,7 +623,7 @@ export class PoleScene {
       new THREE.LineBasicMaterial({ color: m.state === 'live' ? '#2563eb' : '#94a3b8', transparent: true, opacity: 0.7 })
     );
     this.tiltGroup.add(line);
-    const value = m.state === 'live' || m.state === 'stale' ? (m.reading ? ` · ${m.reading}` : '') : '';
+    const value = m.state === 'live' || m.state === 'stale' ? (m.reading ? `: ${m.reading}` : '') : '';
     const html = `<b>${m.spec.part}</b><span>${purpose}</span><em>${MODULE_STATE_LABEL[m.state]}${value}</em>`;
     this.addLabel(this.tiltGroup, labelPos, html, m.state, m.spec.id);
   }
@@ -789,12 +758,7 @@ export class PoleScene {
       const k = easeInOutCubic(this.introT);
       this.camera.position.lerpVectors(this.introFrom, this.introTo, k);
       this.controls.target.lerpVectors(this.targetFrom, this.targetTo, k);
-      if (this.introT >= 1) {
-        this.controls.enabled = true;
-        this.resumeRotateAt = now + 1.2;
-      }
-    } else if (!this.reducedMotion && !this.controls.autoRotate && now >= this.resumeRotateAt) {
-      this.controls.autoRotate = true;
+      if (this.introT >= 1) this.controls.enabled = true;
     }
     this.controls.update(dt);
 

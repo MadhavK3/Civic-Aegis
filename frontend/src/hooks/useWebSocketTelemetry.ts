@@ -1,14 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { TelemetryPacket, PortInfo, PoleId, WebSocketFloodForecast } from '../types/telemetry';
 import { trimPerPole } from '../utils/telemetrySeries';
+import { fromWire, fromWireList, isTelemetry } from '../utils/wire';
+import { fetchLayout, setLayout } from '../state/nodes';
+import { API_BASE, WS_URL } from '../constants/api';
+import type { LatestByNode } from './useHazardDetection';
 
 const HISTORY_PER_POLE = 90;
 
 export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPacket[]>([]);
-  const [latestPole1, setLatestPole1] = useState<TelemetryPacket | null>(null);
-  const [latestPole2, setLatestPole2] = useState<TelemetryPacket | null>(null);
-  const [latestPole3, setLatestPole3] = useState<TelemetryPacket | null>(null);
+  const [latestByNode, setLatestByNode] = useState<LatestByNode>({});
   const [latestAny, setLatestAny] = useState<TelemetryPacket | null>(null);
   const [latestForecastByPole, setLatestForecastByPole] = useState<Partial<Record<PoleId, WebSocketFloodForecast>>>({});
 
@@ -25,11 +27,13 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const historyRef = useRef<TelemetryPacket[]>([]);
   const wsRef = useRef<WebSocket | null>(null);
   const onWsMessageRef = useRef(onWsMessage);
-  onWsMessageRef.current = onWsMessage;
+  useEffect(() => {
+    onWsMessageRef.current = onWsMessage;
+  });
 
   const scanPorts = useCallback(async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/ports');
+      const res = await fetch(`${API_BASE}/api/ports`);
       const json = await res.json();
       setPorts(json.ports || []);
       setSerialConnected(Boolean(json.is_connected));
@@ -39,7 +43,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
         setSelectedPort(json.ports[0].device);
       }
 
-      const mqttRes = await fetch('http://127.0.0.1:8000/api/mqtt');
+      const mqttRes = await fetch(`${API_BASE}/api/mqtt`);
       const mqttJson = await mqttRes.json();
       setMqttConnected(Boolean(mqttJson.connected));
     } catch (err) {
@@ -49,23 +53,18 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const hydrateRecent = useCallback(async () => {
     try {
-      const res = await fetch('http://127.0.0.1:8000/api/telemetry/recent?limit=300');
+      const res = await fetch(`${API_BASE}/api/telemetry/recent?limit=300`);
       const json = await res.json();
-      if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-        historyRef.current = trimPerPole(json.data, HISTORY_PER_POLE);
+      const rows = fromWireList(json.data);
+      if (rows.length > 0) {
+        historyRef.current = trimPerPole(rows, HISTORY_PER_POLE);
         setTelemetryHistory(historyRef.current);
 
         const now = Date.now() / 1000;
-        json.data.forEach((pkt: TelemetryPacket) => {
-          if (now - (pkt.timestamp || 0) < 30) {
-            if (pkt.pole_id === 1) setLatestPole1(pkt);
-            else if (pkt.pole_id === 2) setLatestPole2(pkt);
-            else if (pkt.pole_id === 3) setLatestPole3(pkt);
-          }
-        });
-        const lastPkt = json.data[json.data.length - 1];
-        if (now - (lastPkt.timestamp || 0) < 30) {
-          setLatestAny(lastPkt);
+        const recent = rows.filter((pkt) => now - (pkt.timestamp || 0) < 30);
+        if (recent.length > 0) {
+          setLatestByNode((prev) => ({ ...prev, ...Object.fromEntries(recent.map((p) => [p.pole_id, p])) }));
+          setLatestAny(recent[recent.length - 1]);
         }
       }
     } catch (err) {
@@ -76,9 +75,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const clearLiveState = useCallback(() => {
     historyRef.current = [];
     setTelemetryHistory([]);
-    setLatestPole1(null);
-    setLatestPole2(null);
-    setLatestPole3(null);
+    setLatestByNode({});
     setLatestAny(null);
     setLatestForecastByPole({});
   }, []);
@@ -96,7 +93,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const handleConfigUpdate = useCallback(async (portName: string) => {
     try {
-      await fetch('http://127.0.0.1:8000/api/ports/config', {
+      await fetch(`${API_BASE}/api/ports/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ port: portName, baudrate: 115200 })
@@ -110,7 +107,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const handleResetData = useCallback(async () => {
     try {
-      await fetch('http://127.0.0.1:8000/api/telemetry/reset', { method: 'POST' });
+      await fetch(`${API_BASE}/api/telemetry/reset`, { method: 'POST' });
       clearLiveState();
     } catch (err) {
       console.error('Telemetry reset failed', err);
@@ -118,7 +115,9 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   }, [clearLiveState]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- state is set when the request returns
     scanPorts();
+    fetchLayout();
     hydrateRecent();
 
     const rateInterval = setInterval(() => {
@@ -129,10 +128,13 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
     let reconnectTimer: ReturnType<typeof setTimeout>;
 
     const connectWebSocket = () => {
-      const ws = new WebSocket('ws://127.0.0.1:8000/ws');
+      const ws = new WebSocket(WS_URL);
       wsRef.current = ws;
 
-      ws.onopen = () => setWsConnected(true);
+      ws.onopen = () => {
+        setWsConnected(true);
+        fetchLayout();
+      };
 
       ws.onmessage = (event) => {
         try {
@@ -156,23 +158,22 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
             return;
           }
 
-          if (packet.seq !== undefined) {
+          if (packet.type === 'NODES_CHANGED') {
+            setLayout(packet);
+            return;
+          }
+
+          if (isTelemetry(packet)) {
+            const reading = fromWire(packet);
             packetCountRef.current += 1;
-            setLatestAny(packet);
-
-            if (packet.pole_id === 1) setLatestPole1(packet);
-            else if (packet.pole_id === 2) setLatestPole2(packet);
-            else if (packet.pole_id === 3) setLatestPole3(packet);
-
-            if (packet.flood_forecast && (packet.pole_id === 1 || packet.pole_id === 2 || packet.pole_id === 3)) {
-              const pid = packet.pole_id as PoleId;
-              setLatestForecastByPole((prev) => ({
-                ...prev,
-                [pid]: packet.flood_forecast as WebSocketFloodForecast
-              }));
+            setLatestAny(reading);
+            setLatestByNode((prev) => ({ ...prev, [reading.pole_id]: reading }));
+            if (reading.flood_forecast) {
+              const forecast = reading.flood_forecast;
+              setLatestForecastByPole((prev) => ({ ...prev, [reading.pole_id]: forecast }));
             }
 
-            historyRef.current = trimPerPole([...historyRef.current, packet], HISTORY_PER_POLE);
+            historyRef.current = trimPerPole([...historyRef.current, reading], HISTORY_PER_POLE);
             window.requestAnimationFrame(() => {
               setTelemetryHistory(historyRef.current);
             });
@@ -201,9 +202,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   return {
     telemetryHistory,
-    latestPole1,
-    latestPole2,
-    latestPole3,
+    latestByNode,
     latestAny,
     latestForecastByPole,
     ports,
@@ -215,11 +214,6 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
     streamSource,
     scanPorts,
     handleConfigUpdate,
-    handleResetData,
-    setTelemetryHistory,
-    setLatestPole1,
-    setLatestPole2,
-    setLatestPole3,
-    setLatestAny
+    handleResetData
   };
 }

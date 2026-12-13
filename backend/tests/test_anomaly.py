@@ -1,4 +1,3 @@
-import pytest
 from app.analytics.anomaly import StreamingEWMA, CUSUMDriftDetector, AnomalyDetectorBank
 
 

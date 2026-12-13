@@ -7,7 +7,7 @@ the live service both call `compute_feature_matrix`, so the two paths cannot dri
 
 Bucket semantics (matches preprocessing.resample_deployment_5min): the bucket labelled
 t holds the median of observations in [t, t+5m). A forecast "h minutes ahead" therefore
-targets the median of [t+h, t+h+5m) — i.e. measured from the end of the newest bucket
+targets the median of [t+h, t+h+5m), i.e. measured from the end of the newest bucket
 the target window *starts* h-5 minutes later and is centred h-2.5 minutes later.
 """
 

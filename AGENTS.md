@@ -30,9 +30,11 @@
    - Use `requestAnimationFrame` to throttle canvas/SVG rendering from raw high-frequency WebSocket packet rates to eliminate canvas/SVG lag during continuous 24/7 uptime.
 
 6. **Multi-Node Mesh Telemetry & Unified Sensor Schema**
+   - Any number of nodes, in any number of mesh networks with one gateway each, laid out by the operator on the Site Setup page. Never assume three poles. A node's permanent `uid` keys its history; its `number` is editable.
+   - Tilt has two independent readings: `tilted` (switch) and `tilt_angle` (degrees). Never derive one from the other.
    - Microcontroller `.ino` sketches in `firmware/` (`pole1_sensor_node/`, `pole2_sensor_node/`, `pole3_gateway_hub/`) are read-only and must never be altered directly by agents unless explicitly directed.
-   - All poles transmit into the Root Hub (Pole 3) and are parsed into a **unified sensor schema**.
-   - Telemetry packets emitted over WebSockets and saved to PostgreSQL provide the aligned sensor suite (`water_depth`, `is_upright`, `voltage`, `current_ma`, `power`, `energy`, `frequency`, `pf`, 6-axis IMU `accel_*`/`gyro_*`/`pitch`/`roll`/`tilt_angle`, plus ML `anomaly_score`/`is_ml_anomaly`).
+   - All nodes transmit into their network gateway and are parsed into a **unified sensor schema**.
+   - Telemetry packets emitted over WebSockets and saved to PostgreSQL provide the aligned sensor suite (`water_depth`, `is_upright`, `voltage`, `current_a`, `power`, `energy`, `frequency`, `pf`, 6-axis IMU `accel_*`/`gyro_*`/`pitch`/`roll`/`tilt_angle`, plus ML `anomaly_score`/`is_ml_anomaly`).
    - If a pole does not physically carry or activate a specific sensor, its status in `sensors` MUST be explicitly set to `"NOT_CONNECTED"` and its numerical value to `null`/`None`.
    - The React frontend must visually display `"Not Connected"` for inactive sensors instead of displaying misleading `0` values.
 
@@ -48,15 +50,16 @@
    - Code must look natural, intentional, and human-written by experienced systems engineers.
    - Avoid synthetic AI boilerplate comments and maintain defensive error handling, resource cleanups, edge-case guards, and strict type safety.
 
-10. **Telemetry Streams (Serial, MQTT, Simulated)**
+10. **Telemetry Streams (Serial, MQTT)**
    - Exactly one stream is active, chosen in Settings (`/api/stream`, default from `STREAM_SOURCE`, else serial).
    - Streams must never affect one another: only the active stream is analysed, stored, alarmed and displayed. History, alerts and AI context are filtered by stream, and filter/model state resets on a switch.
-   - The simulator is allowed. Its data is tagged `simulated`, marked on screen, and never published to the MQTT broker.
-   - `backend/tests/test_stream_isolation.py` enforces this and runs in CI.
+   - The application contains no simulator, mock data or sample values. Fake boards and fake models live only under `backend/tests/` and `frontend/e2e/` or `frontend/src/__tests__/`.
+   - Site specific values (node layout, names, addresses, people) come from the database, `.env` files or user input, never from literals in the code.
+   - `backend/tests/test_stream_isolation.py` enforces stream separation and runs in CI.
 
 11. **Algorithmic & ML Telemetry Processing**
    - Ingested telemetry passes through:
-     - **1D Kalman Filtering**: Adaptive noise rejection on raw analog and ultrasonic sensors (`water_depth`, `voltage`, `current_ma`).
+     - **1D Kalman Filtering**: Adaptive noise rejection on raw analog and ultrasonic sensors (`water_depth`, `voltage`, `current_a`).
      - **Streaming Statistical Anomaly Detection**: Exponentially Weighted Moving Average (EWMA), streaming Z-score spike flagging, and Cumulative Sum (CUSUM) drift detection.
      - **scikit-learn Isolation Forest Anomaly Detection**: Multivariate unsupervised scoring across active electrical, water submersion, and tilt kinematics features.
      - **Hazard Severity**: One voltage rule for every pole (>5 V is critical, whichever module measured it). Voltage and tilt are critical and sound the siren until acknowledged; a silent pole never clears them. High water is a side warning only.

@@ -10,7 +10,7 @@ const acknowledgeAll = (e: Emergencies): Emergencies =>
 
 describe('reduceEmergencies', () => {
   it('raises voltage and tilt emergencies for any pole', () => {
-    const state = reduceEmergencies({}, [null, packet(100, { voltage: 230 }), packet(100, { voltage: null, is_upright: false })], 100);
+    const state = reduceEmergencies({}, [null, packet(100, { pole_id: 2, voltage: 230 }), packet(100, { pole_id: 3, voltage: null, is_upright: false })], 100);
     expect(Object.keys(state).sort()).toEqual(['2:voltage', '3:tilt']);
   });
 
@@ -39,6 +39,11 @@ describe('reduceEmergencies', () => {
 
     state = reduceEmergencies(state, [packet(later + 1, { voltage: 230 }), null, null], later + 1);
     expect(state['1:voltage'].acknowledged).toBe(false);
+  });
+
+  it('raises a tilt emergency from the angle alone', () => {
+    const state = reduceEmergencies({}, [packet(100, { pole_id: 9, is_upright: null, tilt_angle: 31 })], 100);
+    expect(Object.keys(state)).toEqual(['9:tilt']);
   });
 
   it('ignores water depth, which is a side alert', () => {

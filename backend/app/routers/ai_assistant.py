@@ -1,88 +1,78 @@
-import time
-from typing import Dict, Any
-from fastapi import APIRouter, HTTPException
+import json
+import logging
+from typing import AsyncIterator, Dict, Any
 
-from app.db import get_recent_telemetry, get_alerts, get_telemetry_stats
-from app.protocols.stream_source import stream_selector
-from app.ai.schemas import ChatRequest, ChatResponse, OllamaConfigRequest
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+
 from app.ai.diagnostics import build_offline_ai_response
 from app.ai.ollama import (
-    query_ollama,
-    save_chat_to_markdown,
+    ModelUnavailable,
+    build_messages,
+    chat_with_tools,
     get_ollama_host,
     get_ollama_model,
+    is_model_available,
+    save_chat_to_markdown,
     save_ollama_config,
 )
+from app.ai.schemas import ChatRequest, OllamaConfigRequest
+from app.ai.tools import AssistantToolbox
+
+logger = logging.getLogger("routers.ai")
+
+RULE_ENGINE = "Rule engine"
 
 
-def create_ai_assistant_router():
+def create_ai_assistant_router(toolbox: AssistantToolbox):
     router = APIRouter(prefix="/api/ai", tags=["ai-assistant"])
 
-    @router.post("/chat", response_model=ChatResponse)
-    async def chat_with_assistant(req: ChatRequest):
+    def focus_text(req: ChatRequest) -> str:
+        parts = []
+        if req.page:
+            parts.append(f"the {req.page} page")
+        node = toolbox.registry.get(req.active_pole) if req.active_pole else None
+        if node:
+            parts.append(f"node {node.number}")
+        return ", ".join(parts)
+
+    async def events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
+        reply, engine = "", f"Ollama ({get_ollama_model()})"
         try:
-            recent = await get_recent_telemetry(limit=60, stream=stream_selector.active)
-            latest_by_pole: Dict[int, Dict[str, Any]] = {}
-            for r in reversed(recent):
-                p_id = r.get("pole_id")
-                if p_id and p_id not in latest_by_pole:
-                    latest_by_pole[p_id] = r
-
-            active_alerts = await get_alerts(status="OPEN", limit=20, stream=stream_selector.active)
-            stats = await get_telemetry_stats(stream=stream_selector.active)
-
-            reply_text = await query_ollama(
-                prompt=req.message,
-                history=req.history or [],
-                latest_by_pole=latest_by_pole,
-                active_alerts=active_alerts,
-                active_pole=req.active_pole,
+            messages = build_messages(req.message, req.history or [], focus_text(req))
+            async for event in chat_with_tools(messages, toolbox):
+                reply += event.get("text", "")
+                yield event
+        except ModelUnavailable as exc:
+            logger.info(f"Model unavailable, answering from rules: {exc}")
+            engine = RULE_ENGINE
+            reply = build_offline_ai_response(
+                req.message,
+                await toolbox.latest_by_uid(),
+                await toolbox.open_alerts(),
+                toolbox.registry,
+                req.active_pole,
             )
+            yield {"type": "token", "text": reply}
+        except Exception as exc:
+            logger.error(f"Assistant failed: {exc}")
+            yield {"type": "error", "message": "The assistant could not finish that request."}
+            return
+        save_chat_to_markdown(req.message, reply, engine)
+        yield {"type": "done", "engine": engine}
 
-            source = f"Ollama ({get_ollama_model()})"
-            if not reply_text:
-                source = "Offline Heuristic Rule Engine"
-                reply_text = build_offline_ai_response(
-                    query=req.message,
-                    latest_by_pole=latest_by_pole,
-                    active_alerts=active_alerts,
-                    stats_data=stats,
-                    active_pole=req.active_pole,
-                )
+    @router.post("/chat")
+    async def chat(req: ChatRequest):
+        """Newline delimited JSON events, so the answer appears as it is written."""
+        async def body():
+            async for event in events(req):
+                yield json.dumps(event) + "\n"
 
-            save_chat_to_markdown(
-                user_message=req.message,
-                ai_reply=reply_text,
-                source=source,
-                latest_by_pole=latest_by_pole,
-                active_alerts_count=len(active_alerts),
-            )
+        return StreamingResponse(body(), media_type="application/x-ndjson")
 
-            return ChatResponse(
-                reply=reply_text,
-                context_summary={
-                    "engine": source,
-                    "active_poles": list(latest_by_pole.keys()),
-                    "active_alerts_count": len(active_alerts),
-                    "total_telemetry_records": stats.get("sample_count", 0),
-                },
-                timestamp=time.time(),
-            )
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Diagnostic error: {e}")
-
-    @router.get("/welcome")
-    async def get_welcome_message():
-        active_alerts = await get_alerts(status="OPEN", limit=10, stream=stream_selector.active)
-        return {
-            "message": (
-                "Hello Operator! I am **CIVIC-AEGIS AI**, monitoring Poles 1, 2, and 3 "
-                f"({len(active_alerts)} open alerts). Ask me to inspect electrical safety, "
-                "water submersion coupling, tilt kinematics, or Isolation Forest anomaly scores."
-            ),
-            "source": "Offline Heuristic Rule Engine",
-            "timestamp": time.time(),
-        }
+    @router.get("/status")
+    async def status():
+        return {"model": get_ollama_model(), "online": await is_model_available()}
 
     @router.get("/config")
     async def get_ai_config():

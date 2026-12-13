@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
-import { POLE_GEO_CONFIGS } from '../../constants/mapConfig';
+import { useGeoNodes } from '../../constants/mapConfig';
 import { LeafletPoleMap, type PoleMapStatus } from '../map/LeafletPoleMap';
 
 interface FleetMapDialogProps {
@@ -11,13 +11,12 @@ interface FleetMapDialogProps {
   onClose: () => void;
 }
 
-const GEO_POLES = Object.values(POLE_GEO_CONFIGS);
-
-/** Full interactive map for one pole, reusing the Live Sensor Map component as-is. */
+/** Full interactive map for one node, reusing the Live Sensor Map component as-is. */
 export const FleetMapDialog: React.FC<FleetMapDialogProps> = ({ poleId, statusByPole, onClose }) => {
   const closeRef = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<PoleId>(poleId);
-  const pole = POLE_GEO_CONFIGS[selected];
+  const nodes = useGeoNodes();
+  const pole = nodes.find((n) => n.id === selected);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -33,14 +32,14 @@ export const FleetMapDialog: React.FC<FleetMapDialogProps> = ({ poleId, statusBy
   }, [onClose]);
 
   return createPortal(
-    <div className="nk-fleet-modal" role="dialog" aria-modal="true" aria-label={`Map for ${pole?.name ?? `Pole ${selected}`}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="nk-fleet-modal" role="dialog" aria-modal="true" aria-label={`Map for ${pole?.name ?? 'node'}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="nk-fleet-modal__panel">
         <div className="nk-fleet-modal__head">
           <div>
-            <h3>{pole?.name ?? `Pole ${selected}`}</h3>
+            <h3>{pole?.name ?? 'Node'}</h3>
             {pole && (
               <p>
-                Configured site {pole.lat.toFixed(4)}°, {pole.lng.toFixed(4)}° · coverage {pole.coverageRadius} m
+                Placed at {pole.lat.toFixed(4)}°, {pole.lng.toFixed(4)}°, coverage {pole.coverageRadius} m
               </p>
             )}
           </div>
@@ -50,7 +49,7 @@ export const FleetMapDialog: React.FC<FleetMapDialogProps> = ({ poleId, statusBy
         </div>
         <div className="nk-fleet-modal__body">
           <LeafletPoleMap
-            poles={GEO_POLES}
+            poles={nodes}
             statusByPole={statusByPole}
             selectedPoleId={selected}
             onSelectPole={setSelected}

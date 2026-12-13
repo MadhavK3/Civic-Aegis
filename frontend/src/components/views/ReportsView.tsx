@@ -1,5 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { PersistentAlert, PoleId } from '../../types/telemetry';
+import { API_BASE } from '../../constants/api';
+import { useNodes } from '../../state/nodes';
+import { networkColour } from '../../constants/mapConfig';
 import { AuditChartsSection } from '../reports/AuditChartsSection';
 import { ReportsFilterBar } from '../reports/ReportsFilterBar';
 import { ReportExecutiveSummary } from '../reports/ReportExecutiveSummary';
@@ -10,6 +13,7 @@ interface ReportsViewProps {
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) => {
+  const nodes = useNodes();
   const [timeWindow, setTimeWindow] = useState<'1h' | '6h' | '24h' | '7d'>('24h');
   const [selectedPole, setSelectedPole] = useState<PoleId | 'all'>('all');
   const [statsData, setStatsData] = useState<Record<number, PoleStatSummary>>({});
@@ -18,7 +22,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
   const [generatedAt, setGeneratedAt] = useState<Date>(new Date());
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     setIsLoading(true);
     try {
       const now = Date.now() / 1000;
@@ -28,7 +32,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
       else if (timeWindow === '7d') duration = 7 * 24 * 3600;
 
       const sinceTimestamp = now - duration;
-      let url = `http://127.0.0.1:8000/api/telemetry/stats?since_timestamp=${sinceTimestamp}`;
+      let url = `${API_BASE}/api/telemetry/stats?since_timestamp=${sinceTimestamp}`;
       if (selectedPole !== 'all') {
         url += `&pole_id=${selectedPole}`;
       }
@@ -45,11 +49,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [timeWindow, selectedPole]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- shows the refresh spinner while statistics load
     fetchStats();
-  }, [timeWindow, selectedPole]);
+  }, [fetchStats]);
 
   const handleExportCsv = () => {
     const now = Date.now() / 1000;
@@ -59,7 +64,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
     else if (timeWindow === '7d') duration = 7 * 24 * 3600;
 
     const sinceTimestamp = now - duration;
-    let url = `http://127.0.0.1:8000/api/telemetry/export?since_timestamp=${sinceTimestamp}&limit=2000`;
+    let url = `${API_BASE}/api/telemetry/export?since_timestamp=${sinceTimestamp}&limit=2000`;
     if (selectedPole !== 'all') {
       url += `&pole_id=${selectedPole}`;
     }
@@ -76,48 +81,39 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
   const resolvedCount = persistentAlerts.filter((a) => a.status === 'RESOLVED').length;
   const totalAlerts = persistentAlerts.length;
 
-  // Prepare chart dataset: Alert exposure by pole node
-  const poleAlertsData = useMemo(() => {
-    const counts: Record<number, { critical: number; warning: number }> = {
-      1: { critical: 0, warning: 0 },
-      2: { critical: 0, warning: 0 },
-      3: { critical: 0, warning: 0 }
-    };
+  const poleAlertsData = useMemo(
+    () =>
+      nodes.map((node) => {
+        const own = persistentAlerts.filter((a) => a.pole_id === node.uid);
+        return {
+          name: `Node ${node.number}`,
+          critical: own.filter((a) => a.severity === 'critical').length,
+          warning: own.filter((a) => a.severity === 'warning').length
+        };
+      }),
+    [nodes, persistentAlerts]
+  );
 
-    persistentAlerts.forEach((a) => {
-      const pid = a.pole_id;
-      if (counts[pid]) {
-        if (a.severity === 'critical') counts[pid].critical += 1;
-        else if (a.severity === 'warning') counts[pid].warning += 1;
-      }
-    });
+  const nodeSampleDistribution = useMemo(
+    () =>
+      nodes.map((node) => ({
+        name: `Node ${node.number}`,
+        samples: statsData[node.uid]?.sample_count || 0,
+        fill: networkColour(node.network)
+      })),
+    [nodes, statsData]
+  );
 
-    return [1, 2, 3].map((pid) => ({
-      name: `Pole ${pid}`,
-      critical: counts[pid]?.critical || 0,
-      warning: counts[pid]?.warning || 0
-    }));
-  }, [persistentAlerts]);
-
-  // Node frame ingestion distribution
-  const nodeSampleDistribution = useMemo(() => {
-    const colors: Record<number, string> = { 1: '#2563eb', 2: '#2563eb', 3: '#059669' };
-    return [1, 2, 3].map((pId) => ({
-      name: `Pole ${pId}`,
-      samples: statsData[pId]?.sample_count || 0,
-      fill: colors[pId] || '#2563eb'
-    }));
-  }, [statsData]);
-
-  // Average sensor metrics comparison
-  const averageMetricsData = useMemo(() => {
-    return [1, 2, 3].map((pId) => ({
-      name: `Pole ${pId}`,
-      voltage: statsData[pId]?.voltage?.avg ?? null,
-      power: statsData[pId]?.power?.avg ?? null,
-      water: statsData[pId]?.water_depth?.avg ?? null
-    }));
-  }, [statsData]);
+  const averageMetricsData = useMemo(
+    () =>
+      nodes.map((node) => ({
+        name: `Node ${node.number}`,
+        voltage: statsData[node.uid]?.voltage?.avg ?? null,
+        power: statsData[node.uid]?.power?.avg ?? null,
+        water: statsData[node.uid]?.water_depth?.avg ?? null
+      })),
+    [nodes, statsData]
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

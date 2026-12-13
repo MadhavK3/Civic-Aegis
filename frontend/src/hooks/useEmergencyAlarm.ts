@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PoleId, TelemetryPacket } from '../types/telemetry';
 import { OFFLINE_AFTER_SEC, VOLTAGE_ALARM_V } from '../constants/hazards';
+import { readTilt } from '../utils/tilt';
+import type { LatestByNode } from './useHazardDetection';
 
 export type EmergencyKind = 'voltage' | 'tilt';
 
@@ -23,7 +25,7 @@ export const CLEAR_HOLD_SEC = 30;
 
 /** true = dangerous, false = safe, null = the packet says nothing about this hazard */
 const readHazard = (pkt: TelemetryPacket, kind: EmergencyKind): boolean | null => {
-  if (kind === 'tilt') return typeof pkt.is_upright === 'boolean' ? !pkt.is_upright : null;
+  if (kind === 'tilt') return readTilt(pkt);
   return typeof pkt.voltage === 'number' ? pkt.voltage > VOLTAGE_ALARM_V : null;
 };
 
@@ -33,9 +35,10 @@ const readHazard = (pkt: TelemetryPacket, kind: EmergencyKind): boolean | null =
  */
 export function reduceEmergencies(prev: Emergencies, packets: (TelemetryPacket | null)[], nowSec: number): Emergencies {
   const next: Emergencies = { ...prev };
-  packets.forEach((pkt, index) => {
-    const poleId = (index + 1) as PoleId;
-    const fresh = pkt !== null && nowSec - pkt.timestamp <= OFFLINE_AFTER_SEC;
+  packets.forEach((pkt) => {
+    if (!pkt) return;
+    const poleId: PoleId = pkt.pole_id;
+    const fresh = nowSec - pkt.timestamp <= OFFLINE_AFTER_SEC;
 
     for (const kind of ['voltage', 'tilt'] as const) {
       const key = `${poleId}:${kind}`;
@@ -64,24 +67,21 @@ export function reduceEmergencies(prev: Emergencies, packets: (TelemetryPacket |
   return next;
 }
 
-export function useEmergencyAlarm(
-  latestPole1: TelemetryPacket | null,
-  latestPole2: TelemetryPacket | null,
-  latestPole3: TelemetryPacket | null,
-  streamSource: string | null
-) {
+export function useEmergencyAlarm(latestByNode: LatestByNode, streamSource: string | null) {
   const [entries, setEntries] = useState<Emergencies>({});
   const packets = useRef<(TelemetryPacket | null)[]>([]);
 
   // Readings from one stream say nothing about another
-  useEffect(() => {
+  const [entriesStream, setEntriesStream] = useState(streamSource);
+  if (entriesStream !== streamSource) {
+    setEntriesStream(streamSource);
     setEntries({});
-  }, [streamSource]);
+  }
 
   useEffect(() => {
-    packets.current = [latestPole1, latestPole2, latestPole3];
+    packets.current = Object.values(latestByNode);
     setEntries((prev) => reduceEmergencies(prev, packets.current, Date.now() / 1000));
-  }, [latestPole1, latestPole2, latestPole3]);
+  }, [latestByNode]);
 
   // Signal loss and the clear delay advance even when no packets arrive
   useEffect(() => {

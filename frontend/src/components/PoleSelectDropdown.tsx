@@ -1,9 +1,14 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, ChevronDown, Check, Layers } from 'lucide-react';
 import type { PoleId, PoleState } from '../types/telemetry';
-import { DEFAULT_POLES, type PoleItem } from '../constants/polesCatalog';
+import { nodeTitle, roleLabel, useNodes } from '../state/nodes';
 
-export type { PoleItem };
+export interface PoleItem {
+  id: PoleId;
+  name: string;
+  role: string;
+  location?: string;
+}
 
 export interface PoleSelectDropdownProps<T extends PoleId | 'all' = PoleId> {
   poles?: PoleItem[];
@@ -20,7 +25,7 @@ export interface PoleSelectDropdownProps<T extends PoleId | 'all' = PoleId> {
 }
 
 export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
-  poles = DEFAULT_POLES,
+  poles: providedPoles,
   selectedPoleId,
   onSelectPole,
   poleStateMap,
@@ -29,9 +34,14 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
   width = '240px',
   size = 'md',
   allowAllOption = false,
-  allOptionLabel = 'All Field Nodes',
+  allOptionLabel = 'All nodes',
   accentColor = '#2563eb'
 }: PoleSelectDropdownProps<T>): React.ReactElement => {
+  const nodes = useNodes();
+  const poles = useMemo(
+    () => providedPoles ?? nodes.map((n) => ({ id: n.uid, name: nodeTitle(n), role: roleLabel(n) })),
+    [providedPoles, nodes]
+  );
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -58,13 +68,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
   const filteredPoles = useMemo(() => {
     if (!searchQuery.trim()) return poles;
     const q = searchQuery.toLowerCase();
-    return poles.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.role.toLowerCase().includes(q) ||
-        `pole ${p.id}`.includes(q) ||
-        (p.location && p.location.toLowerCase().includes(q))
-    );
+    return poles.filter((p: PoleItem) => `${p.name} ${p.role} ${p.location ?? ''}`.toLowerCase().includes(q));
   }, [poles, searchQuery]);
 
   const isAllSelected = selectedPoleId === 'all';
@@ -116,7 +120,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
           )}
 
           <span style={{ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-            {isAllSelected ? allOptionLabel : (selectedItem?.name || `Pole ${selectedPoleId}`)}
+            {isAllSelected ? allOptionLabel : (selectedItem?.name || 'Choose a node')}
           </span>
         </div>
         <ChevronDown
@@ -160,7 +164,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search poles by ID, role, or zone..."
+                  placeholder="Search by number, name or network"
                   style={{
                     border: 'none',
                     outline: 'none',
@@ -208,7 +212,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
                       {allOptionLabel}
                     </span>
                     <span style={{ fontSize: '10px', color: '#64748b' }}>
-                      Aggregate telemetry across all {poles.length} mesh nodes
+                      All {poles.length} nodes
                     </span>
                   </div>
                 </div>
@@ -218,7 +222,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
 
             {filteredPoles.length === 0 ? (
               <div style={{ padding: '12px', textAlign: 'center', fontSize: '12px', color: '#94a3b8' }}>
-                No poles match "{searchQuery}"
+                No nodes match "{searchQuery}"
               </div>
             ) : (
               filteredPoles.map((p) => {

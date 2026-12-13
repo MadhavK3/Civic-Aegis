@@ -18,6 +18,7 @@ import {
   Maximize
 } from 'lucide-react';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
+import type { NodeInfo, SensorKind } from '../../state/nodes';
 import { FleetMapThumb } from './FleetMapThumb';
 import { useConnectionCheck } from './useConnectionCheck';
 
@@ -28,7 +29,7 @@ export interface FleetAccent {
 }
 
 interface FleetNodeCardProps {
-  id: PoleId;
+  node: NodeInfo;
   name: string;
   type: string;
   packet: TelemetryPacket | null;
@@ -45,11 +46,11 @@ type Reading =
   | { kind: 'not_connected' }
   | { kind: 'none' };
 
-type NumericField = 'voltage' | 'current_ma' | 'water_depth' | 'tilt_angle';
+type NumericField = 'voltage' | 'current_a' | 'water_depth' | 'tilt_angle';
 
 const SCHEMA_KEY: Record<NumericField, string> = {
   voltage: 'voltage',
-  current_ma: 'current',
+  current_a: 'current',
   water_depth: 'water_depth',
   tilt_angle: 'tilt_angle'
 };
@@ -86,7 +87,7 @@ const useNow = (intervalMs: number) => {
 };
 
 export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
-  id,
+  node,
   name,
   type,
   packet,
@@ -97,9 +98,10 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
   onSelectPole,
   onExpandMap
 }) => {
+  const id = node.uid;
   const now = useNow(5000);
   const online = Boolean(packet) && state?.isOffline === false;
-  const isDown = Boolean(state?.isDown || packet?.is_upright === false);
+  const isDown = Boolean(state?.isDown);
   const ageSeconds = packet ? Math.max(0, Math.round(now / 1000 - packet.timestamp)) : null;
   const { checking, report, run } = useConnectionCheck(id, state?.secondsSince ?? ageSeconds, Boolean(packet));
 
@@ -130,17 +132,19 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
       ? { cls: 'is-online', text: 'ONLINE' }
       : { cls: 'is-offline', text: 'OFFLINE' };
 
-  const lastSeen = packet && ageSeconds !== null ? relativeAge(ageSeconds) : 'Waiting for data...';
-  const lastSeenTitle = packet ? new Date(packet.timestamp * 1000).toLocaleString() : 'No packet received from this pole yet';
-  const meshNodeId = packet?.mesh_node_id !== undefined && packet?.mesh_node_id !== null ? String(packet.mesh_node_id) : '--';
+  const lastSeen = packet && ageSeconds !== null ? relativeAge(ageSeconds) : 'Waiting for data';
+  const lastSeenTitle = packet ? new Date(packet.timestamp * 1000).toLocaleString() : 'No packet received from this node yet';
+  const meshNodeId = String(packet?.mesh_node_id ?? node.hardware_id ?? 'Not linked');
 
-  const rows: { key: string; label: string; icon: React.ReactNode; reading: Reading }[] = [
-    { key: 'voltage', label: 'Water Probe Voltage', icon: <Zap size={19} color="#f59e0b" fill="#fcd34d" />, reading: numeric(packet, 'voltage', (v) => `${v.toFixed(2)} V`) },
-    { key: 'current', label: 'Current', icon: <Droplet size={19} color="#2563eb" fill="#3b82f6" />, reading: numeric(packet, 'current_ma', (v) => `${v.toFixed(3)} A`) },
-    { key: 'tilt', label: 'Tilt Sensor', icon: <RotateCcw size={19} color="#14b8a6" strokeWidth={2.4} />, reading: tiltSwitch(packet) },
-    { key: 'depth', label: 'Water Depth Sensor', icon: <Waves size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'water_depth', (v) => `${v.toFixed(1)} cm`) },
-    { key: 'imu', label: 'IMU Tilt Angle (MPU6050)', icon: <Radio size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'tilt_angle', (v) => `${v.toFixed(1)}°`) }
+  const fitted = (...kinds: SensorKind[]) => kinds.some((k) => node.sensors.includes(k));
+  const allRows: { key: string; label: string; show: boolean; icon: React.ReactNode; reading: Reading }[] = [
+    { key: 'voltage', label: 'Water probe voltage', show: fitted('voltage', 'power_meter'), icon: <Zap size={19} color="#f59e0b" fill="#fcd34d" />, reading: numeric(packet, 'voltage', (v) => `${v.toFixed(2)} V`) },
+    { key: 'current', label: 'Current', show: fitted('power_meter'), icon: <Droplet size={19} color="#2563eb" fill="#3b82f6" />, reading: numeric(packet, 'current_a', (v) => `${v.toFixed(3)} A`) },
+    { key: 'tilt', label: 'Tilt switch', show: fitted('tilt_switch'), icon: <RotateCcw size={19} color="#14b8a6" strokeWidth={2.4} />, reading: tiltSwitch(packet) },
+    { key: 'depth', label: 'Water depth', show: fitted('water_depth'), icon: <Waves size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'water_depth', (v) => `${v.toFixed(1)} cm`) },
+    { key: 'imu', label: 'Tilt angle', show: fitted('tilt_angle'), icon: <Radio size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'tilt_angle', (v) => `${v.toFixed(1)}°`) }
   ];
+  const rows = allRows.filter((r) => r.show);
 
   const rawScore = packet?.anomaly_score;
   const score = typeof rawScore === 'number' && Number.isFinite(rawScore) ? rawScore : null;
@@ -247,14 +251,14 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
         <div>
           <Share2 size={18} />
           <div>
-            <span>Pole ID</span>
-            <strong>#{packet?.pole_id ?? id}</strong>
+            <span>Node number</span>
+            <strong>{node.number}</strong>
           </div>
         </div>
-        <div title={packet ? 'painlessMesh node ID reported by the pole' : 'Reported with the first packet'}>
+        <div title={packet ? 'Hardware ID reported by the board' : 'Reported with the first packet'}>
           <Network size={18} />
           <div>
-            <span>Mesh Node ID</span>
+            <span>Hardware ID</span>
             <strong>{meshNodeId}</strong>
           </div>
         </div>
@@ -277,9 +281,9 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
               <span className="nk-fleet-sensors__label">{r.label}</span>
               <span
                 className={`nk-fleet-sensors__value ${valueClass(r.reading)}`}
-                title={r.reading.kind === 'value' && !online ? 'Last known value: pole is offline' : undefined}
+                title={r.reading.kind === 'value' && !online ? 'Last known value: node is offline' : undefined}
               >
-                {r.reading.kind === 'value' ? r.reading.text : r.reading.kind === 'not_connected' ? 'Not Connected' : '--'}
+                {r.reading.kind === 'value' ? r.reading.text : r.reading.kind === 'not_connected' ? 'Not Connected' : 'No data'}
               </span>
               <span className={`nk-fleet-dot ${dotClass(r.reading)}`} aria-hidden="true" />
             </li>
@@ -292,10 +296,10 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
                 className={`nk-fleet-ml ${!online ? 'is-stale' : packet?.is_ml_anomaly ? 'is-anomaly' : 'is-normal'}`}
                 title={`Isolation Forest risk ${score.toFixed(3)}${online ? '' : ' (last known)'}`}
               >
-                {packet?.is_ml_anomaly ? 'Anomaly' : 'Normal'} · {score.toFixed(2)}
+                {packet?.is_ml_anomaly ? 'Anomaly' : 'Normal'}, {score.toFixed(2)}
               </span>
             ) : (
-              <span className="nk-fleet-sensors__value is-none">--</span>
+              <span className="nk-fleet-sensors__value is-none">No data</span>
             )}
             <span className={`nk-fleet-dot ${score !== null ? (online ? 'is-live' : 'is-stale') : ''}`} aria-hidden="true" />
           </li>
@@ -316,7 +320,7 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
         )}
         <button type="button" className={`nk-fleet-action ${action.cls}`} onClick={() => void action.onClick()} disabled={checking && !online}>
           {action.icon}
-          {checking && !online ? 'Checking…' : action.label}
+          {checking && !online ? 'Checking' : action.label}
           {online && <ArrowRight size={18} />}
         </button>
       </div>

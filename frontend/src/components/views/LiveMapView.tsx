@@ -1,95 +1,61 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
-import { POLE_GEO_CONFIGS } from '../../constants/mapConfig';
+import React, { useState } from 'react';
+import { MapPin } from 'lucide-react';
+import type { PoleId, PoleState, WebSocketFloodForecast } from '../../types/telemetry';
+import { useGeoNodes } from '../../constants/mapConfig';
+import { useNodes } from '../../state/nodes';
+import { OFFLINE_STATE, type LatestByNode } from '../../hooks/useHazardDetection';
+import { useMapStatus, useNodeConditions } from '../../hooks/useNodeConditions';
+import { useSiteThresholds } from '../../hooks/useNirikshaStatus';
+import { CONDITION_STYLE } from '../../theme/tokens';
 import { MapHeaderBar } from '../map/MapHeaderBar';
 import { MapNodeDetails } from '../map/MapNodeDetails';
-import { LeafletPoleMap, type PoleMapStatus } from '../map/LeafletPoleMap';
-
-// three.js only loads once the Live Map is open, so no other page pays for it
-const loadInspection = () => import('../map/inspection/PoleInspectionOverlay');
-const PoleInspectionOverlay = lazy(loadInspection);
+import { NodeChips } from '../map/NodeChips';
+import { NodeMap } from '../map/NodeMap';
 
 interface LiveMapViewProps {
-  poleStateMap: Record<PoleId, PoleState>;
-  latestPole1: TelemetryPacket | null;
-  latestPole2: TelemetryPacket | null;
-  latestPole3: TelemetryPacket | null;
+  latestByNode: LatestByNode;
+  poleStateMap: Record<number, PoleState>;
+  forecastByPole: Partial<Record<number, WebSocketFloodForecast>>;
+  selectedPoleId: PoleId;
   onSelectPole: (poleId: PoleId) => void;
-  initialSelectedPoleId?: PoleId;
+  onBack: () => void;
+  onViewDetails: (poleId: PoleId) => void;
+  onSetUpSite: () => void;
+  /** Warning that must stay visible while the map covers the rest of the app */
+  notice?: React.ReactNode;
 }
 
+/** The map filling the whole window. Clicking a node opens its 3D view. */
 export const LiveMapView: React.FC<LiveMapViewProps> = ({
+  latestByNode,
   poleStateMap,
-  latestPole1,
-  latestPole2,
-  latestPole3,
+  forecastByPole,
+  selectedPoleId,
   onSelectPole,
-  initialSelectedPoleId = 3
+  onBack,
+  onViewDetails,
+  onSetUpSite,
+  notice
 }) => {
-  const [selectedPoleId, setSelectedPoleId] = useState<PoleId>(initialSelectedPoleId);
+  const nodes = useNodes();
+  const placed = useGeoNodes();
+  const thresholds = useSiteThresholds();
   const [showCoverage, setShowCoverage] = useState<boolean>(true);
   const [showMeshLinks, setShowMeshLinks] = useState<boolean>(true);
-  const [showGrid, setShowGrid] = useState<boolean>(true);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [inspectOrigin, setInspectOrigin] = useState<{ x: number; y: number } | null>(null);
-  const [isInspecting, setIsInspecting] = useState<boolean>(false);
+  const [showGrid, setShowGrid] = useState<boolean>(false);
 
-  useEffect(() => {
-    // Warm the 3D chunk in idle time so the first pole click opens without a pause
-    const id = window.setTimeout(() => void loadInspection().catch(() => undefined), 1500);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  // Sync state if initialSelectedPoleId changes (e.g. navigation from SOS box)
-  React.useEffect(() => {
-    if (initialSelectedPoleId) {
-      setSelectedPoleId(initialSelectedPoleId);
-    }
-  }, [initialSelectedPoleId]);
-
-  const packets: Record<PoleId, TelemetryPacket | null> = {
-    1: latestPole1,
-    2: latestPole2,
-    3: latestPole3
-  };
-
-  // Safe fallback if selectedPoleId is not in POLE_GEO_CONFIGS
-  const selectedPole = POLE_GEO_CONFIGS[selectedPoleId] || POLE_GEO_CONFIGS[3] || Object.values(POLE_GEO_CONFIGS)[0];
-  const selectedPacket = packets[selectedPoleId] || null;
-
-  const getNodeStatus = (poleId: PoleId) => {
-    const st = poleStateMap ? poleStateMap[poleId] : null;
-    const pkt = packets ? packets[poleId] : null;
-    if (st?.isDown || pkt?.is_upright === false) {
-      return { label: 'TILT / TOPPLED', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
-    }
-    if ((pkt?.voltage || 0) > 5.0) {
-      return { label: 'VOLTAGE HAZARD', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
-    }
-    if (pkt?.is_ml_anomaly) {
-      return { label: 'ML ANOMALY', color: '#7c3aed', bg: '#faf5ff', border: '#e9d5ff' };
-    }
-    if (st?.isOffline) {
-      return { label: 'OFFLINE', color: '#b45309', bg: '#fffbeb', border: '#fde68a' };
-    }
-    return { label: 'OPTIMAL ONLINE', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' };
-  };
-
-  const geoPoles = useMemo(() => Object.values(POLE_GEO_CONFIGS), []);
-  const statusByPole: Record<number, PoleMapStatus> = {};
-  for (const pole of geoPoles) {
-    const id = pole.id as PoleId;
-    const st = poleStateMap?.[id];
-    const online = Boolean(packets[id]) && st?.isOffline === false;
-    const label = getNodeStatus(id).label;
-    statusByPole[id] = { online, hazard: online && label !== 'OPTIMAL ONLINE' && label !== 'OFFLINE' ? label : null };
-  }
+  const conditions = useNodeConditions(nodes.map((n) => n.uid), latestByNode, poleStateMap, forecastByPole, thresholds);
+  const statusByPole = useMapStatus(conditions);
+  const selected = placed.find((p) => p.id === selectedPoleId) ?? placed[0];
+  const condition = selected ? conditions[selected.id] : undefined;
+  const style = condition ? CONDITION_STYLE[condition.condition] : CONDITION_STYLE.offline;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', padding: '4px', borderRadius: '18px', background: 'linear-gradient(180deg, #eef5ff 0%, #f7faff 100%)' }}>
+    <main className="nk-fullmap">
       <MapHeaderBar
-        selectedPoleId={selectedPoleId}
-        onSelectPoleId={setSelectedPoleId}
+        onBack={onBack}
+        selectedPoleId={selected?.id}
+        onSelectPoleId={onSelectPole}
         poleStateMap={poleStateMap}
         showMeshLinks={showMeshLinks}
         onToggleMeshLinks={() => setShowMeshLinks(!showMeshLinks)}
@@ -97,52 +63,50 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
         onToggleCoverage={() => setShowCoverage(!showCoverage)}
         showGrid={showGrid}
         onToggleGrid={() => setShowGrid(!showGrid)}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen(!isFullscreen)}
       />
 
-      <div className="nk-livemap-grid" style={{ position: 'relative', display: 'grid', gridTemplateColumns: isFullscreen ? '1fr' : 'minmax(0, 1fr) 380px', gap: '18px', alignItems: 'stretch' }}>
-        <div style={{ backgroundColor: '#ffffff', border: '1px solid #dbe6f3', boxShadow: '0 8px 28px rgba(15, 45, 90, 0.08)', borderRadius: '16px', position: 'relative', isolation: 'isolate', height: isFullscreen ? '780px' : undefined, minHeight: '640px', overflow: 'hidden' }}>
-          <LeafletPoleMap
-            poles={geoPoles}
+      {notice}
+
+      {placed.length === 0 && (
+        <div className="nk-card nk-notice" role="status">
+          <MapPin size={18} />
+          No node has been placed on the map yet.
+          <button type="button" className="nk-link" onClick={onSetUpSite}>Open Site Setup</button>
+        </div>
+      )}
+
+      <div className={selected ? 'nk-fullmap__body' : 'nk-fullmap__body nk-fullmap__body--wide'}>
+        <div className="nk-card nk-map-frame">
+          <NodeMap
+            latestByNode={latestByNode}
+            poleStateMap={poleStateMap}
             statusByPole={statusByPole}
-            selectedPoleId={selectedPoleId}
-            onSelectPole={setSelectedPoleId}
+            selectedPoleId={selected?.id ?? 0}
+            onSelectPole={onSelectPole}
             showMeshLinks={showMeshLinks}
             showCoverage={showCoverage}
             showGrid={showGrid}
-            inspectingPoleId={isInspecting ? selectedPoleId : null}
-            onInspectPole={(id, origin) => {
-              setSelectedPoleId(id);
-              setInspectOrigin(origin);
-              setIsInspecting(true);
-            }}
           />
         </div>
 
-        <MapNodeDetails
-          selectedPole={selectedPole}
-          selectedPacket={selectedPacket}
-          poleState={poleStateMap?.[selectedPoleId] ?? null}
-          statusInfo={getNodeStatus(selectedPoleId)}
-          onSelectPole={onSelectPole}
-        />
-
-        {isInspecting && (
-          <Suspense fallback={<div className="nk-pole3d-loading" role="status">Loading 3D pole view…</div>}>
-            <PoleInspectionOverlay
-              poleId={selectedPoleId}
-              origin={inspectOrigin}
-              poles={geoPoles}
-              packets={packets}
-              poleStateMap={poleStateMap}
-              statusByPole={statusByPole}
-              onSwitchPole={setSelectedPoleId}
-              onClose={() => setIsInspecting(false)}
+        {selected && (
+          <div className="nk-fullmap__side">
+            <NodeChips
+              nodes={nodes.filter((n) => n.placed)}
+              conditions={conditions}
+              selectedPoleId={selected.id}
+              onSelectPole={onSelectPole}
             />
-          </Suspense>
+            <MapNodeDetails
+              selectedPole={selected}
+              selectedPacket={latestByNode[selected.id] ?? null}
+              poleState={poleStateMap[selected.id] ?? OFFLINE_STATE}
+              statusInfo={{ label: condition?.reasons[0] ?? style.label, color: style.color, bg: style.soft, border: style.color }}
+              onSelectPole={onViewDetails}
+            />
+          </div>
         )}
       </div>
-    </div>
+    </main>
   );
 };

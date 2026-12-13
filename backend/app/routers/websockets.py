@@ -3,7 +3,7 @@ from app.connection_manager import ws_manager
 from app.protocols.stream_source import stream_selector
 
 
-def create_ws_router(serial_mgr, mqtt_mgr):
+def create_ws_router(serial_mgr, mqtt_mgr, serial_pool):
     router = APIRouter(tags=["websockets"])
 
     @router.websocket("/ws")
@@ -14,7 +14,7 @@ def create_ws_router(serial_mgr, mqtt_mgr):
             "type": "CONNECTION_ESTABLISHED",
             "stream": stream_selector.active,
             "serial_port": serial_mgr.port,
-            "serial_connected": serial_mgr.is_connected,
+            "serial_connected": serial_pool.any_connected,
             "mqtt_connected": mqtt_mgr.is_connected,
             "mqtt_host": mqtt_mgr.host,
             "mqtt_topic": mqtt_mgr.topic

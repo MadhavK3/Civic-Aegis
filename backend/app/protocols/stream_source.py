@@ -1,6 +1,6 @@
 """
 Single source of truth for which telemetry stream feeds the system.
-Exactly one of serial, MQTT or simulator is ingested at any moment.
+Exactly one of serial or MQTT is ingested at any moment.
 """
 import json
 import logging
@@ -12,14 +12,13 @@ logger = logging.getLogger("protocols.stream")
 
 SERIAL = "serial"
 MQTT = "mqtt"
-SIMULATED = "simulated"
-STREAMS = (SERIAL, MQTT, SIMULATED)
+STREAMS = (SERIAL, MQTT)
 
 DEFAULT_STATE_PATH = Path(__file__).resolve().parents[2] / "data" / "stream_source.json"
 
 
 def stream_of(source: Optional[str]) -> Optional[str]:
-    """Maps a packet's source tag ('SERIAL:COM3', 'MQTT:topic', 'simulated') to its stream."""
+    """Maps a packet's source tag ('SERIAL:COM3', 'MQTT:topic') to its stream."""
     tag = (source or "").split(":", 1)[0].strip().lower()
     return tag if tag in STREAMS else None
 

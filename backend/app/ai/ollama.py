@@ -1,26 +1,32 @@
-import logging
 import datetime
+import json
+import logging
 from pathlib import Path
-from typing import Optional, List, Dict, Any
+from typing import Any, AsyncIterator, Dict, List, Optional
+
 import httpx
-from app.core.config import settings
+
 from app.ai.schemas import ChatMessage
+from app.ai.tools import TOOL_DEFINITIONS, AssistantToolbox
+from app.core.config import settings
+from app.core.text import plain_text
 
 logger = logging.getLogger("ai.ollama")
 
 _PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "ollama_system_prompt.md"
+MAX_TOOL_ROUNDS = 5
+
+
+class ModelUnavailable(Exception):
+    """Ollama is not running, or the configured model has not been downloaded."""
 
 
 def _load_system_prompt() -> str:
     try:
-        if _PROMPT_PATH.exists():
-            return _PROMPT_PATH.read_text(encoding="utf-8").strip()
-    except Exception as e:
-        logger.warning(f"Could not read Ollama system prompt file: {e}")
-    return (
-        "You are CIVIC-AEGIS AI, an industrial safety and infrastructure intelligence assistant. "
-        "Provide direct, concise, factual diagnostic replies based strictly on the telemetry context."
-    )
+        return _PROMPT_PATH.read_text(encoding="utf-8").strip()
+    except OSError as e:
+        logger.warning(f"Could not read the system prompt file: {e}")
+        return "You are the CIVIC-AEGIS assistant. Answer only from tool results."
 
 
 def get_ollama_host() -> str:
@@ -36,83 +42,95 @@ def save_ollama_config(host: str, model: str):
     settings.OLLAMA_MODEL = model
 
 
-def save_chat_to_markdown(
-    user_message: str,
-    ai_reply: str,
-    source: str,
-    latest_by_pole: Dict[int, Dict[str, Any]],
-    active_alerts_count: int
-):
-    """Persists chat prompt, AI response, and telemetry snapshot to Markdown."""
+async def is_model_available() -> bool:
+    try:
+        async with httpx.AsyncClient(timeout=2.0) as client:
+            resp = await client.get(f"{settings.OLLAMA_HOST.rstrip('/')}/api/tags")
+            names = {m.get("name", "") for m in resp.json().get("models", [])}
+        wanted = settings.OLLAMA_MODEL
+        return wanted in names or f"{wanted}:latest" in names
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
+def save_chat_to_markdown(user_message: str, ai_reply: str, source: str):
+    """Keeps a dated log of what was asked and answered."""
     if not settings.SAVE_AI_MARKDOWN:
         return
-
     try:
-        log_dir = settings.AI_MARKDOWN_DIR
-        log_dir.mkdir(parents=True, exist_ok=True)
-        date_str = datetime.datetime.now().strftime("%Y-%m-%d")
-        log_path = log_dir / f"ai_dialog_{date_str}.md"
-
-        now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(log_path, "a", encoding="utf-8") as f:
-            f.write(f"\n## [{now_str}] Query via {source}\n\n")
-            f.write(f"**Operator:** {user_message}\n\n")
-            f.write(f"**CIVIC-AEGIS AI:**\n\n{ai_reply}\n\n")
-            f.write(f"*Context: {len(latest_by_pole)} poles online, {active_alerts_count} open alerts.*\n")
-            f.write("---\n")
-    except Exception as e:
-        logger.warning(f"Failed to log chat interaction to Markdown: {e}")
+        now = datetime.datetime.now()
+        settings.AI_MARKDOWN_DIR.mkdir(parents=True, exist_ok=True)
+        with open(settings.AI_MARKDOWN_DIR / f"ai_dialog_{now:%Y-%m-%d}.md", "a", encoding="utf-8") as f:
+            f.write(f"\n## [{now:%Y-%m-%d %H:%M:%S}] {source}\n\n")
+            f.write(f"**Operator:** {user_message}\n\n**Assistant:**\n\n{ai_reply}\n\n---\n")
+    except OSError as e:
+        logger.warning(f"Failed to log the conversation: {e}")
 
 
-async def query_ollama(
-    prompt: str,
-    history: List[ChatMessage],
-    latest_by_pole: Dict[int, Dict[str, Any]],
-    active_alerts: List[Dict[str, Any]],
-    active_pole: Optional[int] = None,
-) -> Optional[str]:
-    """Asynchronously sends prompt with live telemetry context to local Ollama."""
-    host = settings.OLLAMA_HOST.rstrip("/")
-    model = settings.OLLAMA_MODEL
-
-    context_lines = ["LIVE TELEMETRY SNAPSHOT:"]
-    if active_pole is not None:
-        context_lines.append(f"Operator Focused Pole: Pole {active_pole}")
-
-    for p in sorted(set([1, 2, 3]) | set(latest_by_pole.keys())):
-        d = latest_by_pole.get(p)
-        if d:
-            context_lines.append(
-                f"Pole {p}: Upright={d.get('is_upright')}, Tilt={d.get('tilt_angle')}deg, "
-                f"Volt={d.get('voltage')}V, Current={d.get('current_ma')}A, Power={d.get('power')}W, "
-                f"Depth={d.get('water_depth')}cm, MLAnomaly={d.get('is_ml_anomaly')} "
-                f"(score={d.get('anomaly_score')})"
-            )
-
-    context_lines.append(f"\nACTIVE INCIDENT ALERTS ({len(active_alerts)}):")
-    for alert in active_alerts[:8]:
-        context_lines.append(
-            f"- Pole {alert.get('pole_id')}: [{alert.get('status')}] "
-            f"{alert.get('title')} (Assignee: {alert.get('assigned_to') or 'Unassigned'})"
-        )
-
-    system_prompt = f"{_load_system_prompt()}\n\n" + "\n".join(context_lines)
-    messages = [{"role": "system", "content": system_prompt}]
-
-    for h in history[-4:]:
-        messages.append({"role": h.role, "content": h.content})
+def build_messages(prompt: str, history: List[ChatMessage], focus: str) -> List[Dict[str, Any]]:
+    system = _load_system_prompt()
+    if focus:
+        system += f"\n\nThe operator is currently looking at: {focus}."
+    system += f"\nCurrent time: {datetime.datetime.now():%Y-%m-%d %H:%M}."
+    messages = [{"role": "system", "content": system}]
+    messages += [{"role": h.role, "content": h.content} for h in history[-8:]]
     messages.append({"role": "user", "content": prompt})
+    return messages
 
+
+async def chat_with_tools(
+    messages: List[Dict[str, Any]],
+    toolbox: AssistantToolbox,
+    client: Optional[httpx.AsyncClient] = None,
+) -> AsyncIterator[Dict[str, Any]]:
+    """
+    Streams the model's answer, running any tools it asks for along the way.
+    Yields `token`, `tool` and `action` events. Raises ModelUnavailable only
+    before anything has been yielded, so the caller can still fall back.
+    """
+    url = f"{settings.OLLAMA_HOST.rstrip('/')}/api/chat"
+    owned = client is None
+    client = client or httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=3.0))
+    actions: List[Dict[str, Any]] = []
+    produced = False
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(
-                f"{host}/api/chat",
-                json={"model": model, "messages": messages, "stream": False},
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                return data.get("message", {}).get("content", "").strip()
-    except Exception as e:
-        logger.debug(f"Ollama inference unavailable ({e}), falling back to heuristic engine.")
-
-    return None
+        for round_number in range(MAX_TOOL_ROUNDS):
+            payload = {"model": settings.OLLAMA_MODEL, "messages": messages, "stream": True}
+            # The last round gets no tools, so the model has to answer
+            if round_number < MAX_TOOL_ROUNDS - 1:
+                payload["tools"] = TOOL_DEFINITIONS
+            content, calls = "", []
+            async with client.stream("POST", url, json=payload) as response:
+                if response.status_code != 200:
+                    raise ModelUnavailable(f"Ollama answered HTTP {response.status_code}.")
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    message = json.loads(line).get("message", {})
+                    if message.get("tool_calls"):
+                        calls.extend(message["tool_calls"])
+                    if message.get("content"):
+                        content += message["content"]
+                        produced = True
+                        yield {"type": "token", "text": plain_text(message["content"])}
+            if not calls:
+                return
+            messages.append({"role": "assistant", "content": content, "tool_calls": calls})
+            for call in calls:
+                function = call.get("function", {})
+                name = function.get("name", "")
+                produced = True
+                yield {"type": "tool", "name": name}
+                before = len(actions)
+                result = await toolbox.run(name, function.get("arguments"), actions)
+                for action in actions[before:]:
+                    yield {"type": "action", "action": action}
+                messages.append({"role": "tool", "tool_name": name, "content": json.dumps(result, default=str)})
+    except (httpx.HTTPError, ValueError) as exc:
+        if not produced:
+            raise ModelUnavailable(str(exc)) from exc
+        logger.warning(f"The model stopped mid answer: {exc}")
+        yield {"type": "token", "text": "\n\nThe model stopped before finishing this answer."}
+    finally:
+        if owned:
+            await client.aclose()

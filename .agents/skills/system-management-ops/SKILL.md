@@ -1,32 +1,20 @@
 ---
 name: system-management-ops
 description: >-
-  Operational runbooks, management CLI (manage.ps1), service orchestration,
-  process monitoring, and logging conventions for the CIVIC-AEGIS dashboard stack.
+  Setting up, starting and checking the CIVIC-AEGIS stack on Windows with the scripts/ PowerShell
+  files. Use when asked to install, run, or diagnose the running services.
 ---
 
-# System Operations & Management CLI Skill
+# Operations
 
-Operational runbooks and process controls using [manage.ps1](file:///d:/proj/Civic-Aegis/manage.ps1).
+| Task | Command |
+| :--- | :--- |
+| Set up backend (venv, deps, `.env`, schema) | `.\scripts\setup-backend.ps1` |
+| Set up dashboard | `.\scripts\setup-frontend.ps1` |
+| Start backend on 8000 | `.\scripts\start-backend.ps1` (`-Reload` while developing) |
+| Start dashboard on 5173 | `.\scripts\start-frontend.ps1` |
 
-## Management CLI (`manage.ps1`)
+Start the backend with the script: on Windows it adds `--loop asyncio:SelectorEventLoop`, which `aiomqtt` needs.
 
-| Action | Syntax | Behavior |
-| :--- | :--- | :--- |
-| **Start** | `.\manage.ps1 start` | Launches Ollama (`11434`), FastAPI Uvicorn (`8000`), and Vite (`5173`) logging to `logs/`. |
-| **Debug** | `.\manage.ps1 debug` | Runs backend & frontend in current PowerShell console with tagged live logs. |
-| **Stop** | `.\manage.ps1 stop` | Stops processes listening on ports `11434`, `8000`, and `5173`. |
-| **Restart** | `.\manage.ps1 restart` | Stops then restarts all services. |
-| **Status** | `.\manage.ps1 status` | Inspects TCP port listeners for Ollama, FastAPI, and Vite. |
-| **Logs** | `.\manage.ps1 logs` | Streams `logs/backend.log`. |
-
-## Diagnostics & Verification
-
-```powershell
-# Check API & WebSocket readiness
-Invoke-RestMethod http://127.0.0.1:8000/api/ports
-Invoke-RestMethod http://127.0.0.1:8000/api/telemetry/recent?limit=5
-
-# Verify PostgreSQL schema & indexes
-python backend/init_postgres.py
-```
+Checks: `GET /api/health`, `GET /api/stream`, `GET /api/ports` on `http://127.0.0.1:8000`. API reference at `/docs`.
+Database: `python backend/init_postgres.py` creates the schema. `backend/clean_db.py` deletes data, so ask first.

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Info, ArrowRight, Waves, X, Clock, TrendingUp, BarChart3, HeartPulse, Cpu, Database, Radio, BellOff } from 'lucide-react';
+import { API_BASE } from '../../../constants/api';
 import type { PersistentAlert } from '../../../types/telemetry';
 import { Card, SignalBars, EmptyState } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
+import { nodeLabel, useNodes } from '../../../state/nodes';
 
-const API_BASE = 'http://127.0.0.1:8000';
 
 /* ------------------------------------------------------------ Recent alerts */
 
@@ -20,8 +21,9 @@ const formatTime = (iso: string) => {
 };
 
 export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: () => void }> = ({ alerts, onViewAll }) => {
+  useNodes(); // labels follow renumbering
   const recent = alerts
-    .filter((a) => !a.is_resolved)
+    .filter((a) => a.status !== 'RESOLVED')
     .sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at))
     .slice(0, 3);
   return (
@@ -49,7 +51,7 @@ export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: 
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
                     <span style={{ fontSize: '13.5px', fontWeight: 700, color: colors.ink }}>
-                      Pole {a.pole_id} – {sev.label}
+                      {nodeLabel(a.pole_id)}, {sev.label.toLowerCase()}
                     </span>
                     <span style={{ fontSize: '12px', color: colors.textMuted, whiteSpace: 'nowrap' }}>{formatTime(a.triggered_at)}</span>
                   </div>
@@ -119,7 +121,7 @@ interface Evaluation {
   source: string;
 }
 
-const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toFixed(v * 100 % 1 === 0 ? 0 : 1)}%`);
+const pct = (v: number | null) => (v === null ? 'No data' : `${(v * 100).toFixed(v * 100 % 1 === 0 ? 0 : 1)}%`);
 
 export const AnalyticsOverviewCard: React.FC = () => {
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
@@ -147,12 +149,12 @@ export const AnalyticsOverviewCard: React.FC = () => {
     ? [
         { icon: Waves, color: colors.blue, label: `Total Crossings (${evaluation.threshold_cm} cm)`, value: `${evaluation.crossings_warned} / ${evaluation.crossings_scored}`, sub: `(${pct(evaluation.detection_rate)} warned)` },
         { icon: X, color: colors.critical, label: 'False Warnings', value: `${evaluation.false_warning_episodes} / ${evaluation.warning_episodes}`, sub: `(${pct(evaluation.false_warning_ratio)})` },
-        { icon: Clock, color: colors.blue, label: 'Median Lead Time', value: evaluation.median_lead_time_minutes === null ? '—' : `${Math.round(evaluation.median_lead_time_minutes)} min`, sub: 'warned crossings' },
+        { icon: Clock, color: colors.blue, label: 'Median Lead Time', value: evaluation.median_lead_time_minutes === null ? 'No data' : `${Math.round(evaluation.median_lead_time_minutes)} min`, sub: 'warned crossings' },
         {
           icon: TrendingUp,
           color: colors.normal,
           label: 'Improvement (vs old model)',
-          value: evaluation.detection_rate_change_points === null ? '—' : `${evaluation.detection_rate_change_points > 0 ? '+' : ''}${evaluation.detection_rate_change_points} pts`,
+          value: evaluation.detection_rate_change_points === null ? 'No data' : `${evaluation.detection_rate_change_points > 0 ? '+' : ''}${evaluation.detection_rate_change_points} pts`,
           sub: 'detection rate',
           valueColor: colors.normal
         }
@@ -163,16 +165,16 @@ export const AnalyticsOverviewCard: React.FC = () => {
     <Card
       title="Analytics Overview"
       icon={<BarChart3 size={20} />}
-      action={evaluation && <span style={{ fontSize: '11.5px', color: colors.textMuted }} title={evaluation.source}>FloodCast · offline test replay</span>}
+      action={evaluation && <span style={{ fontSize: '11.5px', color: colors.textMuted }} title={evaluation.source}>FloodCast test replay</span>}
     >
       {!evaluation ? (
-        <EmptyState title="Forecast evaluation unavailable" detail={error ?? 'Loading…'} minHeight={120} />
+        <EmptyState title="Forecast evaluation unavailable" detail={error ?? 'Loading'} minHeight={120} />
       ) : (
         <div className="nk-analytics-grid" style={{ flex: 1, alignItems: 'center' }}>
           {tiles.map(({ icon: Icon, color, label, value, sub, valueColor }) => (
             <div key={label} style={{ textAlign: 'center', padding: '6px 6px', minWidth: 0 }}>
               <Icon size={26} color={color} strokeWidth={2.2} />
-              <div style={{ fontSize: '12.5px', color: colors.text, margin: '6px 0 10px', minHeight: '34px', lineHeight: 1.35 }}>{label}</div>
+              <div style={{ fontSize: '12.5px', color: colors.text, margin: '6px 0', lineHeight: 1.35 }}>{label}</div>
               <div style={{ fontSize: 'clamp(17px, 1.45vw, 22px)', fontWeight: 800, color: valueColor ?? colors.ink, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>{value}</div>
               <div style={{ fontSize: '12.5px', color: colors.textMuted, marginTop: '2px' }}>{sub}</div>
             </div>
@@ -201,7 +203,7 @@ export const SensorHealthCard: React.FC<{ healthy: number; warning: number; offl
       title="Sensor Health"
       icon={<HeartPulse size={20} />}
       action={
-        <span title="Per pole: Healthy = reporting with no hazard; Warning = reporting with a warning or critical condition; Offline = no telemetry." style={{ display: 'inline-flex', color: colors.textMuted }}>
+        <span title="Per node: Healthy = reporting with no hazard; Warning = reporting with a warning or critical condition; Offline = no telemetry." style={{ display: 'inline-flex', color: colors.textMuted }}>
           <Info size={17} />
         </span>
       }
@@ -219,7 +221,7 @@ export const SensorHealthCard: React.FC<{ healthy: number; warning: number; offl
               })}
           </svg>
           <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', fontWeight: 800, color: colors.ink }}>
-            {total ? `${healthPct}%` : '—'}
+            {total ? `${healthPct}%` : 'No data'}
           </div>
         </div>
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', color: colors.text, minWidth: '110px' }}>

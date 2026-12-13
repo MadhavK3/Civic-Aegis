@@ -26,6 +26,7 @@ Architecture guidelines and operational patterns for the CIVIC-AEGIS FastAPI bac
    - Zero mock generators in production runtimes.
 
 4. **Pipeline Order (`ingest_packet` in `backend/main.py`):**
+   - Only the active stream is accepted; duplicates are dropped and the node is resolved through `node_registry`.
    - `normalize_mesh_packet()` -> `PoleKalmanBank` (synchronized back to `packet["sensors"]`) -> `AnomalyDetectorBank` (EWMA + CUSUM) & `PoleIsolationForestBank` (`scikit-learn` `IsolationForest`) -> `MultiSensorFusionEngine` -> `record_alert_if_new()` -> `buffer_insert_telemetry()` & `ws_manager.broadcast()`.
 
 ## Common Development Commands
@@ -33,6 +34,7 @@ Architecture guidelines and operational patterns for the CIVIC-AEGIS FastAPI bac
 ```powershell
 Push-Location backend
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
-python -m pytest -v
+ruff check .
+python -m pytest --cov
 Pop-Location
 ```

@@ -22,7 +22,7 @@ def _lines():
     for i in range(0, 2100, 20):
         pole1 = {
             "pole_id": 1, "mesh_node_id": 111, "water_depth": round(2.0 + i / 300.0, 1),
-            "is_upright": True, "voltage": 0.0, "current_ma": 0.0, "power": 0.0, "energy": 0.0,
+            "is_upright": True, "voltage": 0.0, "current_a": 0.0, "power": 0.0, "energy": 0.0,
             "timestamp": START + i,
         }
         gateway = {"pole_id": 3, "mesh_node_id": 333, "accel_x": 0.0, "accel_y": 0.0,
@@ -46,7 +46,7 @@ def test_serial_lines_reach_floodcast_and_websocket(tmp_path):
         for n, line in enumerate(lines, start=1):
             port.write(line.encode())
             for _ in range(500):
-                if len([b for b in broadcasts if b.get("source")]) >= n:
+                if len([b for b in broadcasts if b.get("type") == "telemetry"]) >= n:
                     break
                 await asyncio.sleep(0.005)
         manager.stop()
@@ -67,10 +67,10 @@ def test_serial_lines_reach_floodcast_and_websocket(tmp_path):
     packets = [b for b in broadcasts if b.get("source") == "SERIAL:loop://"]
     assert len(packets) == len(lines)
 
-    pole1 = [p["flood_forecast"] for p in packets if p["pole_id"] == 1]
+    pole1 = [p["forecast"] for p in packets if p["node"]["uid"] == 1]
     assert pole1[0]["status"] == "WARMING_UP"
     assert pole1[-1]["status"] == "MODEL_READY"
     assert all(pole1[-1]["horizons"][h] is not None for h in ("5", "10", "15"))
-    assert {p["flood_forecast"]["status"] for p in packets if p["pole_id"] == 3} == {"SENSOR_UNAVAILABLE"}
+    assert {p["forecast"]["status"] for p in packets if p["node"]["uid"] == 3} == {"SENSOR_UNAVAILABLE"}
     assert stored.await_count > 0
     assert service.get_pole_forecast(1).forecast_status == "MODEL_READY"

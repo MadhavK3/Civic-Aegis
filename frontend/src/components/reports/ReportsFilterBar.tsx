@@ -2,7 +2,6 @@ import React, { useRef, useEffect } from 'react';
 import { Filter, RefreshCw, Download, FileText, Printer } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
-import { DEFAULT_POLES } from '../../constants/polesCatalog';
 
 interface ReportsFilterBarProps {
   timeWindow: '1h' | '6h' | '24h' | '7d';
@@ -148,7 +147,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
               {/* Time Window Selector */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
-                  Historical Time Window:
+                  Time window
                 </label>
                 <select
                   value={timeWindow}
@@ -176,14 +175,13 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
               {/* Scalable Pole Selector */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
-                  Target Mesh Node:
+                  Node
                 </label>
                 <PoleSelectDropdown
-                  poles={DEFAULT_POLES}
                   selectedPoleId={selectedPole}
                   onSelectPole={(id) => onSelectedPoleChange(id)}
                   allowAllOption={true}
-                  allOptionLabel="All Field Poles"
+                  allOptionLabel="All nodes"
                   width="100%"
                   size="sm"
                 />

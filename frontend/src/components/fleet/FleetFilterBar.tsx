@@ -62,8 +62,8 @@ export const FleetFilterBar: React.FC<FleetFilterBarProps> = ({
           type="search"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search poles by ID, name, role or sensor..."
-          aria-label="Search poles"
+          placeholder="Search by number, name, role or sensor"
+          aria-label="Search nodes"
         />
         {searchQuery && (
           <button type="button" className="nk-fleet-search__clear" onClick={() => onSearchChange('')} aria-label="Clear search">

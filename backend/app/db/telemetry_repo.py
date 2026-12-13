@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import List, Dict, Any, Optional
 from app.db.connection import get_pool
@@ -8,30 +7,21 @@ logger = logging.getLogger("db.telemetry_repo")
 
 _TELEMETRY_COLUMNS = """
     seq, timestamp, pole_id, mesh_node_id,
-    water_depth, is_upright, voltage, current_ma, power, energy, frequency, pf,
+    water_depth, is_upright, voltage, current_a, power, energy, frequency, pf,
     accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z,
     pitch, roll, tilt_angle,
-    anomaly_score, is_ml_anomaly, sensors_json, status, source, created_at
+    anomaly_score, is_ml_anomaly, status, source, created_at
 """
 
 
-_STREAM_PREFIXES = {"serial": "SERIAL%", "mqtt": "MQTT%", "simulated": "simulated%"}
+_STREAM_PREFIXES = {"serial": "SERIAL%", "mqtt": "MQTT%"}
 
 
 def _add_stream_filter(stream: Optional[str], conditions: List[str], args: List[Any]):
-    """Keeps simulated and hardware rows from appearing in each other's views."""
+    """Keeps the rows of one stream out of the views of another."""
     if stream in _STREAM_PREFIXES:
         args.append(_STREAM_PREFIXES[stream])
         conditions.append(f"source LIKE ${len(args)}")
-
-
-def _parse_sensors_json(row_dict: Dict[str, Any]):
-    if row_dict.get("sensors_json"):
-        try:
-            raw = row_dict["sensors_json"]
-            row_dict["sensors"] = json.loads(raw) if isinstance(raw, str) else raw
-        except Exception:
-            pass
 
 
 async def get_recent_telemetry(
@@ -71,7 +61,6 @@ async def get_recent_telemetry(
                 item = dict(r)
                 if item.get("created_at"):
                     item["created_at"] = item["created_at"].isoformat()
-                _parse_sensors_json(item)
                 result.append(item)
             return result
     except Exception as e:
@@ -131,7 +120,6 @@ async def get_telemetry_history(
                 row_dict = dict(r)
                 if row_dict.get("created_at"):
                     row_dict["created_at"] = row_dict["created_at"].isoformat()
-                _parse_sensors_json(row_dict)
                 items.append(row_dict)
 
             return {"data": items, "total": total, "limit": limit, "offset": offset}
@@ -174,7 +162,7 @@ async def get_telemetry_stats(
                     pole_id, COUNT(*) as sample_count,
                     MIN(water_depth) as min_depth, MAX(water_depth) as max_depth, AVG(water_depth) as avg_depth,
                     MIN(voltage) as min_voltage, MAX(voltage) as max_voltage, AVG(voltage) as avg_voltage,
-                    MIN(current_ma) as min_current, MAX(current_ma) as max_current, AVG(current_ma) as avg_current,
+                    MIN(current_a) as min_current, MAX(current_a) as max_current, AVG(current_a) as avg_current,
                     MIN(power) as min_power, MAX(power) as max_power, AVG(power) as avg_power,
                     MIN(tilt_angle) as min_tilt, MAX(tilt_angle) as max_tilt, AVG(tilt_angle) as avg_tilt,
                     MAX(anomaly_score) as max_anomaly_score,
@@ -197,7 +185,7 @@ async def get_telemetry_stats(
                     "max_anomaly_score": r["max_anomaly_score"],
                     "water_depth": {"min": r["min_depth"], "max": r["max_depth"], "avg": round(r["avg_depth"], 2) if r["avg_depth"] is not None else None},
                     "voltage": {"min": r["min_voltage"], "max": r["max_voltage"], "avg": round(r["avg_voltage"], 2) if r["avg_voltage"] is not None else None},
-                    "current_ma": {"min": r["min_current"], "max": r["max_current"], "avg": round(r["avg_current"], 2) if r["avg_current"] is not None else None},
+                    "current_a": {"min": r["min_current"], "max": r["max_current"], "avg": round(r["avg_current"], 2) if r["avg_current"] is not None else None},
                     "power": {"min": r["min_power"], "max": r["max_power"], "avg": round(r["avg_power"], 2) if r["avg_power"] is not None else None},
                     "tilt_angle": {"min": r["min_tilt"], "max": r["max_tilt"], "avg": round(r["avg_tilt"], 2) if r["avg_tilt"] is not None else None},
                 }
@@ -231,7 +219,7 @@ async def get_telemetry_series(
     averaged = ", ".join(
         f"AVG({c}) AS {c}"
         for c in (
-            "water_depth", "voltage", "current_ma", "power", "energy", "frequency", "pf",
+            "water_depth", "voltage", "current_a", "power", "energy", "frequency", "pf",
             "accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z",
             "pitch", "roll", "tilt_angle", "anomaly_score",
         )

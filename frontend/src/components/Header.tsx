@@ -1,25 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, AlertTriangle, WifiOff, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings } from 'lucide-react';
-import type { PoleId } from '../types/telemetry';
+import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings } from 'lucide-react';
+import type { PersistentAlert } from '../types/telemetry';
+import { nodeLabel, useNodes } from '../state/nodes';
 import type { ActiveView } from './Sidebar';
 import { BannerMark, SkylineArt } from './brand/BrandArt';
-import { OPERATOR, colors } from '../theme/tokens';
+import { colors } from '../theme/tokens';
+import { OPERATOR } from '../constants/operator';
 
 export interface HeaderProps {
   activeView?: ActiveView;
-  downPoles: PoleId[];
-  offlinePoles: PoleId[];
-  liveHazardsCount?: number;
-  isVoltageEmergency?: boolean;
-  /** Shows a persistent marker while test data is on screen */
-  isSimulated?: boolean;
-  mlAnomalyPoles?: PoleId[];
   wsConnected: boolean;
   serialConnected?: boolean;
   mqttConnected?: boolean;
   selectedPort: string;
   packetRate: number;
-  unresolvedAlertsCount?: number;
+  /** Alerts that are not resolved yet. The bell, KPI and sidebar all count these. */
+  openAlerts: PersistentAlert[];
   /** Epoch seconds of the newest telemetry packet, if any arrived */
   lastUpdated?: number | null;
   /** True while at least one pole is reporting */
@@ -35,10 +31,10 @@ const VIEW_METADATA: Record<ActiveView, { title: string; subtitle: string[] }> =
   map: { title: 'Live Sensor Map', subtitle: ['Spatial Topology', 'Mesh Links', 'Field Coordinates'] },
   fleet: { title: 'Fleet Nodes', subtitle: ['Field Hardware', 'Sensor Arrays', 'Live Diagnostics'] },
   compare: { title: 'Node Comparison', subtitle: ['Side-by-Side Telemetry', 'Synchronized Curves', 'Differential Analysis'] },
-  alerts: { title: 'Alerts & Hazards', subtitle: ['Incident Log', 'Assign → Track → Resolve', 'Siren Controls'] },
+  alerts: { title: 'Alerts & Hazards', subtitle: ['Incident Log', 'Assign, track and resolve', 'Siren Controls'] },
   history: { title: 'Telemetry History', subtitle: ['PostgreSQL Time-Series', 'Packet Audit', 'CSV Export'] },
   reports: { title: 'Reports & Audits', subtitle: ['Statistical Summaries', 'Incident Reports', 'Printable Audits'] },
-  ai: { title: 'AI Diagnostics', subtitle: ['Offline LLM Reasoning', 'Sensor Safety Heuristics', 'Guided Answers'] },
+  setup: { title: 'Site Setup', subtitle: ['Networks', 'Node Placement', 'Fitted Sensors'] },
   settings: { title: 'Settings', subtitle: ['Serial & MQTT Sources', 'Database', 'Calibration Thresholds'] }
 };
 
@@ -51,14 +47,8 @@ const formatUpdated = (epochSeconds: number): string => {
 
 export const Header: React.FC<HeaderProps> = ({
   activeView = 'dashboard',
-  downPoles,
-  offlinePoles,
-  liveHazardsCount = 0,
-  isVoltageEmergency = false,
-  isSimulated = false,
-  mlAnomalyPoles = [],
   wsConnected,
-  unresolvedAlertsCount = 0,
+  openAlerts,
   lastUpdated = null,
   telemetryFlowing = false,
   onRefresh,
@@ -72,9 +62,8 @@ export const Header: React.FC<HeaderProps> = ({
   const alertsRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
-  // Hazards that are live right now (offline poles are reported separately)
-  const totalAlerts = Math.max(liveHazardsCount - offlinePoles.length, unresolvedAlertsCount, 0);
-  const popoverItems = totalAlerts + offlinePoles.length;
+  useNodes(); // alert rows are labelled by node number
+  const newestFirst = [...openAlerts].sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at));
   const currentMeta = VIEW_METADATA[activeView] || VIEW_METADATA.dashboard;
 
   useEffect(() => {
@@ -116,11 +105,6 @@ export const Header: React.FC<HeaderProps> = ({
             <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: live.dot, boxShadow: `0 0 0 3px ${live.dot}33` }} />
             {live.label}
           </span>
-          {isSimulated && (
-            <span style={{ padding: '7px 14px', borderRadius: '9999px', backgroundColor: '#ede9fe', color: '#5b21b6', fontSize: '13px', fontWeight: 800, whiteSpace: 'nowrap' }}>
-              SIMULATED DATA
-            </span>
-          )}
           <span className="nk-topbar-meta" style={{ width: '1px', height: '22px', backgroundColor: colors.borderStrong }} />
           <span className="nk-topbar-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: colors.text, whiteSpace: 'nowrap' }}>
             <span>
@@ -141,8 +125,8 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               className="nk-icon-btn"
               onClick={onOpenAi}
-              title="Open AI diagnostic assistant"
-              aria-label="Open AI diagnostic assistant"
+              title="Open the assistant"
+              aria-label="Open the assistant"
               style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.blue }}
             >
               <Sparkles size={19} />
@@ -155,172 +139,64 @@ export const Header: React.FC<HeaderProps> = ({
               className="nk-icon-btn"
               onClick={() => setDropdownOpen(!dropdownOpen)}
               title="Alerts"
-              aria-label={`Alerts (${totalAlerts})`}
+              aria-label={`Alerts (${openAlerts.length})`}
               aria-expanded={dropdownOpen}
               style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.textMuted, position: 'relative' }}
             >
               <Bell size={19} />
-              {totalAlerts > 0 && (
+              {openAlerts.length > 0 && (
                 <span style={{ position: 'absolute', top: '-4px', right: '-4px', minWidth: '19px', height: '19px', padding: '0 5px', borderRadius: '9999px', backgroundColor: '#ef4444', color: '#ffffff', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #ffffff' }}>
-                  {totalAlerts}
+                  {openAlerts.length}
                 </span>
               )}
             </button>
 
-        {/* Right Corner Alert Popover Dropdown */}
         {dropdownOpen && (
-          <div
-            style={{
-              position: 'absolute',
-              top: 'calc(100% + 10px)',
-              right: 0,
-              width: '320px',
-              backgroundColor: '#ffffff',
-              border: '1px solid #d5dfeb',
-              borderRadius: '14px',
-              boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06)',
-              zIndex: 100,
-              padding: '14px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: '700', color: '#0f172a' }}>System Alerts</span>
-              <span style={{ fontSize: '11px', color: '#64748b' }}>
-                {popoverItems > 0 ? `${totalAlerts} active / unresolved, ${offlinePoles.length} offline` : 'All normal'}
-              </span>
+          <div className="nk-card nk-alert-popover">
+            <div className="nk-alert-popover__head">
+              <strong>Open alerts</strong>
+              <span className="nk-muted">{openAlerts.length}</span>
             </div>
 
-            {popoverItems === 0 ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', color: '#059669', fontSize: '12px' }}>
-                <CheckCircle2 style={{ width: '16px', height: '16px' }} />
-                <span>All nodes upright & connected</span>
+            {openAlerts.length === 0 ? (
+              <div className="nk-alert-popover__empty">
+                <CheckCircle2 size={16} />
+                No open alerts
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '280px', overflowY: 'auto' }}>
-                {isVoltageEmergency && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#fff1f2',
-                    border: '1px solid #fecdd3',
-                    fontSize: '11px',
-                    color: '#9f1239'
-                  }}>
-                    <AlertTriangle style={{ width: '14px', height: '14px', color: '#e11d48', flexShrink: 0 }} />
-                    <div>
-                      <strong>Water Electrification (&gt;5V)</strong>: Active Live Hazard
-                    </div>
-                  </div>
-                )}
-
-                {downPoles.length > 0 && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#fef2f2',
-                    border: '1px solid #fecaca',
-                    fontSize: '11px',
-                    color: '#991b1b'
-                  }}>
-                    <AlertTriangle style={{ width: '14px', height: '14px', color: '#dc2626', flexShrink: 0 }} />
-                    <div>
-                      <strong>Pole Tilt/Fallen:</strong> Pole {downPoles.join(', ')}
-                    </div>
-                  </div>
-                )}
-
-                {mlAnomalyPoles.length > 0 && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#faf5ff',
-                    border: '1px solid #e9d5ff',
-                    fontSize: '11px',
-                    color: '#7e22ce'
-                  }}>
-                    <AlertTriangle style={{ width: '14px', height: '14px', color: '#9333ea', flexShrink: 0 }} />
-                    <div>
-                      <strong>ML Isolation Forest Anomaly:</strong> Pole {mlAnomalyPoles.join(', ')}
-                    </div>
-                  </div>
-                )}
-
-                {offlinePoles.length > 0 && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#fffbeb',
-                    border: '1px solid #fde68a',
-                    fontSize: '11px',
-                    color: '#92400e'
-                  }}>
-                    <WifiOff style={{ width: '14px', height: '14px', color: '#d97706', flexShrink: 0 }} />
-                    <div>
-                      <strong>Offline Node:</strong> Pole {offlinePoles.join(', ')}
-                    </div>
-                  </div>
-                )}
-
-                {unresolvedAlertsCount > 0 && (
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '8px',
-                    borderRadius: '8px',
-                    backgroundColor: '#f5f8fc',
-                    border: '1px solid #e6edf5',
-                    fontSize: '11px',
-                    color: '#475569'
-                  }}>
-                    <Bell style={{ width: '14px', height: '14px', color: '#64748b', flexShrink: 0 }} />
-                    <div>
-                      <strong>{unresolvedAlertsCount} Unresolved Historical Actions</strong> in DB
-                    </div>
-                  </div>
-                )}
-              </div>
+              <ul>
+                {newestFirst.map((alert) => (
+                  <li key={alert.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDropdownOpen(false);
+                        onNavigateAlerts?.();
+                      }}
+                    >
+                      <AlertTriangle size={15} color={alert.severity === 'critical' ? colors.critical : colors.warning} />
+                      <span>
+                        <b>{alert.title}</b>
+                        <small>
+                          {nodeLabel(alert.pole_id)}, {alert.severity}, {new Date(alert.triggered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
 
             {onNavigateAlerts && (
               <button
+                type="button"
+                className="nk-link"
                 onClick={() => {
                   setDropdownOpen(false);
                   onNavigateAlerts();
                 }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  marginTop: '4px',
-                  padding: '6px 10px',
-                  backgroundColor: '#f5f8fc',
-                  border: '1px solid #e6edf5',
-                  borderRadius: '8px',
-                  fontSize: '11px',
-                  fontWeight: '600',
-                  color: '#2563eb',
-                  cursor: 'pointer'
-                }}
               >
-                <span>View Full Alerts Log</span>
-                <ChevronRight style={{ width: '12px', height: '12px' }} />
+                View all alerts <ChevronRight size={14} />
               </button>
             )}
           </div>
@@ -375,7 +251,7 @@ export const Header: React.FC<HeaderProps> = ({
           <p style={{ fontSize: '15px', color: colors.text, margin: '6px 0 0', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             {currentMeta.subtitle.map((part, idx) => (
               <React.Fragment key={part}>
-                {idx > 0 && <span aria-hidden="true" style={{ color: colors.textFaint }}>•</span>}
+                {idx > 0 && <span aria-hidden="true" style={{ width: '4px', height: '4px', borderRadius: '50%', alignSelf: 'center', backgroundColor: colors.textFaint }} />}
                 <span>{part}</span>
               </React.Fragment>
             ))}

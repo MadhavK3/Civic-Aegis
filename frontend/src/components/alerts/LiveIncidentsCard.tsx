@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
+import { nodeLabel } from '../../state/nodes';
 
 export interface LiveIncidentItem {
   id: string;
@@ -126,7 +127,7 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
                       cursor: 'pointer'
                     }}
                   >
-                    <span>Jump to Pole {p}</span>
+                    <span>{nodeLabel(p)}</span>
                     <ExternalLink style={{ width: '11px', height: '11px' }} />
                   </button>
                 ))}

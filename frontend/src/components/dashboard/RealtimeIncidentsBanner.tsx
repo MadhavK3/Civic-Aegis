@@ -1,50 +1,42 @@
 import React from 'react';
 import { ExternalLink, Zap, AlertTriangle, Activity, Droplets } from 'lucide-react';
+import { nodeLabel, useNodes } from '../../state/nodes';
 import { DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V } from '../../constants/hazards';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
 
 interface RealtimeIncidentsBannerProps {
-  latestPole1: TelemetryPacket | null;
-  latestPole2: TelemetryPacket | null;
-  latestPole3: TelemetryPacket | null;
-  poleStateMap: Record<PoleId, PoleState>;
+  latestByNode: Record<number, TelemetryPacket | null>;
+  poleStateMap: Record<number, PoleState>;
   onJumpToPole: (poleId: PoleId) => void;
-  /** Per-pole water warning depth in cm, where calibrated */
+  /** Per-node water warning depth in cm, where calibrated */
   thresholds?: Record<number, number | null>;
 }
 
 export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = ({
-  latestPole1,
-  latestPole2,
-  latestPole3,
+  latestByNode,
   poleStateMap,
   onJumpToPole,
   thresholds
 }) => {
+  const nodes = useNodes();
   const realTimeIncidents = React.useMemo(() => {
-    const allPackets: Record<PoleId, TelemetryPacket | null> = {
-      1: latestPole1,
-      2: latestPole2,
-      3: latestPole3
-    };
-
     const voltagePoles: PoleId[] = [];
     const floodPoles: PoleId[] = [];
     const downPoles: PoleId[] = [];
     const mlAnomalyPoles: PoleId[] = [];
     const offlinePoles: PoleId[] = [];
 
-    ([1, 2, 3] as PoleId[]).forEach((id) => {
-      const pkt = allPackets[id];
-      const st = poleStateMap[id];
+    nodes.forEach(({ uid }) => {
+      const pkt = latestByNode[uid];
+      const st = poleStateMap[uid];
 
-      if (st?.isOffline) {
-        offlinePoles.push(id);
+      if (!st || st.isOffline) {
+        offlinePoles.push(uid);
       } else {
-        if (st?.isDown || pkt?.is_upright === false) downPoles.push(id);
-        if ((pkt?.voltage ?? 0) > VOLTAGE_ALARM_V) voltagePoles.push(id);
-        if ((pkt?.water_depth ?? 0) >= (thresholds?.[id] ?? DEFAULT_FLOOD_WARNING_CM)) floodPoles.push(id);
-        if (pkt?.is_ml_anomaly) mlAnomalyPoles.push(id);
+        if (st.isDown) downPoles.push(uid);
+        if ((pkt?.voltage ?? 0) > VOLTAGE_ALARM_V) voltagePoles.push(uid);
+        if ((pkt?.water_depth ?? 0) >= (thresholds?.[uid] ?? DEFAULT_FLOOD_WARNING_CM)) floodPoles.push(uid);
+        if (pkt?.is_ml_anomaly) mlAnomalyPoles.push(uid);
       }
     });
 
@@ -53,15 +45,15 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         id: 'voltage',
         title: `Voltage Hazard (>${VOLTAGE_ALARM_V} V)`,
         severity: 'critical' as const,
-        description: 'Voltage detected at the pole. Keep clear and isolate power.',
+        description: 'Voltage detected at the node. Keep clear and isolate power.',
         poles: voltagePoles,
         icon: Zap
       }] : []),
       ...(downPoles.length > 0 ? [{
         id: 'down',
-        title: 'Structural Pole Collapse / Tilt Detection',
+        title: 'Node tilted or fallen',
         severity: 'critical' as const,
-        description: 'Upright orientation lost. Tilt / IMU sensor reported horizontal inclination.',
+        description: 'The tilt switch or tilt angle shows the pole is no longer upright.',
         poles: downPoles,
         icon: AlertTriangle
       }] : []),
@@ -75,22 +67,22 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
       }] : []),
       ...(mlAnomalyPoles.length > 0 ? [{
         id: 'ml_anomaly',
-        title: 'Isolation Forest Multivariate Anomaly',
+        title: 'Unusual sensor pattern',
         severity: 'warning' as const,
-        description: 'Unsupervised ML scoring flagged abnormal multi-sensor correlation drift.',
+        description: 'The anomaly model flagged readings that do not match normal behaviour.',
         poles: mlAnomalyPoles,
         icon: Activity
       }] : []),
       ...(offlinePoles.length > 0 ? [{
         id: 'offline',
-        title: 'Mesh Node Heartbeat Timeout',
+        title: 'Node not reporting',
         severity: 'warning' as const,
-        description: 'Telemetry packets stopped arriving for >7 seconds. Possible power or radio loss.',
+        description: 'No data for more than 7 seconds. Check power and radio range.',
         poles: offlinePoles,
         icon: AlertTriangle
       }] : [])
     ];
-  }, [latestPole1, latestPole2, latestPole3, poleStateMap, thresholds]);
+  }, [nodes, latestByNode, poleStateMap, thresholds]);
 
   if (realTimeIncidents.length === 0) return null;
 
@@ -122,9 +114,6 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
             Live Hazards
           </h3>
         </div>
-        <span style={{ fontSize: '12px', color: '#64748b' }}>
-          {`${realTimeIncidents.length} active`}
-        </span>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -138,7 +127,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
                 backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
                 border: isCrit ? '1px solid #fca5a5' : '1px solid #fde68a',
                 borderLeft: `4px solid ${isCrit ? '#dc2626' : '#d97706'}`,
-                borderRadius: '8px',
+                borderRadius: '10px',
                 padding: '12px 16px',
                 display: 'flex',
                 alignItems: 'center',
@@ -188,7 +177,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {incident.poles.map((p) => (
                   <button
                     key={p}
@@ -207,7 +196,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
                       cursor: 'pointer'
                     }}
                   >
-                    <span>Jump to Pole {p}</span>
+                    <span>{nodeLabel(p)}</span>
                     <ExternalLink style={{ width: '11px', height: '11px' }} />
                   </button>
                 ))}

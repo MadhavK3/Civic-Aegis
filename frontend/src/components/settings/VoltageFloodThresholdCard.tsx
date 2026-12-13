@@ -1,21 +1,19 @@
 import React from 'react';
 import { Sliders } from 'lucide-react';
+import { nodeTitle, type NodeInfo } from '../../state/nodes';
 
 export interface VoltageFloodThresholdCardProps {
-  pole1SiteThreshold: string;
-  setPole1SiteThreshold: (val: string) => void;
-  pole2SiteThreshold: string;
-  setPole2SiteThreshold: (val: string) => void;
+  /** Nodes that have a water-depth sensor */
+  nodes: NodeInfo[];
+  values: Record<number, string>;
+  /** Limit for every node without one of its own */
+  allValue: string;
+  onAllChange: (value: string) => void;
+  onChange: (uid: number, value: string) => void;
   onApply: () => void;
 }
 
-export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps> = ({
-  pole1SiteThreshold,
-  setPole1SiteThreshold,
-  pole2SiteThreshold,
-  setPole2SiteThreshold,
-  onApply
-}) => {
+export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps> = ({ nodes, values, allValue, onAllChange, onChange, onApply }) => {
   return (
     <section style={{
       backgroundColor: '#ffffff',
@@ -33,55 +31,49 @@ export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps>
         </div>
         <div>
           <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-            FloodCast Site Escalation Thresholds
+            Flood warning limits
           </h3>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
-            Locally calibrated water-depth warning limits per pole (cm)
+            Water-depth warning limit for all nodes, or node by node (cm)
           </span>
         </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
         <div style={{ fontSize: '11.5px', color: '#475569', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px', padding: '8px 10px' }}>
-          <strong>Alarms:</strong> any pole reading above 5 V raises a critical alarm. Water at the depth below raises a side warning (15 cm if left blank). A 0 V reading does not prove water is safe.
+          <strong>Alarms:</strong> any node reading above 5 V raises a critical alarm. Water at the limit raises a side warning. A node&apos;s own limit wins over the limit for all nodes; with neither, it is 15 cm. A 0 V reading does not prove water is safe.
         </div>
 
-        <div>
-          <label htmlFor="settings-pole1-thresh" style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#334155', marginBottom: '4px' }}>
-            Pole 1 Warning Threshold (cm)
-          </label>
+        <label className="nk-field">
+          All nodes warning limit (cm)
           <input
-            id="settings-pole1-thresh"
+            className="nk-input"
             type="number"
             min="1"
             step="0.5"
-            placeholder="Unconfigured (calibrate locally)"
-            value={pole1SiteThreshold}
-            onChange={(e) => setPole1SiteThreshold(e.target.value)}
-            style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid #d5dfeb', fontSize: '12px', color: '#0f172a' }}
+            placeholder="15 (default)"
+            value={allValue}
+            onChange={(e) => onAllChange(e.target.value)}
           />
-          <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block', marginTop: '2px' }}>
-            Requires local pole foundation &amp; junction box calibration.
-          </span>
-        </div>
+        </label>
 
-        <div>
-          <label htmlFor="settings-pole2-thresh" style={{ display: 'block', fontSize: '12px', fontWeight: '600', color: '#334155', marginBottom: '4px' }}>
-            Pole 2 Warning Threshold (cm)
-          </label>
-          <input
-            id="settings-pole2-thresh"
-            type="number"
-            min="1"
-            step="0.5"
-            placeholder="Unconfigured (calibrate locally)"
-            value={pole2SiteThreshold}
-            onChange={(e) => setPole2SiteThreshold(e.target.value)}
-            style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', border: '1px solid #d5dfeb', fontSize: '12px', color: '#0f172a' }}
-          />
-          <span style={{ fontSize: '10.5px', color: '#64748b', display: 'block', marginTop: '2px' }}>
-            Pole 3 (Gateway Hub) has no water-depth sensor fitted.
-          </span>
+        {nodes.length === 0 && <div className="nk-muted" style={{ fontSize: '12px' }}>No node has a water-depth sensor.</div>}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '260px', overflowY: 'auto' }}>
+          {nodes.map((node) => (
+            <label key={node.uid} className="nk-field">
+              {nodeTitle(node)} warning limit (cm)
+              <input
+                className="nk-input"
+                type="number"
+                min="1"
+                step="0.5"
+                placeholder={allValue ? `${allValue} (all nodes)` : '15 (default)'}
+                value={values[node.uid] ?? ''}
+                onChange={(e) => onChange(node.uid, e.target.value)}
+              />
+            </label>
+          ))}
         </div>
       </div>
 
@@ -101,7 +93,7 @@ export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps>
           transition: 'all 0.15s ease'
         }}
       >
-        Save FloodCast Site Thresholds
+        Save warning limits
       </button>
     </section>
   );

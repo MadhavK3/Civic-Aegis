@@ -1,3 +1,4 @@
+import { nodeNumber } from '../../state/nodes';
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -17,7 +18,7 @@ const PIN_SVG =
   '<path d="M17 1C8.2 1 1 8 1 16.7 1 28.4 17 43 17 43s16-14.6 16-26.3C33 8 25.8 1 17 1z" fill="currentColor" stroke="#ffffff" stroke-width="2.2"/>' +
   '<circle cx="17" cy="16.5" r="6.2" fill="#ffffff"/></svg>';
 
-/** Static satellite preview of one pole's configured site. Non-interactive; the expand button opens the full map. */
+/** Static satellite preview of one node's placed position. Non-interactive; the expand button opens the full map. */
 export const FleetMapThumb: React.FC<FleetMapThumbProps> = ({ poleId, lat, lng, online, onExpand }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<L.Marker | null>(null);
@@ -74,7 +75,7 @@ export const FleetMapThumb: React.FC<FleetMapThumbProps> = ({ poleId, lat, lng, 
         html:
           `<div class="nk-fleet-pin${online ? ' is-live' : ''}" style="--pin:${online ? '#2563eb' : '#64748b'};color:${online ? '#2563eb' : '#64748b'}">` +
           '<span class="nk-fleet-pin__ring r3"></span><span class="nk-fleet-pin__ring r2"></span><span class="nk-fleet-pin__ring r1"></span>' +
-          `${PIN_SVG}<b class="nk-fleet-pin__label">P${poleId}</b></div>`
+          `${PIN_SVG}<b class="nk-fleet-pin__label">${nodeNumber(poleId)}</b></div>`
       })
     );
   }, [online, poleId, lat, lng]);
@@ -86,11 +87,11 @@ export const FleetMapThumb: React.FC<FleetMapThumbProps> = ({ poleId, lat, lng, 
         <div className="nk-fleet-thumb__note">
           <b>Satellite imagery unavailable offline</b>
           <span>
-            P{poleId} · {lat.toFixed(4)}°, {lng.toFixed(4)}°
+            Node {nodeNumber(poleId)}: {lat.toFixed(4)}°, {lng.toFixed(4)}°
           </span>
         </div>
       )}
-      <button type="button" className="nk-fleet-thumb__expand" onClick={onExpand} aria-label={`Expand map for Pole ${poleId}`} title="Expand map">
+      <button type="button" className="nk-fleet-thumb__expand" onClick={onExpand} aria-label={`Expand map for node ${nodeNumber(poleId)}`} title="Expand map">
         <Maximize size={19} />
       </button>
     </div>

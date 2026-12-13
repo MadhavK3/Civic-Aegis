@@ -1,121 +1,74 @@
-from typing import List, Dict, Any, Optional
+"""Rule based answers used when no language model is running."""
+from typing import Any, Dict, List, Optional
+
+from app.core.hazards import VOLTAGE_ALARM_V, is_tilted
+from app.nodes import NodeRegistry
+
+
+def _value(reading: Dict[str, Any], key: str, unit: str, digits: int = 1) -> str:
+    value = reading.get(key)
+    return "Not Connected" if value is None else f"{value:.{digits}f} {unit}".strip()
+
+
+def _tilt_text(reading: Dict[str, Any]) -> str:
+    switch = reading.get("is_upright")
+    switch_text = "Not Connected" if switch is None else ("Upright" if switch else "Tilted")
+    return f"tilt switch {switch_text}, angle {_value(reading, 'tilt_angle', 'deg')}"
 
 
 def build_offline_ai_response(
     query: str,
-    latest_by_pole: Dict[int, Dict[str, Any]],
+    latest_by_uid: Dict[int, Dict[str, Any]],
     active_alerts: List[Dict[str, Any]],
-    stats_data: Dict[str, Any],
-    active_pole: Optional[int] = None,
+    registry: NodeRegistry,
+    focus_uid: Optional[int] = None,
 ) -> str:
-    """Evaluates query intents against current hardware telemetry snapshot."""
-    q = query.lower().strip()
+    q = query.lower()
+    nodes = registry.nodes()
+    if focus_uid and any(word in q for word in ("this node", "selected", "here")):
+        nodes = [n for n in nodes if n.uid == focus_uid]
 
-    voltage_hazards = [p for p, data in latest_by_pole.items() if (data.get("voltage") or 0) > 5.0]
-    fallen_poles = [
-        p for p, data in latest_by_pole.items()
-        if data.get("is_upright") is False or (data.get("tilt_angle") or 0) >= 15.0
-    ]
-    ml_anomalies = [p for p, data in latest_by_pole.items() if data.get("is_ml_anomaly") is True]
+    readings = [(node, latest_by_uid.get(node.uid)) for node in nodes]
+    live = [(node, data) for node, data in readings if data]
+    def numbers(found):
+        return ", ".join(str(n.number) for n in found)
 
-    if any(k in q for k in ["health", "status", "overview", "diagnos", "system state", "condition"]):
-        lines = ["### CIVIC-AEGIS Fleet Diagnostic Assessment\n"]
-        if not voltage_hazards and not fallen_poles and not ml_anomalies:
-            lines.append("**[OK] Fleet Condition: OPTIMAL**")
-            lines.append("All active poles report safe electrical and structural orientation metrics.\n")
+    voltage = [n for n, d in live if (d.get("voltage") or 0) > VOLTAGE_ALARM_V]
+    tilted = [n for n, d in live if is_tilted(d)]
+    unusual = [n for n, d in live if d.get("is_ml_anomaly")]
+    silent = [n for n, d in readings if not d]
+
+    if any(k in q for k in ("volt", "electric", "shock", "current", "power")):
+        lines = ["### Electrical readings"]
+        lines += [f"- Node {n.number}: voltage {_value(d, 'voltage', 'V')}, current {_value(d, 'current_a', 'A', 2)}"
+                  for n, d in live]
+        if voltage:
+            lines.append(f"\n**Critical:** voltage above {VOLTAGE_ALARM_V:.0f} V on node {numbers(voltage)}. "
+                         "Keep clear and isolate power.")
+    elif any(k in q for k in ("water", "depth", "flood", "submers")):
+        lines = ["### Water depth"]
+        lines += [f"- Node {n.number}: {_value(d, 'water_depth', 'cm')}" for n, d in live]
+    elif any(k in q for k in ("tilt", "fall", "angle", "upright", "collapse")):
+        lines = ["### Tilt"]
+        lines += [f"- Node {n.number}: {_tilt_text(d)}" for n, d in live]
+    elif any(k in q for k in ("alert", "incident", "assign")):
+        lines = [f"### Open alerts: {len(active_alerts)}"]
+        lines += [f"- Node {a['node']}: {a['title']} ({a['status']}, {a.get('assigned_to') or 'unassigned'})"
+                  for a in active_alerts[:15]]
+    else:
+        safe = not (voltage or tilted or unusual)
+        if not live:
+            lines = ["### Fleet Condition: no data", "No node is reporting on the active stream."]
         else:
-            lines.append("**[WARNING] Fleet Condition: HAZARD ALERTS ACTIVE**\n")
-            if voltage_hazards:
-                lines.append(f"- **[CRITICAL] Electrocution Hazard:** Voltage breach on Pole {', '.join(map(str, voltage_hazards))}.")
-            if fallen_poles:
-                lines.append(f"- **[CRITICAL] Structural Tilt:** Inclination breach on Pole {', '.join(map(str, fallen_poles))}.")
-            if ml_anomalies:
-                lines.append(f"- **[INFO] ML Isolation Forest Anomaly:** Multivariate drift on Pole {', '.join(map(str, ml_anomalies))}.")
+            lines = [f"### Fleet Condition: {'normal' if safe else 'hazards active'}"]
+        if voltage:
+            lines.append(f"- **Critical:** voltage hazard on node {numbers(voltage)}.")
+        if tilted:
+            lines.append(f"- **Critical:** tilt on node {numbers(tilted)}.")
+        if unusual:
+            lines.append(f"- Unusual readings on node {numbers(unusual)}.")
+        lines.append(f"- {len(live)} of {len(nodes)} nodes reporting, {len(active_alerts)} open alerts.")
 
-        lines.append("\n**Current Mesh Telemetry Snapshot:**")
-        for p in sorted(set([1, 2, 3]) | set(latest_by_pole.keys())):
-            d = latest_by_pole.get(p)
-            if d:
-                v = d.get("voltage")
-                w = d.get("water_depth")
-                pwr = d.get("power")
-                tilt = d.get("tilt_angle")
-                up = "Upright" if d.get("is_upright") is not False else "TILTED"
-                lines.append(
-                    f"- **Pole {p}**: {up}"
-                    f" | Volt: {f'{v:.1f}V' if v is not None else 'N/A'}"
-                    f" | Depth: {f'{w:.1f}cm' if w is not None else 'N/A'}"
-                    f" | Power: {f'{pwr:.1f}W' if pwr is not None else 'N/A'}"
-                    f" | Tilt: {f'{tilt:.1f}deg' if tilt is not None else 'N/A'}"
-                )
-            else:
-                lines.append(f"- **Pole {p}**: No recent packet received.")
-        return "\n".join(lines)
-
-    if any(k in q for k in ["volt", "electric", "shock", "current", "power", "energy", "pzem"]):
-        lines = ["### Electrical Safety Diagnostic\n"]
-        for pid in sorted(set([1, 2]) | set(latest_by_pole.keys())):
-            data = latest_by_pole.get(pid, {})
-            volt = data.get("voltage")
-            amps = data.get("current_ma")
-            if volt is None and amps is None:
-                lines.append(f"- **Pole {pid}:** No electrical reading")
-                continue
-            lines.append(
-                f"- **Pole {pid}:** Voltage={f'{volt:.1f} V' if volt is not None else 'Not Connected'}, "
-                f"Current={f'{amps:.2f} A' if amps is not None else 'Not Connected'}"
-            )
-            if volt is not None and volt > 5.0:
-                lines.append("  - **[CRITICAL]** Voltage above the 5 V alarm limit. Keep clear and isolate power.")
-        return "\n".join(lines)
-
-    if any(k in q for k in ["water", "depth", "submersion"]):
-        lines = ["### Water Submersion & Electrocution Coupling\n"]
-        target_poles = [active_pole] if active_pole in latest_by_pole else [1, 2]
-        for pid in target_poles:
-            pkt = latest_by_pole.get(pid, {})
-            depth = pkt.get("water_depth")
-            volt = pkt.get("voltage")
-            lines.append(
-                f"- **Pole {pid}:** Depth={f'{depth:.1f} cm' if depth is not None else 'Not Connected'}, "
-                f"Voltage={f'{volt:.1f} V' if volt is not None else 'Not Connected'}"
-            )
-            if volt is not None and volt > 5.0 and depth is not None and depth > 0:
-                lines.append("  - **[CRITICAL]** Live voltage leakage combined with standing water poses electrocution risk.")
-        return "\n".join(lines)
-
-    if any(k in q for k in ["tilt", "fallen", "fall", "collapse", "orientation", "imu", "angle", "pitch", "roll"]):
-        lines = ["### Structural Orientation & IMU Kinematics\n"]
-        for p in [1, 2, 3]:
-            data = latest_by_pole.get(p, {})
-            up = data.get("is_upright")
-            angle = data.get("tilt_angle")
-            angle_txt = f" (tilt={angle:.1f} deg)" if angle is not None else ""
-            if up is False or (angle is not None and angle >= 15.0):
-                lines.append(f"- **[CRITICAL] Pole {p}: TILTED / COLLAPSED{angle_txt}.** Field inspection required.")
-            elif up is True:
-                lines.append(f"- **[OK] Pole {p}: Vertically Upright{angle_txt}.**")
-            else:
-                lines.append(f"- **[INFO] Pole {p}: No orientation data available.**")
-        return "\n".join(lines)
-
-    if any(k in q for k in ["anomaly", "ml", "isolation", "forest", "score"]):
-        lines = ["### ML Isolation Forest & Anomaly Status\n"]
-        for p in [1, 2, 3]:
-            d = latest_by_pole.get(p, {})
-            score = d.get("anomaly_score")
-            flagged = d.get("is_ml_anomaly")
-            status = "ANOMALY" if flagged else "NORMAL"
-            lines.append(f"- **Pole {p}:** {status} (score={f'{score:.3f}' if score is not None else 'Warmup/N/A'})")
-        return "\n".join(lines)
-
-    lines = [
-        "### CIVIC-AEGIS Telemetry Assistant\n",
-        f"Active open alerts: {len(active_alerts)}. Historical records analyzed: {stats_data.get('sample_count', 0)}. Try asking:",
-        "- *'Assess overall fleet health'*",
-        "- *'Check voltage leakage and electrocution safety'*",
-        "- *'What is the water submersion level for electrocution risk?'*",
-        "- *'Verify pole tilt and IMU orientation'*",
-        "- *'Report Isolation Forest anomaly scores'*",
-    ]
+    if silent and live:
+        lines.append(f"\nNo data from node {numbers(silent)}.")
     return "\n".join(lines)

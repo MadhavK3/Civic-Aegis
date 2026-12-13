@@ -1,30 +1,29 @@
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import {
   Home,
-  MapPin,
   Radio,
   ArrowLeftRight,
   TriangleAlert,
   History,
   FileText,
-  Bot,
   Settings,
+  Map,
+  Wrench,
   ChevronsLeft,
   ChevronsRight,
   Heart
 } from 'lucide-react';
 import type { PoleId } from '../types/telemetry';
 import { NirikshaShield, CampusArt } from './brand/BrandArt';
-import { OPERATOR } from '../theme/tokens';
+import { OPERATOR } from '../constants/operator';
 
-export type ActiveView = 'dashboard' | 'compare' | 'fleet' | 'map' | 'history' | 'reports' | 'ai' | 'alerts' | 'settings';
+export type ActiveView = 'dashboard' | 'compare' | 'fleet' | 'map' | 'history' | 'reports' | 'setup' | 'alerts' | 'settings';
 
 interface SidebarProps {
   activeView: ActiveView;
   setActiveView: (view: ActiveView) => void;
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
-  downPoles: PoleId[];
   offlinePoles: PoleId[];
   wsConnected: boolean;
   selectedPort: string;
@@ -34,26 +33,37 @@ interface SidebarProps {
 
 const NAV_ITEMS: Array<{ id: ActiveView; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> }> = [
   { id: 'dashboard', label: 'Dashboard', icon: Home },
-  { id: 'map', label: 'Live Map', icon: MapPin },
   { id: 'fleet', label: 'Fleet Nodes', icon: Radio },
+  { id: 'map', label: 'Live Map', icon: Map },
   { id: 'compare', label: 'Node Comparison', icon: ArrowLeftRight },
   { id: 'alerts', label: 'Alerts', icon: TriangleAlert },
   { id: 'history', label: 'Telemetry History', icon: History },
   { id: 'reports', label: 'Reports', icon: FileText },
-  { id: 'ai', label: 'AI Diagnostics', icon: Bot },
+  { id: 'setup', label: 'Site Setup', icon: Wrench },
   { id: 'settings', label: 'Settings', icon: Settings }
 ];
+
+/** Matches the narrow-window breakpoint in niriksha.css. */
+const NARROW_QUERY = '(max-width: 900px)';
+
+const subscribeNarrow = (onChange: () => void) => {
+  const query = window.matchMedia?.(NARROW_QUERY);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+};
+const isNarrow = () => window.matchMedia?.(NARROW_QUERY).matches ?? false;
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   setActiveView,
-  collapsed,
+  collapsed: userCollapsed,
   setCollapsed,
-  downPoles,
   offlinePoles,
   unresolvedAlertsCount = 0
 }) => {
-  const alertCount = Math.max(downPoles.length, unresolvedAlertsCount);
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
+  const collapsed = userCollapsed || narrow;
+  const alertCount = unresolvedAlertsCount;
   const offlineCount = offlinePoles.length;
 
   return (
@@ -72,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <NirikshaShield size={collapsed ? 34 : 36} />
           {!collapsed && (
-            <div className="nk-hide-collapsed" style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
                 CIVIC-AEGIS
               </div>
@@ -82,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           )}
         </div>
-        <button
+        {!narrow && <button
           type="button"
           className="nk-icon-btn"
           onClick={() => setCollapsed(!collapsed)}
@@ -98,7 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           }}
         >
           {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
-        </button>
+        </button>}
       </div>
 
       <div style={{ height: '1px', margin: '0 14px 10px', background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent)' }} />
@@ -119,7 +129,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               aria-current={isActive ? 'page' : undefined}
             >
               <Icon size={21} strokeWidth={isActive ? 2.2 : 1.9} />
-              {!collapsed && <span className="nk-hide-collapsed" style={{ flex: 1, whiteSpace: 'nowrap' }}>{label}</span>}
+              {!collapsed && <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{label}</span>}
               {badge > 0 && (
                 <span
                   aria-label={id === 'alerts' ? `${badge} active alerts` : `${badge} nodes offline`}
@@ -151,22 +161,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Team card */}
       {!collapsed && (
-        <div className="nk-hide-collapsed" style={{ padding: '16px 14px 14px' }}>
-          <div
-            style={{
-              borderRadius: '12px',
-              overflow: 'hidden',
-              background: 'linear-gradient(160deg, #1a3c63 0%, #12304f 100%)',
-              border: '1px solid rgba(255,255,255,0.08)',
-              boxShadow: '0 8px 20px rgba(0,0,0,0.25)'
-            }}
-          >
-            <div style={{ padding: '14px 16px 4px' }}>
-              <div style={{ fontSize: '15px', fontWeight: 700 }}>{OPERATOR.team}</div>
-              <div style={{ fontSize: '12px', color: 'rgba(226,236,248,0.8)', marginTop: '2px' }}>{OPERATOR.institute}</div>
+        <div style={{ padding: '16px 14px 14px' }}>
+          {(OPERATOR.team || OPERATOR.institute) && (
+            <div
+              style={{
+                borderRadius: '12px',
+                overflow: 'hidden',
+                background: 'linear-gradient(160deg, #1a3c63 0%, #12304f 100%)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                boxShadow: '0 8px 20px rgba(0,0,0,0.25)'
+              }}
+            >
+              <div style={{ padding: '14px 16px 4px' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700 }}>{OPERATOR.team}</div>
+                <div style={{ fontSize: '12px', color: 'rgba(226,236,248,0.8)', marginTop: '2px' }}>{OPERATOR.institute}</div>
+              </div>
+              <CampusArt />
             </div>
-            <CampusArt />
-          </div>
+          )}
           <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(226,236,248,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
             Built for a Safer Tomorrow
             <Heart size={13} fill="#3b82f6" color="#3b82f6" />

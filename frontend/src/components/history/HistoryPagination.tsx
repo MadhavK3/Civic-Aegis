@@ -176,7 +176,7 @@ export const HistoryPagination: React.FC<HistoryPaginationProps> = ({
             </button>
           ) : (
             <span key={`ellipsis-${idx}`} style={{ padding: '0 4px', color: '#94a3b8' }}>
-              …
+              ...
             </span>
           )
         )}
