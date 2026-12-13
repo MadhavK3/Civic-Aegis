@@ -11,6 +11,7 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
@@ -43,7 +44,7 @@ jobs:
         run: ruff check .
 
       - name: Tests and coverage
-        run: python -m pytest --cov=app --cov=main --cov-report=term-missing --cov-fail-under=85
+        run: python -m pytest -o faulthandler_timeout=60 --cov=app --cov=main --cov-report=term-missing --cov-fail-under=85
 
       - name: Stream isolation checks
         run: python -m pytest -v tests/test_stream_isolation.py
