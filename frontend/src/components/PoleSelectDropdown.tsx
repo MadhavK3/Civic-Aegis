@@ -92,7 +92,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
           justifyContent: 'space-between',
           gap: isCompact ? '6px' : '8px',
           padding: isCompact ? '5px 9px' : '7px 12px',
-          borderRadius: '6px',
+          borderRadius: '8px',
           border: '1px solid',
           borderColor: isOpen ? accentColor : '#cbd5e1',
           backgroundColor: '#ffffff',
@@ -141,7 +141,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
             width: '100%',
             minWidth: '260px',
             backgroundColor: '#ffffff',
-            border: '1px solid #cbd5e1',
+            border: '1px solid #d5dfeb',
             borderRadius: '8px',
             boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.06)',
             zIndex: 250,
@@ -152,8 +152,8 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
         >
           {/* Search Input Box */}
           {showSearch && (
-            <div style={{ padding: '8px 10px', borderBottom: '1px solid #f1f5f9', backgroundColor: '#f8fafc' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '4px 8px' }}>
+            <div style={{ padding: '8px 10px', borderBottom: '1px solid #f1f5f9', backgroundColor: '#f5f8fc' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#ffffff', border: '1px solid #e6edf5', borderRadius: '8px', padding: '4px 8px' }}>
                 <Search style={{ width: '13px', height: '13px', color: '#94a3b8' }} />
                 <input
                   ref={searchInputRef}
@@ -195,7 +195,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
                   transition: 'background-color 0.15s ease'
                 }}
                 onMouseEnter={(e) => {
-                  if (!isAllSelected) e.currentTarget.style.backgroundColor = '#f8fafc';
+                  if (!isAllSelected) e.currentTarget.style.backgroundColor = '#f5f8fc';
                 }}
                 onMouseLeave={(e) => {
                   if (!isAllSelected) e.currentTarget.style.backgroundColor = 'transparent';
@@ -233,13 +233,13 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
 
                 if (state?.isDown) {
                   statusBadge = (
-                    <span style={{ fontSize: '10px', fontWeight: '700', color: '#dc2626', backgroundColor: '#fee2e2', padding: '1px 6px', borderRadius: '4px' }}>
+                    <span style={{ fontSize: '10px', fontWeight: '700', color: '#dc2626', backgroundColor: '#fef2f2', padding: '1px 6px', borderRadius: '4px' }}>
                       Tilted
                     </span>
                   );
                 } else if (state?.isOffline) {
                   statusBadge = (
-                    <span style={{ fontSize: '10px', fontWeight: '700', color: '#b45309', backgroundColor: '#fef3c7', padding: '1px 6px', borderRadius: '4px' }}>
+                    <span style={{ fontSize: '10px', fontWeight: '700', color: '#b45309', backgroundColor: '#fffbeb', padding: '1px 6px', borderRadius: '4px' }}>
                       Offline
                     </span>
                   );
@@ -263,7 +263,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
                       transition: 'background-color 0.15s ease'
                     }}
                     onMouseEnter={(e) => {
-                      if (!isSelected) e.currentTarget.style.backgroundColor = '#f8fafc';
+                      if (!isSelected) e.currentTarget.style.backgroundColor = '#f5f8fc';
                     }}
                     onMouseLeave={(e) => {
                       if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent';

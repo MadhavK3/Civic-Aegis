@@ -26,7 +26,7 @@ backend/
 │   ├── analytics/
 │   │   ├── kalman.py               # 1D discrete-time linear Kalman filter for analog & ultrasonic
 │   │   ├── anomaly.py              # Streaming EWMA baseline, Z-score surge & CUSUM drift detection
-│   │   └── fusion_engine.py        # Composite hazard scoring (Electrocution, Fire, Tilt debouncing)
+│   │   └── fusion_engine.py        # Composite hazard scoring (Electrocution Risk, Tilt debouncing)
 │   ├── ai/
 │   │   ├── schemas.py              # Pydantic schemas for assistant conversations and responses
 │   │   ├── diagnostics.py          # Fast deterministic domain heuristics (0ms fallback)
@@ -75,9 +75,9 @@ Every telemetry packet follows a strictly decoupled asynchronous path:
                      │
                      ▼
           [ analytics/ Pipeline ]
-          - kalman.py: 1D noise filtering on water depth & gas ADC
+          - kalman.py: 1D noise filtering on water depth & electrical ADC
           - anomaly.py: Streaming EWMA Z-score spike & CUSUM drift detection
-          - fusion_engine.py: Composite Electrocution, Fire & Tilt hazard indexing
+          - fusion_engine.py: Composite Electrocution & Tilt hazard indexing
                      │
          ┌───────────┴───────────┐
          ▼                       ▼

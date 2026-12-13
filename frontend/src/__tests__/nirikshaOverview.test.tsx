@@ -1,0 +1,92 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { render, screen, cleanup, within } from '@testing-library/react';
+import { classifyPole } from '../hooks/useNirikshaStatus';
+import { DashboardOverview } from '../components/dashboard/overview/DashboardOverview';
+import type { PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
+
+const online: PoleState = { isDown: false, isOffline: false, secondsSince: 1 };
+const offline: PoleState = { isDown: false, isOffline: true, secondsSince: null };
+
+const packet = (overrides: Partial<TelemetryPacket> = {}): TelemetryPacket =>
+  ({
+    pole_id: 1,
+    timestamp: 1_800_000_000,
+    water_depth: 4.2,
+    voltage: 0.4,
+    is_upright: true,
+    is_ml_anomaly: false,
+    sensors: { water_depth: { status: 'CONNECTED', val: 4.2 } },
+    ...overrides
+  }) as TelemetryPacket;
+
+const readyForecast = (peak: number, rate = 0.1): WebSocketFloodForecast => ({
+  status: 'MODEL_READY',
+  rise_rate_cm_per_minute: rate,
+  horizons: { '5': peak - 2, '10': peak - 1, '15': peak }
+});
+
+describe('classifyPole', () => {
+  it('reports offline when no packet has arrived', () => {
+    expect(classifyPole(1, null, offline, undefined, 10).condition).toBe('offline');
+  });
+
+  it('escalates to critical when measured depth reaches the site threshold', () => {
+    const info = classifyPole(1, packet({ water_depth: 12, sensors: { water_depth: { status: 'CONNECTED', val: 12 } } } as Partial<TelemetryPacket>), online, undefined, 10);
+    expect(info.condition).toBe('critical');
+    expect(info.depthCm).toBe(12);
+  });
+
+  it('warns when the FloodCast forecast reaches the threshold or water rises fast', () => {
+    expect(classifyPole(1, packet(), online, readyForecast(11), 10).condition).toBe('warning');
+    expect(classifyPole(1, packet(), online, readyForecast(6, 0.8), 10).condition).toBe('warning');
+    expect(classifyPole(1, packet(), online, readyForecast(6), 10).condition).toBe('normal');
+  });
+
+  it('never reports a depth for a pole whose depth sensor is not connected', () => {
+    const info = classifyPole(3, packet({ pole_id: 3, water_depth: null, sensors: { water_depth: { status: 'NOT_CONNECTED', val: null } } } as Partial<TelemetryPacket>), online, undefined, null);
+    expect(info.depthCm).toBeNull();
+    expect(info.condition).toBe('normal');
+  });
+});
+
+describe('DashboardOverview without telemetry', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows unavailable states instead of invented readings', () => {
+    const states: Record<PoleId, PoleState> = { 1: offline, 2: offline, 3: offline };
+    render(
+      <DashboardOverview
+        latestByPole={{ 1: null, 2: null, 3: null }}
+        poleStateMap={states}
+        forecastByPole={{}}
+        telemetryHistory={[]}
+        alerts={[]}
+        unresolvedCount={0}
+        selectedPoleId={1}
+        onSelectPole={() => {}}
+        wsConnected={false}
+        serialConnected={false}
+        mqttConnected={false}
+        onViewAlerts={() => {}}
+        onViewMap={() => {}}
+      />
+    );
+
+    expect(screen.getByText('No depth readings')).toBeTruthy();
+    expect(screen.getByText('0 online')).toBeTruthy();
+    expect(screen.getByText('No alerts recorded')).toBeTruthy();
+    expect(screen.getByLabelText('Sensors: No serial or MQTT link')).toBeTruthy();
+    expect(screen.getByText('3 of 3 Systems Degraded')).toBeTruthy();
+    expect(screen.getByText('No water-level readings in this window')).toBeTruthy();
+
+    const map = screen.getByLabelText(/live sensor map/i);
+    expect(within(map).getAllByText('Offline').length).toBeGreaterThanOrEqual(3);
+    expect(within(map).queryByText(/\d+(\.\d+)? cm/)).toBeNull();
+  });
+});

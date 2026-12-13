@@ -11,18 +11,26 @@ class MultiSensorFusionEngine:
         # Maps pole_id -> consecutive tilt readings counter
         self._tilt_counters: Dict[int, int] = {}
 
-    def compute_electrocution_risk(self, voltage: Optional[float], water_depth: Optional[float]) -> float:
+    def compute_electrocution_risk(
+        self,
+        voltage: Optional[float],
+        water_depth: Optional[float],
+        pole_id: int = 1,
+    ) -> float:
         """
-        Calculates composite electrocution danger index (0.0 to 100.0).
-        Fuses conductive water submersion with electrification potential.
+        Calculates stray-voltage electrocution danger index (0.0 to 100.0) for leakage probes
+        (Pole 1 ZMPT101B). Pole 2 uses a PZEM-004T grid supply meter (~110-240V RMS) which
+        measures mains supply rather than floodwater leakage potential.
         """
+        if pole_id == 2:
+            return 0.0
         if voltage is None or voltage <= 0:
             return 0.0
 
-        # Base voltage severity: 0V -> 0, 5V -> 70, >7V -> 100
+        # Base stray-voltage severity for Pole 1 ZMPT101B probe: 0V -> 0, 5V -> 70, >7V -> 100
         v_score = min(100.0, (voltage / 5.0) * 70.0)
 
-        # Submersion multiplier: higher water depth increases conductance surface area
+        # Submersion multiplier: standing water increases conductive contact surface area
         if water_depth is not None and water_depth > 0:
             depth_factor = min(1.5, 1.0 + (water_depth / 200.0))
             return min(100.0, round(v_score * depth_factor, 1))
@@ -31,7 +39,7 @@ class MultiSensorFusionEngine:
 
     def evaluate_hazards(self, packet: Dict[str, Any]) -> List[Dict[str, Any]]:
         """
-        Evaluates normalized telemetry against composite indices and hardware safety margins.
+        Evaluates normalized telemetry against pole-specific hardware sensing boundaries.
         Returns alert definitions ready for persistence and Assign -> Track -> Resolve workflow.
         """
         pole_id = int(packet.get("pole_id", 1))
@@ -39,50 +47,42 @@ class MultiSensorFusionEngine:
 
         volt = packet.get("voltage")
         depth = packet.get("water_depth")
-        temp = packet.get("temperature")
-        humidity = packet.get("humidity")
         is_upright = packet.get("is_upright")
         tilt_angle = packet.get("tilt_angle")
 
-        # 1. Electrocution Risk Index (ZMPT101B / PZEM voltage + ultrasonic flood level)
-        elec_risk = self.compute_electrocution_risk(volt, depth)
+        # 1. Pole-specific Electrical Safety Evaluation
+        # Pole 1 carries a ZMPT101B stray-voltage probe; Pole 2 carries a PZEM-004T mains meter.
+        elec_risk = self.compute_electrocution_risk(volt, depth, pole_id=pole_id)
         packet["electrocution_risk_index"] = elec_risk
-        if elec_risk >= 70.0 or (volt is not None and volt > 5.0):
+        if pole_id != 2 and (elec_risk >= 70.0 or (volt is not None and volt > 5.0)):
             volt_str = f"{volt:.1f}V" if volt is not None else "Unknown V"
             alerts_to_raise.append({
                 "pole_id": pole_id,
                 "alert_type": "voltage_surge",
                 "severity": "critical",
-                "title": f"Electrocution Hazard ({volt_str} | Risk: {elec_risk}%)",
-                "description": "Electrical potential in flooded zone exceeds safe threshold.",
+                "title": f"Stray Voltage Leakage Hazard ({volt_str} | Index: {elec_risk}%)",
+                "description": (
+                    "ZMPT101B probe exceeded 5.0V stray-voltage threshold. "
+                    "Note: sub-cutoff readings cannot guarantee floodwater is electrically safe."
+                ),
                 "trigger_value": float(volt) if volt is not None else 0.0,
                 "unit": "V",
             })
-
-        # 2. Ambient Thermal & Humidity Margin (DHT11)
-        if temp is not None and temp > 45.0:
+        elif pole_id == 2 and volt is not None and volt > 260.0:
             alerts_to_raise.append({
                 "pole_id": pole_id,
-                "alert_type": "high_temperature",
-                "severity": "warning",
-                "title": f"High Enclosure Temperature ({temp:.1f}°C)",
-                "description": "Ambient temperature breached the 45.0°C operating margin.",
-                "trigger_value": float(temp),
-                "unit": "°C",
+                "alert_type": "grid_overvoltage",
+                "severity": "critical",
+                "title": f"Grid Overvoltage Surge ({volt:.1f}V)",
+                "description": (
+                    "PZEM-004T mains voltage exceeded 260V utility limit. "
+                    "PZEM-004T measures supply voltage only, not ground/water leakage."
+                ),
+                "trigger_value": float(volt),
+                "unit": "V",
             })
 
-        if humidity is not None and humidity > 90.0:
-            alerts_to_raise.append({
-                "pole_id": pole_id,
-                "alert_type": "high_humidity",
-                "severity": "warning",
-                "title": f"High Moisture Saturation ({humidity:.1f}%)",
-                "description": "Enclosure relative humidity exceeded 90% condensation threshold.",
-                "trigger_value": float(humidity),
-                "unit": "%",
-            })
-
-        # 3. Structural Tilt & Landslide Detection (SW-520D and 6-Axis IMU Tilt Angle)
+        # 2. Structural Tilt & Landslide Detection (SW-520D and 6-Axis IMU Tilt Angle)
         is_tilted = (is_upright is False) or (tilt_angle is not None and tilt_angle >= 15.0)
         if is_tilted:
             self._tilt_counters[pole_id] = self._tilt_counters.get(pole_id, 0) + 1
@@ -99,17 +99,5 @@ class MultiSensorFusionEngine:
                 })
         else:
             self._tilt_counters[pole_id] = 0
-
-        # 4. Flood Submersion Hazard (> 100cm)
-        if depth is not None and depth > 100.0:
-            alerts_to_raise.append({
-                "pole_id": pole_id,
-                "alert_type": "flood_submersion",
-                "severity": "warning",
-                "title": f"Water Submersion Flood Level ({depth:.1f}cm)",
-                "description": "Water level surpassed the 100cm flood threshold.",
-                "trigger_value": float(depth),
-                "unit": "cm",
-            })
 
         return alerts_to_raise

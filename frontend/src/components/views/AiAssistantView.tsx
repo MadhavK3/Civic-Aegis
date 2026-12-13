@@ -19,8 +19,8 @@ const ACTIVE_SESSION_KEY = 'civic-aegis_ai_active_session_id';
 const QUICK_PROMPTS = [
   "Diagnose current system health across all poles",
   "Are there any high voltage or electrocution risks?",
-  "What is the current water submersion depth on Pole 1?",
-  "Check ambient temperature, humidity, and Isolation Forest anomalies",
+  "What is the water submersion level on Pole 1?",
+  "Report Isolation Forest ML anomaly scores",
   "Check if any poles have collapsed or tilted",
   "Summarize all open alerts and field assignments"
 ];
@@ -28,7 +28,7 @@ const QUICK_PROMPTS = [
 const DEFAULT_WELCOME_MSG: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: "Hello! I am your **CIVIC-AEGIS Telemetry & Safety AI Assistant**.\n\nI continuously monitor real-time telemetry from **Pole 1** (Flood & Tilt), **Pole 2** (Power Grid), and **Pole 3** (Gateway Hub, DHT11 Thermal/Humidity & 6-Axis IMU). Ask me to inspect sensor health, assess electrocution risk, or review Isolation Forest anomaly scores.",
+  content: "Hello! I am your **NIRIKSHA Telemetry & Safety AI Assistant**.\n\nI continuously monitor real-time telemetry from **Pole 1** (Electrocution & Tilt), **Pole 2** (Power Grid & Tilt), and **Pole 3** (Gateway Hub & 6-Axis IMU). Ask me to inspect sensor health, assess electrocution risk, or review Isolation Forest anomaly scores.",
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 };
 
@@ -277,10 +277,10 @@ export const AiAssistantView: React.FC<AiAssistantViewProps> = () => {
         display: 'flex',
         height: 'calc(100vh - 120px)',
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         overflow: 'hidden',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
       {/* 1. Collapsible Chat Sessions Sidebar */}

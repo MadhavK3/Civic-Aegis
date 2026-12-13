@@ -23,16 +23,16 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
   return (
     <section style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e2e8f0',
-      borderRadius: '8px',
+      border: '1px solid #e6edf5',
+      borderRadius: '14px',
       padding: '20px',
       display: 'flex',
       flexDirection: 'column',
       gap: '16px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
-        <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7c3aed' }}>
+        <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#faf5ff', border: '1px solid #e9d5ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7c3aed' }}>
           <Cpu style={{ width: '16px', height: '16px' }} />
         </div>
         <div>
@@ -57,9 +57,9 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
             style={{
               width: '100%',
               padding: '7px 10px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '12px',
-              border: '1px solid #cbd5e1',
+              border: '1px solid #d5dfeb',
               backgroundColor: '#ffffff',
               fontFamily: 'monospace'
             }}
@@ -82,9 +82,9 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
             style={{
               width: '100%',
               padding: '7px 10px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '12px',
-              border: '1px solid #cbd5e1',
+              border: '1px solid #d5dfeb',
               backgroundColor: '#ffffff',
               fontFamily: 'monospace'
             }}
@@ -101,10 +101,10 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
             fontSize: '11px',
             fontWeight: '600',
             padding: '8px 12px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             backgroundColor: ollamaStatusMsg.isError ? '#fef2f2' : '#ecfdf5',
             color: ollamaStatusMsg.isError ? '#dc2626' : '#059669',
-            border: `1px solid ${ollamaStatusMsg.isError ? '#fecaca' : '#a7f3d0'}`
+            border: `1px solid ${ollamaStatusMsg.isError ? '#fca5a5' : '#a7f3d0'}`
           }}>
             {ollamaStatusMsg.text}
           </div>
@@ -116,8 +116,8 @@ export const OllamaConfigCard: React.FC<OllamaConfigCardProps> = ({
           style={{
             marginTop: 'auto',
             padding: '9px 14px',
-            borderRadius: '6px',
-            backgroundColor: isUpdatingOllama ? '#94a3b8' : '#7c3aed',
+            borderRadius: '8px',
+            backgroundColor: isUpdatingOllama ? '#94a3b8' : '#0f2c4f',
             color: '#ffffff',
             border: 'none',
             fontWeight: '600',

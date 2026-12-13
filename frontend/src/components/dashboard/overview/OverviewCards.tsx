@@ -1,0 +1,241 @@
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, Info, ArrowRight, Waves, X, Clock, TrendingUp, BarChart3, HeartPulse, Cpu, Database, Radio, BellOff } from 'lucide-react';
+import type { PersistentAlert } from '../../../types/telemetry';
+import { Card, SignalBars, EmptyState } from '../../ui/primitives';
+import { colors } from '../../../theme/tokens';
+
+const API_BASE = 'http://127.0.0.1:8000';
+
+/* ------------------------------------------------------------ Recent alerts */
+
+const SEVERITY = {
+  critical: { label: 'Critical', color: colors.critical, soft: '#ffe4e8', icon: AlertTriangle },
+  warning: { label: 'Warning', color: colors.warning, soft: '#fff1d6', icon: AlertTriangle },
+  info: { label: 'Info', color: colors.blue, soft: '#e3edff', icon: Info }
+} as const;
+
+const formatTime = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+};
+
+export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: () => void }> = ({ alerts, onViewAll }) => {
+  const recent = [...alerts].sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at)).slice(0, 3);
+  return (
+    <Card
+      title="Recent Alerts"
+      action={
+        <button type="button" className="nk-link" onClick={onViewAll}>
+          View All <ArrowRight size={14} />
+        </button>
+      }
+      padding="18px 18px 14px"
+    >
+      {recent.length === 0 ? (
+        <EmptyState icon={<BellOff size={20} />} title="No alerts recorded" detail="Hazard alerts appear here when the backend raises them." minHeight={120} />
+      ) : (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
+          {recent.map((a, idx) => {
+            const sev = SEVERITY[a.severity] ?? SEVERITY.info;
+            const Icon = sev.icon;
+            return (
+              <li key={a.id} style={{ display: 'flex', gap: '12px', padding: '10px 0', borderTop: idx ? `1px solid ${colors.border}` : 'none' }}>
+                <span style={{ width: '34px', height: '34px', borderRadius: '50%', backgroundColor: sev.soft, color: sev.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon size={17} fill={a.severity === 'info' ? 'none' : sev.color} color={a.severity === 'info' ? sev.color : '#ffffff'} />
+                </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                    <span style={{ fontSize: '13.5px', fontWeight: 700, color: colors.ink }}>
+                      Pole {a.pole_id} – {sev.label}
+                    </span>
+                    <span style={{ fontSize: '12px', color: colors.textMuted, whiteSpace: 'nowrap' }}>{formatTime(a.triggered_at)}</span>
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: colors.text, marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={a.description}>
+                    {a.title}
+                    {a.trigger_value !== null && a.trigger_value !== undefined ? `: ${a.trigger_value} ${a.unit}` : ''}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+};
+
+/* ------------------------------------------------------------ System status */
+
+interface SystemStatusCardProps {
+  sensorsOk: boolean;
+  sensorsDetail: string;
+  databaseOk: boolean | null;
+  streamOk: boolean;
+}
+
+export const SystemStatusCard: React.FC<SystemStatusCardProps> = ({ sensorsOk, sensorsDetail, databaseOk, streamOk }) => {
+  const rows = [
+    { label: 'Sensors', icon: Cpu, ok: sensorsOk, detail: sensorsDetail },
+    { label: 'Database', icon: Database, ok: databaseOk === true, detail: databaseOk === null ? 'Status unknown' : databaseOk ? 'PostgreSQL connected' : 'PostgreSQL not connected' },
+    { label: 'Live Stream', icon: Radio, ok: streamOk, detail: streamOk ? 'WebSocket connected' : 'WebSocket disconnected' }
+  ];
+  const issues = rows.filter((r) => !r.ok).length;
+  return (
+    <Card title="System Status" padding="18px 18px 16px">
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700, color: colors.ink, marginTop: '-6px', marginBottom: '12px' }}>
+        <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: issues ? colors.warning : colors.normal }} />
+        {issues ? `${issues} of 3 Systems Degraded` : 'All Systems Online'}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+        {rows.map(({ label, icon: Icon, ok, detail }) => (
+          <div key={label} title={detail} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px', color: colors.text }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <Icon size={14} color={ok ? colors.blue : colors.textMuted} />
+              {label}
+            </span>
+            <SignalBars ok={ok} title={`${label}: ${detail}`} />
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+};
+
+/* --------------------------------------------------------- Analytics overview */
+
+interface Evaluation {
+  threshold_cm: number;
+  crossings_scored: number;
+  crossings_warned: number;
+  detection_rate: number | null;
+  warning_episodes: number;
+  false_warning_episodes: number;
+  false_warning_ratio: number | null;
+  median_lead_time_minutes: number | null;
+  detection_rate_change_points: number | null;
+  source: string;
+}
+
+const pct = (v: number | null) => (v === null ? '—' : `${(v * 100).toFixed(v * 100 % 1 === 0 ? 0 : 1)}%`);
+
+export const AnalyticsOverviewCard: React.FC = () => {
+  const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/forecast/evaluation?threshold_cm=10`);
+        const json = await res.json();
+        if (cancelled) return;
+        if (res.ok) setEvaluation(json);
+        else setError(typeof json.detail === 'string' ? json.detail : 'Evaluation unavailable');
+      } catch {
+        if (!cancelled) setError('Backend unreachable');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const tiles = evaluation
+    ? [
+        { icon: Waves, color: colors.blue, label: `Total Crossings (${evaluation.threshold_cm} cm)`, value: `${evaluation.crossings_warned} / ${evaluation.crossings_scored}`, sub: `(${pct(evaluation.detection_rate)} warned)` },
+        { icon: X, color: colors.critical, label: 'False Warnings', value: `${evaluation.false_warning_episodes} / ${evaluation.warning_episodes}`, sub: `(${pct(evaluation.false_warning_ratio)})` },
+        { icon: Clock, color: colors.blue, label: 'Median Lead Time', value: evaluation.median_lead_time_minutes === null ? '—' : `${Math.round(evaluation.median_lead_time_minutes)} min`, sub: 'warned crossings' },
+        {
+          icon: TrendingUp,
+          color: colors.normal,
+          label: 'Improvement (vs old model)',
+          value: evaluation.detection_rate_change_points === null ? '—' : `${evaluation.detection_rate_change_points > 0 ? '+' : ''}${evaluation.detection_rate_change_points} pts`,
+          sub: 'detection rate',
+          valueColor: colors.normal
+        }
+      ]
+    : [];
+
+  return (
+    <Card
+      title="Analytics Overview"
+      icon={<BarChart3 size={20} />}
+      action={evaluation && <span style={{ fontSize: '11.5px', color: colors.textMuted }} title={evaluation.source}>FloodCast · offline test replay</span>}
+    >
+      {!evaluation ? (
+        <EmptyState title="Forecast evaluation unavailable" detail={error ?? 'Loading…'} minHeight={120} />
+      ) : (
+        <div className="nk-analytics-grid" style={{ flex: 1, alignItems: 'center' }}>
+          {tiles.map(({ icon: Icon, color, label, value, sub, valueColor }) => (
+            <div key={label} style={{ textAlign: 'center', padding: '6px 6px', minWidth: 0 }}>
+              <Icon size={26} color={color} strokeWidth={2.2} />
+              <div style={{ fontSize: '12.5px', color: colors.text, margin: '6px 0 10px', minHeight: '34px', lineHeight: 1.35 }}>{label}</div>
+              <div style={{ fontSize: 'clamp(17px, 1.45vw, 22px)', fontWeight: 800, color: valueColor ?? colors.ink, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>{value}</div>
+              <div style={{ fontSize: '12.5px', color: colors.textMuted, marginTop: '2px' }}>{sub}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+};
+
+/* ------------------------------------------------------------- Sensor health */
+
+export const SensorHealthCard: React.FC<{ healthy: number; warning: number; offline: number }> = ({ healthy, warning, offline }) => {
+  const total = healthy + warning + offline;
+  const healthPct = total ? Math.round((healthy / total) * 100) : 0;
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  const segments = [
+    { n: healthy, color: '#22c55e' },
+    { n: warning, color: colors.warning },
+    { n: offline, color: colors.offline }
+  ];
+  let offset = 0;
+  return (
+    <Card
+      title="Sensor Health"
+      icon={<HeartPulse size={20} />}
+      action={
+        <span title="Per pole: Healthy = reporting with no hazard; Warning = reporting with a warning or critical condition; Offline = no telemetry." style={{ display: 'inline-flex', color: colors.textMuted }}>
+          <Info size={17} />
+        </span>
+      }
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '18px', flexWrap: 'wrap', flex: 1 }}>
+        <div style={{ position: 'relative', width: '132px', height: '132px' }}>
+          <svg width="132" height="132" viewBox="0 0 132 132" style={{ transform: 'rotate(-90deg)' }} aria-hidden="true">
+            <circle cx="66" cy="66" r={r} fill="none" stroke="#edf1f6" strokeWidth="13" />
+            {total > 0 &&
+              segments.map((s) => {
+                const len = (s.n / total) * c;
+                const el = <circle key={s.color} cx="66" cy="66" r={r} fill="none" stroke={s.color} strokeWidth="13" strokeDasharray={`${len} ${c}`} strokeDashoffset={-offset} />;
+                offset += len;
+                return s.n > 0 ? el : null;
+              })}
+          </svg>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '26px', fontWeight: 800, color: colors.ink }}>
+            {total ? `${healthPct}%` : '—'}
+          </div>
+        </div>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', color: colors.text, minWidth: '110px' }}>
+          {[
+            { label: 'Healthy', n: healthy, color: '#22c55e' },
+            { label: 'Warning', n: warning, color: colors.warning },
+            { label: 'Offline', n: offline, color: colors.offline }
+          ].map((row) => (
+            <li key={row.label} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: row.color }} />
+              <span style={{ flex: 1 }}>{row.label}</span>
+              <strong style={{ color: colors.ink }}>{row.n}</strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div style={{ textAlign: 'center', fontSize: '16px', fontWeight: 700, color: colors.ink, marginTop: '6px' }}>
+        {total === 0 ? 'No Nodes' : healthy === total ? 'Healthy' : offline === total ? 'All Offline' : 'Needs Attention'}
+      </div>
+    </Card>
+  );
+};

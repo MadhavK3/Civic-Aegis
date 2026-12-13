@@ -24,7 +24,6 @@ export interface AuditChartsSectionProps {
     name: string;
     voltage: number | null;
     power: number | null;
-    temp: number | null;
     water: number | null;
   }>;
 }
@@ -40,7 +39,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
   // Alert Severity Pie Data
   const severityPieData = [
     { name: 'Critical Hazards', value: criticalCount, color: '#dc2626' },
-    { name: 'Warning Notices', value: warningCount, color: '#d97706' },
+    { name: 'Warning Notices', value: warningCount, color: '#b45309' },
     { name: 'Resolved / Normal', value: Math.max(0, resolvedCount), color: '#059669' }
   ].filter(d => d.value > 0);
 
@@ -63,13 +62,13 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
           className="print-avoid-break"
           style={{
             backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
+            border: '1px solid #e6edf5',
+            borderRadius: '14px',
             padding: '18px 20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+            boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -114,10 +113,10 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '6px',
+                    border: '1px solid #d5dfeb',
+                    borderRadius: '8px',
                     fontSize: '12px',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
+                    boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)'
                   }}
                   formatter={(value: any) => [value, 'Count']}
                 />
@@ -137,13 +136,13 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
           className="print-avoid-break"
           style={{
             backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
+            border: '1px solid #e6edf5',
+            borderRadius: '14px',
             padding: '18px 20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '12px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+            boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -163,14 +162,14 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
           <div style={{ height: '220px', width: '100%' }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={poleAlertsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '6px',
+                    border: '1px solid #d5dfeb',
+                    borderRadius: '8px',
                     fontSize: '12px'
                   }}
                 />
@@ -189,13 +188,13 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
         className="print-avoid-break"
         style={{
           backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
+          border: '1px solid #e6edf5',
+          borderRadius: '14px',
           padding: '18px 20px',
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+          boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -215,14 +214,14 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
         <div style={{ height: '180px', width: '100%' }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={nodeSampleDistribution} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} />
               <YAxis dataKey="name" type="category" tick={{ fontSize: 12, fill: '#1e293b', fontWeight: 600 }} />
               <Tooltip
                 contentStyle={{
                   backgroundColor: '#ffffff',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '6px',
+                  border: '1px solid #d5dfeb',
+                  borderRadius: '8px',
                   fontSize: '12px'
                 }}
                 formatter={(val: any) => [`${Number(val).toLocaleString()} frames`, 'Ingested']}

@@ -83,7 +83,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
         minHeight: '360px',
         display: 'flex',
         flexDirection: 'column',
-        borderColor: isDragging ? '#3b82f6' : '#e2e8f0',
+        borderColor: isDragging ? '#2563eb' : '#e6edf5',
         backgroundColor: '#ffffff',
         opacity: isDragging ? 0.4 : 1,
         padding: '16px 20px',
@@ -124,8 +124,8 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
               alignItems: 'center',
               backgroundColor: '#f1f5f9',
               padding: '2px',
-              borderRadius: '6px',
-              border: '1px solid #e2e8f0',
+              borderRadius: '8px',
+              border: '1px solid #e6edf5',
               gap: '2px'
             }}
           >
@@ -197,10 +197,10 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(255, 255, 255, 0.88)',
+              backgroundColor: 'rgba(255,255,255,0.88)',
               backdropFilter: 'blur(2px)',
               zIndex: 10,
-              borderRadius: '6px'
+              borderRadius: '8px'
             }}
           >
             <div
@@ -210,8 +210,8 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
                 gap: '8px',
                 padding: '8px 16px',
                 borderRadius: '8px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: '#f5f8fc',
+                border: '1px solid #e6edf5',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
               }}
             >
@@ -242,7 +242,7 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
               </linearGradient>
             </defs>
 
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
 
             <XAxis
               dataKey="timeLabel"
@@ -267,9 +267,9 @@ export const TelemetryChart: React.FC<TelemetryChartProps> = ({
             <Tooltip
               contentStyle={{
                 backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04)',
+                border: '1px solid #e6edf5',
+                borderRadius: '14px',
+                boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
                 fontSize: '12px',
                 padding: '8px 12px'
               }}

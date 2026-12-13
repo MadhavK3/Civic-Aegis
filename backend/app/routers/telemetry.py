@@ -109,8 +109,7 @@ def create_telemetry_router(serial_mgr):
         headers = [
             "timestamp", "created_at", "pole_id", "seq", "is_upright",
             "tilt_angle_deg", "voltage_v", "current_ma", "power_w",
-            "water_depth_cm", "temperature_c", "humidity_pct",
-            "anomaly_score", "is_ml_anomaly"
+            "water_depth_cm", "anomaly_score", "is_ml_anomaly"
         ]
 
         lines = [",".join(headers)]
@@ -126,8 +125,6 @@ def create_telemetry_router(serial_mgr):
                 str(r.get("current_ma") if r.get("current_ma") is not None else ""),
                 str(r.get("power") if r.get("power") is not None else ""),
                 str(r.get("water_depth") if r.get("water_depth") is not None else ""),
-                str(r.get("temperature") if r.get("temperature") is not None else ""),
-                str(r.get("humidity") if r.get("humidity") is not None else ""),
                 str(r.get("anomaly_score") if r.get("anomaly_score") is not None else ""),
                 str(r.get("is_ml_anomaly") if r.get("is_ml_anomaly") is not None else ""),
             ]))

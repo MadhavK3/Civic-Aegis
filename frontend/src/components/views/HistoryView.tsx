@@ -76,8 +76,6 @@ export const HistoryView: React.FC = () => {
       if (r.voltage !== null && r.voltage !== undefined && `${r.voltage.toFixed(1)}v`.includes(q)) return true;
       if (r.water_depth !== null && r.water_depth !== undefined && `${r.water_depth.toFixed(1)}cm`.includes(q)) return true;
       if (r.power !== null && r.power !== undefined && `${r.power.toFixed(1)}w`.includes(q)) return true;
-      if (r.temperature !== null && r.temperature !== undefined && `${r.temperature.toFixed(1)}c`.includes(q)) return true;
-      if (r.humidity !== null && r.humidity !== undefined && `${r.humidity.toFixed(0)}%`.includes(q)) return true;
       if (r.is_ml_anomaly && 'anomaly'.includes(q)) return true;
       if (r.status && r.status.toLowerCase().includes(q)) return true;
       return false;
@@ -116,9 +114,9 @@ export const HistoryView: React.FC = () => {
       <div
         style={{
           backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
-          boxShadow: '0 1px 3px 0 rgba(0,0,0,0.05)',
+          border: '1px solid #e6edf5',
+          borderRadius: '14px',
+          boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
           overflow: 'hidden'
         }}
       >

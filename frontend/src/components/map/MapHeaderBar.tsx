@@ -1,5 +1,5 @@
 import React from 'react';
-import { Radio, Layers, Compass, Maximize2, Minimize2 } from 'lucide-react';
+import { Radio, Grid3x3, Compass, Maximize2, Minimize2 } from 'lucide-react';
 import type { PoleId, PoleState } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
 import { DEFAULT_POLES } from '../../constants/polesCatalog';
@@ -18,6 +18,21 @@ interface MapHeaderBarProps {
   onToggleFullscreen: () => void;
 }
 
+const pill = (active: boolean): React.CSSProperties => ({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '8px',
+  padding: '9px 18px',
+  borderRadius: '9999px',
+  fontSize: '14px',
+  fontWeight: 600,
+  border: `1.5px solid ${active ? '#2563eb' : '#cbd8ea'}`,
+  backgroundColor: active ? '#ffffff' : '#f8fafc',
+  color: active ? '#1d4ed8' : '#64748b',
+  boxShadow: active ? '0 2px 8px rgba(37, 99, 235, 0.12)' : 'none',
+  cursor: 'pointer'
+});
+
 export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
   selectedPoleId,
   onSelectPoleId,
@@ -35,9 +50,9 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '12px 18px',
+        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+        borderRadius: '16px',
+        padding: '14px 20px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -49,7 +64,7 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
       <div>
         {selectedPoleId && onSelectPoleId ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: '#1e293b' }}>
+            <span style={{ fontSize: '14px', fontWeight: '700', color: '#0f1f3a' }}>
               Inspect Node:
             </span>
             <PoleSelectDropdown
@@ -68,84 +83,36 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
 
         <button
           onClick={onToggleMeshLinks}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: '600',
-            border: '1px solid',
-            borderColor: showMeshLinks ? '#2563eb' : '#cbd5e1',
-            backgroundColor: showMeshLinks ? '#eff6ff' : '#ffffff',
-            color: showMeshLinks ? '#2563eb' : '#475569',
-            cursor: 'pointer'
-          }}
+          aria-pressed={showMeshLinks}
+          style={pill(showMeshLinks)}
         >
-          <Radio style={{ width: '14px', height: '14px' }} />
+          <Radio style={{ width: '16px', height: '16px' }} />
           Mesh RF Links
         </button>
 
         <button
           onClick={onToggleCoverage}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: '600',
-            border: '1px solid',
-            borderColor: showCoverage ? '#2563eb' : '#cbd5e1',
-            backgroundColor: showCoverage ? '#eff6ff' : '#ffffff',
-            color: showCoverage ? '#2563eb' : '#475569',
-            cursor: 'pointer'
-          }}
+          aria-pressed={showCoverage}
+          style={pill(showCoverage)}
         >
-          <Layers style={{ width: '14px', height: '14px' }} />
-          Coverage Radii
+          <Grid3x3 style={{ width: '16px', height: '16px' }} />
+          Coverage Radius
         </button>
 
         <button
           onClick={onToggleGrid}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: '600',
-            border: '1px solid',
-            borderColor: showGrid ? '#2563eb' : '#cbd5e1',
-            backgroundColor: showGrid ? '#eff6ff' : '#ffffff',
-            color: showGrid ? '#2563eb' : '#475569',
-            cursor: 'pointer'
-          }}
+          aria-pressed={showGrid}
+          style={pill(showGrid)}
         >
-          <Compass style={{ width: '14px', height: '14px' }} />
+          <Compass style={{ width: '16px', height: '16px' }} />
           Grid Overlay
         </button>
 
         <button
           onClick={onToggleFullscreen}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            fontSize: '12px',
-            fontWeight: '600',
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#ffffff',
-            color: '#475569',
-            cursor: 'pointer'
-          }}
+          style={pill(false)}
         >
-          {isFullscreen ? <Minimize2 style={{ width: '14px', height: '14px' }} /> : <Maximize2 style={{ width: '14px', height: '14px' }} />}
+          {isFullscreen ? <Minimize2 style={{ width: '16px', height: '16px' }} /> : <Maximize2 style={{ width: '16px', height: '16px' }} />}
           {isFullscreen ? 'Exit Fullscreen' : 'Expand'}
         </button>
       </div>

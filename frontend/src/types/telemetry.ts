@@ -12,8 +12,6 @@ export interface TelemetryPacket {
   mesh_node_id?: number;
   is_online?: boolean;
   alert_message?: string | null;
-  temperature?: number | null;
-  humidity?: number | null;
   water_depth?: number | null;
   is_upright?: boolean | null;
   voltage?: number | null;
@@ -31,13 +29,62 @@ export interface TelemetryPacket {
   pitch?: number | null;
   roll?: number | null;
   tilt_angle?: number | null;
-  mpu_temperature?: number | null;
   electrocution_risk_index?: number;
   anomaly_score?: number | null;
   is_ml_anomaly?: boolean | null;
+  flood_forecast?: WebSocketFloodForecast;
   sensors?: Record<string, SensorPoint>;
   status: string;
   source?: string;
+}
+
+export type ForecastStatus =
+  | 'MODEL_READY'
+  | 'WARMING_UP'
+  | 'SENSOR_UNAVAILABLE'
+  | 'INSUFFICIENT_HISTORY'
+  | 'OUT_OF_DOMAIN'
+  | 'MODEL_UNAVAILABLE';
+
+export interface WebSocketFloodForecast {
+  status: ForecastStatus;
+  model_version?: string;
+  generated_at?: string | null;
+  current_depth_cm?: number | null;
+  rise_rate_cm_per_minute?: number | null;
+  observed_buckets?: number;
+  required_buckets?: number;
+  status_detail?: string;
+  out_of_domain_reasons?: string[];
+  horizons: {
+    '5': number | null;
+    '10': number | null;
+    '15': number | null;
+  };
+}
+
+export interface PoleForecastApiResponse {
+  pole_id: number;
+  model_name: string;
+  model_version: string;
+  generated_at: string | null;
+  current_depth_cm: number | null;
+  forecast: {
+    '5_minutes': number | null;
+    '10_minutes': number | null;
+    '15_minutes': number | null;
+  };
+  rise_rate_cm_per_minute: number | null;
+  forecast_status: ForecastStatus;
+  status_detail: string;
+  data_quality: string;
+  observed_buckets: number;
+  required_buckets: number;
+  out_of_domain_reasons: string[];
+  unit: string;
+  site_warning_threshold_cm: number | null;
+  threshold_breach_horizon_minutes: number | null;
+  escalation_warning: boolean;
 }
 
 export interface PortInfo {

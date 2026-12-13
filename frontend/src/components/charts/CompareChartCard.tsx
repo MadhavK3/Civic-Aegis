@@ -84,12 +84,12 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
       className="lab-card"
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         padding: '16px 20px',
         display: 'flex',
         flexDirection: 'column',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
         minHeight: '380px',
         height: '100%'
       }}
@@ -135,7 +135,7 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
               gap: '6px',
               backgroundColor: '#eff6ff',
               border: `1px solid ${colorA}33`,
-              borderRadius: '6px',
+              borderRadius: '8px',
               padding: '4px 10px'
             }}
           >
@@ -162,7 +162,7 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
               gap: '6px',
               backgroundColor: '#fff7ed',
               border: `1px solid ${colorB}33`,
-              borderRadius: '6px',
+              borderRadius: '8px',
               padding: '4px 10px'
             }}
           >
@@ -188,9 +188,9 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
                 fontSize: '11px',
                 fontWeight: '600',
                 padding: '4px 8px',
-                borderRadius: '6px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                backgroundColor: '#f5f8fc',
+                border: '1px solid #e6edf5',
                 color: '#475569'
               }}
               title={`Difference (Pole ${poleAId} - Pole ${poleBId})`}
@@ -214,10 +214,10 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(255, 255, 255, 0.9)',
+              backgroundColor: 'rgba(255,255,255,0.9)',
               backdropFilter: 'blur(2px)',
               zIndex: 10,
-              borderRadius: '6px'
+              borderRadius: '8px'
             }}
           >
             <div
@@ -227,8 +227,8 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
                 gap: '8px',
                 padding: '8px 16px',
                 borderRadius: '8px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0'
+                backgroundColor: '#f5f8fc',
+                border: '1px solid #e6edf5'
               }}
             >
               <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#cbd5e1' }} />
@@ -244,7 +244,7 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
 
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 10, right: 20, left: -10, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
             <XAxis
               dataKey="timeLabel"
               stroke="#94a3b8"
@@ -266,9 +266,9 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({
             <Tooltip
               contentStyle={{
                 backgroundColor: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.04)',
+                border: '1px solid #e6edf5',
+                borderRadius: '14px',
+                boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
                 fontSize: '12px',
                 padding: '8px 12px'
               }}

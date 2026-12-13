@@ -72,8 +72,8 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
         style={{
           backgroundColor: '#ffffff',
           borderRadius: '10px',
-          border: '1px solid #cbd5e1',
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+          border: '1px solid #d5dfeb',
+          boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)',
           width: '100%',
           maxWidth: '560px',
           padding: '22px',
@@ -105,10 +105,10 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
               justifyContent: 'center',
               gap: '6px',
               padding: '8px',
-              borderRadius: '6px',
-              border: `2px solid ${cardType === 'metric' ? '#2563eb' : '#e2e8f0'}`,
+              borderRadius: '8px',
+              border: `2px solid ${cardType === 'metric' ? '#2563eb' : '#e6edf5'}`,
               backgroundColor: cardType === 'metric' ? '#eff6ff' : '#ffffff',
-              color: cardType === 'metric' ? '#1d4ed8' : '#475569',
+              color: cardType === 'metric' ? '#2563eb' : '#475569',
               fontWeight: '600',
               fontSize: '12px',
               cursor: 'pointer'
@@ -126,10 +126,10 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
               justifyContent: 'center',
               gap: '6px',
               padding: '8px',
-              borderRadius: '6px',
-              border: `2px solid ${cardType === 'chart' ? '#2563eb' : '#e2e8f0'}`,
+              borderRadius: '8px',
+              border: `2px solid ${cardType === 'chart' ? '#2563eb' : '#e6edf5'}`,
               backgroundColor: cardType === 'chart' ? '#eff6ff' : '#ffffff',
-              color: cardType === 'chart' ? '#1d4ed8' : '#475569',
+              color: cardType === 'chart' ? '#2563eb' : '#475569',
               fontWeight: '600',
               fontSize: '12px',
               cursor: 'pointer'
@@ -156,10 +156,10 @@ export const AddCardModal: React.FC<AddCardModalProps> = ({
 
         {/* Footer */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', paddingTop: '8px', borderTop: '1px solid #f1f5f9' }}>
-          <button type="button" onClick={onClose} style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid #cbd5e1', backgroundColor: '#ffffff', color: '#475569', fontWeight: '600', fontSize: '12px', cursor: 'pointer' }}>
+          <button type="button" onClick={onClose} style={{ padding: '7px 14px', borderRadius: '8px', border: '1px solid #d5dfeb', backgroundColor: '#ffffff', color: '#475569', fontWeight: '600', fontSize: '12px', cursor: 'pointer' }}>
             Cancel
           </button>
-          <button type="button" onClick={handleAdd} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 16px', borderRadius: '6px', border: 'none', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: '600', fontSize: '12px', cursor: 'pointer' }}>
+          <button type="button" onClick={handleAdd} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 16px', borderRadius: '8px', border: 'none', backgroundColor: '#0f2c4f', color: '#ffffff', fontWeight: '600', fontSize: '12px', cursor: 'pointer' }}>
             <Plus style={{ width: '14px', height: '14px' }} />
             Add to Grid
           </button>

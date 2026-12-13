@@ -31,7 +31,7 @@
 6. **Multi-Node Mesh Telemetry & Unified Sensor Schema**
    - Microcontroller `.ino` sketches in `firmware/` (`pole1_sensor_node/`, `pole2_sensor_node/`, `pole3_gateway_hub/`) are read-only and must never be altered directly by agents unless explicitly directed.
    - All poles transmit into the Root Hub (Pole 3) and are parsed into a **unified sensor schema**.
-   - Telemetry packets emitted over WebSockets and saved to PostgreSQL provide the aligned sensor suite (`temperature`, `humidity`, `water_depth`, `is_upright`, `voltage`, `current_ma`, `power`, `energy`, `frequency`, `pf`, 6-axis IMU `accel_*`/`gyro_*`/`pitch`/`roll`/`tilt_angle`/`mpu_temperature`, plus ML `anomaly_score`/`is_anomaly`).
+   - Telemetry packets emitted over WebSockets and saved to PostgreSQL provide the aligned sensor suite (`water_depth`, `is_upright`, `voltage`, `current_ma`, `power`, `energy`, `frequency`, `pf`, 6-axis IMU `accel_*`/`gyro_*`/`pitch`/`roll`/`tilt_angle`, plus ML `anomaly_score`/`is_ml_anomaly`).
    - If a pole does not physically carry or activate a specific sensor, its status in `sensors` MUST be explicitly set to `"NOT_CONNECTED"` and its numerical value to `null`/`None`.
    - The React frontend must visually display `"Not Connected"` for inactive sensors instead of displaying misleading `0` values.
 
@@ -53,8 +53,8 @@
 
 11. **Algorithmic & ML Telemetry Processing**
    - Ingested telemetry passes through:
-     - **1D Kalman Filtering**: Adaptive noise rejection on raw analog and ultrasonic sensors (`water_depth`, `temperature`, `voltage`).
+     - **1D Kalman Filtering**: Adaptive noise rejection on raw analog and ultrasonic sensors (`water_depth`, `voltage`, `current_ma`).
      - **Streaming Statistical Anomaly Detection**: Exponentially Weighted Moving Average (EWMA), streaming Z-score spike flagging, and Cumulative Sum (CUSUM) drift detection.
-     - **scikit-learn Isolation Forest Anomaly Detection**: Multivariate unsupervised scoring across active electrical, flood, thermal, and tilt kinematics features.
-     - **Multi-Sensor Hazard Fusion**: Cross-sensor risk indexing (Electrocution Risk Index fusing voltage and water submersion, temperature/flood thresholds, and structural tilt debounce filtering) feeding the **Assign -> Track -> Resolve** alert workflow.
+     - **scikit-learn Isolation Forest Anomaly Detection**: Multivariate unsupervised scoring across active electrical, water submersion, and tilt kinematics features.
+     - **Multi-Sensor Hazard Fusion**: Cross-sensor risk indexing (Electrocution Risk Index fusing voltage and water submersion, plus structural tilt debounce filtering) feeding the **Assign -> Track -> Resolve** alert workflow.
 

@@ -12,8 +12,6 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
     mesh_node_id = data.get("mesh_node_id")
     timestamp = float(data.get("timestamp", time.time()))
 
-    temp_val = data.get("temperature")
-    humidity_val = data.get("humidity")
     water_depth_val = data.get("water_depth")
     is_upright_val = data.get("is_upright")
     voltage_val = data.get("voltage")
@@ -43,7 +41,6 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
     gx_val = data.get("gyro_x")
     gy_val = data.get("gyro_y")
     gz_val = data.get("gyro_z")
-    mpu_temp = data.get("mpu_temperature")
 
     angles = compute_tilt_angles(ax_val, ay_val, az_val)
     pitch_val = angles["pitch"]
@@ -59,8 +56,6 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
         return {"val": None, "status": "NOT_CONNECTED", "unit": unit}
 
     sensors = {
-        "temperature": sensor_entry(temp_val, "°C"),
-        "humidity": sensor_entry(humidity_val, "%"),
         "water_depth": sensor_entry(water_depth_val, "cm"),
         "tilt": {
             "val": 1 if is_upright_val is True else (0 if is_upright_val is False else None),
@@ -82,7 +77,6 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
         "pitch": sensor_entry(pitch_val, "°"),
         "roll": sensor_entry(roll_val, "°"),
         "tilt_angle": sensor_entry(tilt_angle_val, "°"),
-        "mpu_temperature": sensor_entry(mpu_temp, "°C"),
     }
 
     return {
@@ -90,8 +84,6 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
         "timestamp": round(timestamp, 3),
         "pole_id": pole_id,
         "mesh_node_id": mesh_node_id,
-        "temperature": sensors["temperature"]["val"],
-        "humidity": sensors["humidity"]["val"],
         "water_depth": sensors["water_depth"]["val"],
         "is_upright": sensors["tilt"]["is_upright"],
         "voltage": sensors["voltage"]["val"],
@@ -109,7 +101,6 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
         "pitch": pitch_val,
         "roll": roll_val,
         "tilt_angle": tilt_angle_val,
-        "mpu_temperature": mpu_temp,
         "sensors": sensors,
         "source": source,
     }

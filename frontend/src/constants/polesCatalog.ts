@@ -28,7 +28,7 @@ export const DEFAULT_POLES: PoleItem[] = [
   {
     id: 3,
     name: 'Pole 3 (Root Hub)',
-    role: 'Gateway Master & Air Quality Weather Sink',
+    role: 'Gateway Master & 6-Axis IMU Tilt Sink',
     location: 'Zone 3 - Central Gateway'
   }
 ];

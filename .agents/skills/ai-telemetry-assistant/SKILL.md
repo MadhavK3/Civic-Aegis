@@ -18,9 +18,9 @@ Documents the engineering guidelines and integration patterns for the offline CI
    - Falls back deterministically to `build_offline_ai_response` (`backend/app/ai/diagnostics.py`) when Ollama is unavailable.
 
 2. **Unified Telemetry Visibility:**
-   - Electrical: `ZMPT101B` water voltage probes (`>5.0V` trigger) and `PZEM-004T` AC voltage, current, active power, energy, frequency, and power factor.
-   - Structural & Flood: `HC-SR04` / `JSN-SR04T` ultrasonic water depth (`>100cm`), `SW-520D` tilt switch (`is_upright`), and `MPU6050` 6-axis IMU (`pitch`, `roll`, `tilt_angle >= 15 deg`).
-   - Environment & ML: `DHT11` ambient temperature (`>45C`) & humidity (`>85%`/`90%`), plus `scikit-learn` `IsolationForest` `anomaly_score` and `is_ml_anomaly`.
+   - Electrical: `ZMPT101B` water voltage probes (`>5.0V` trigger) and `PZEM-004T` AC voltage, current, active power, energy, frequency, and power factor, fused with `HC-SR04` water depth for Electrocution Risk Index.
+   - Structural Tilt: `SW-520D` tilt switch (`is_upright`) and `MPU6050` 6-axis IMU (`pitch`, `roll`, `tilt_angle >= 15 deg`).
+   - ML Anomaly Scoring: `scikit-learn` `IsolationForest` `anomaly_score` and `is_ml_anomaly`.
 
 ## Architecture & Endpoints
 

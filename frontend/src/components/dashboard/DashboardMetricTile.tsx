@@ -4,15 +4,12 @@ import {
   ShieldCheck,
   AlertTriangle,
   Waves,
-  Gauge,
-  Droplets,
   Compass,
   Move3d,
   Activity
 } from 'lucide-react';
 import type { TelemetryPacket } from '../../types/telemetry';
 import type { DashboardCardConfig, MetricKey } from '../../types/dashboard';
-import type { EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { AVAILABLE_METRICS } from '../../constants/dashboardDefaults';
 import { MetricCard } from '../MetricCard';
 
@@ -20,7 +17,6 @@ interface DashboardMetricTileProps {
   card: DashboardCardConfig;
   index: number;
   latest: TelemetryPacket | null;
-  envThresholds: EnvironmentThresholdConfig;
   onRemoveCard: (id: string) => void;
   isDragging: boolean;
 }
@@ -28,7 +24,6 @@ interface DashboardMetricTileProps {
 export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   card,
   latest,
-  envThresholds,
   onRemoveCard,
   isDragging
 }) => {
@@ -51,11 +46,17 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
   const val: number | null | undefined = latest ? (latest as any)[mKey] : null;
 
   if (mKey === 'voltage') {
-    isHazard = !!(val !== null && val !== undefined && val > 5.0);
-    hazardText = 'ELECTRIFICATION HAZARD';
+    const poleId = latest?.pole_id ?? card.poleId;
+    if (poleId === 2) {
+      isHazard = !!(val !== null && val !== undefined && val > 260.0);
+      hazardText = 'GRID OVERVOLTAGE (>260V)';
+    } else {
+      isHazard = !!(val !== null && val !== undefined && val > 5.0);
+      hazardText = 'STRAY VOLTAGE LEAKAGE';
+    }
     hazardBorderColor = '#f87171';
     hazardBgColor = '#fef2f2';
-    icon = <Zap style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#d97706' }} />;
+    icon = <Zap style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#b45309' }} />;
   } else if (mKey === 'current_ma' || mKey === 'power' || mKey === 'energy' || mKey === 'frequency' || mKey === 'pf') {
     accentColor = '#7c3aed';
     icon = <Zap style={{ width: '18px', height: '18px', color: '#7c3aed' }} />;
@@ -79,36 +80,18 @@ export const DashboardMetricTile: React.FC<DashboardMetricTileProps> = ({
       </div>
     );
   } else if (mKey === 'tilt_angle' || mKey === 'pitch' || mKey === 'roll') {
-    accentColor = '#8b5cf6';
-    icon = <Compass style={{ width: '18px', height: '18px', color: '#8b5cf6' }} />;
+    accentColor = '#7c3aed';
+    icon = <Compass style={{ width: '18px', height: '18px', color: '#7c3aed' }} />;
     if (mKey === 'tilt_angle') {
       isHazard = !!(val !== null && val !== undefined && val >= 15.0);
       hazardText = 'Structural Tilt Exceeded';
       hazardBorderColor = '#f87171';
       hazardBgColor = '#fef2f2';
-      icon = <AlertTriangle style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#8b5cf6' }} />;
+      icon = <AlertTriangle style={{ width: '18px', height: '18px', color: isHazard ? '#dc2626' : '#7c3aed' }} />;
     }
   } else if (mKey === 'water_depth') {
-    accentColor = '#0284c7';
-    isHazard = !!(val && val > 100.0);
-    hazardText = 'High Flood Warning';
-    hazardBorderColor = '#7dd3fc';
-    hazardBgColor = '#f0f9ff';
-    icon = <Waves style={{ width: '18px', height: '18px', color: '#0284c7' }} />;
-  } else if (mKey === 'temperature' || mKey === 'mpu_temperature') {
     accentColor = '#2563eb';
-    isHazard = !!(val && val > envThresholds.temp);
-    hazardText = 'High Thermal Alert';
-    hazardBorderColor = '#fdba74';
-    hazardBgColor = '#fff7ed';
-    icon = <Gauge style={{ width: '18px', height: '18px', color: isHazard ? '#ea580c' : '#2563eb' }} />;
-  } else if (mKey === 'humidity') {
-    accentColor = '#059669';
-    isHazard = !!(val && val > envThresholds.humidity);
-    hazardText = 'Moisture Saturation';
-    hazardBorderColor = '#86efac';
-    hazardBgColor = '#f0fdf4';
-    icon = <Droplets style={{ width: '18px', height: '18px', color: '#059669' }} />;
+    icon = <Waves style={{ width: '18px', height: '18px', color: '#2563eb' }} />;
   } else if (mKey === 'anomaly_score') {
     accentColor = '#7c3aed';
     isHazard = Boolean(latest?.is_ml_anomaly);

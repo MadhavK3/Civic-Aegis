@@ -32,7 +32,7 @@ export const AiPromptInput: React.FC<AiPromptInputProps> = ({
           style={{
             padding: '10px 20px',
             borderTop: '1px solid #f1f5f9',
-            backgroundColor: '#fafbfc',
+            backgroundColor: '#f5f8fc',
             display: 'flex',
             flexWrap: 'wrap',
             gap: '6px',
@@ -49,7 +49,7 @@ export const AiPromptInput: React.FC<AiPromptInputProps> = ({
                 padding: '5px 12px',
                 borderRadius: '9999px',
                 backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 color: '#334155',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
@@ -60,7 +60,7 @@ export const AiPromptInput: React.FC<AiPromptInputProps> = ({
                 e.currentTarget.style.color = '#2563eb';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = '#cbd5e1';
+                e.currentTarget.style.borderColor = '#d5dfeb';
                 e.currentTarget.style.color = '#334155';
               }}
             >
@@ -71,18 +71,18 @@ export const AiPromptInput: React.FC<AiPromptInputProps> = ({
       )}
 
       {/* Input Bar */}
-      <div style={{ padding: '14px 20px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '10px', backgroundColor: '#ffffff' }}>
+      <div style={{ padding: '14px 20px', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '10px', backgroundColor: '#ffffff' }}>
         <input
           type="text"
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask about live voltages, submersion depth, temperature, pole tilt, or ML anomaly scores..."
+          placeholder="Ask about live voltages, water submersion coupling, pole tilt, or ML anomaly scores..."
           style={{
             flex: 1,
             padding: '10px 14px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
+            borderRadius: '8px',
+            border: '1px solid #d5dfeb',
             fontSize: '12.5px',
             outline: 'none',
             backgroundColor: '#ffffff',
@@ -94,8 +94,8 @@ export const AiPromptInput: React.FC<AiPromptInputProps> = ({
           disabled={!inputMessage.trim() || isTyping}
           style={{
             padding: '0 18px',
-            borderRadius: '6px',
-            backgroundColor: '#2563eb',
+            borderRadius: '8px',
+            backgroundColor: '#0f2c4f',
             color: '#ffffff',
             border: 'none',
             cursor: !inputMessage.trim() || isTyping ? 'not-allowed' : 'pointer',

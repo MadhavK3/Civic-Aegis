@@ -7,6 +7,7 @@ import { useAlerts } from './hooks/useAlerts';
 import { Sidebar, type ActiveView } from './components/Sidebar';
 import { Header } from './components/Header';
 import { CustomizableDashboard } from './components/dashboard/CustomizableDashboard';
+import { DashboardOverview } from './components/dashboard/overview/DashboardOverview';
 import { VoltageEmergencyModal } from './components/modals/VoltageEmergencyModal';
 import { SettingsView } from './components/views/SettingsView';
 import { FleetNodesView } from './components/views/FleetNodesView';
@@ -17,7 +18,6 @@ import { ReportsView } from './components/views/ReportsView';
 import { HistoryView } from './components/views/HistoryView';
 import { AiAssistantView } from './components/views/AiAssistantView';
 import { AiAssistantDrawer } from './components/AiAssistantDrawer';
-import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from './constants/environmentThresholds';
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('dashboard');
@@ -27,27 +27,6 @@ export default function App() {
   const [timeRange, setTimeRange] = useState<TimeRangeOption>('realtime');
   const [historicalData, setHistoricalData] = useState<TelemetryPacket[]>([]);
   const [, setIsLoadingHistory] = useState<boolean>(false);
-
-  const [envThresholds, setEnvThresholds] = useState<EnvironmentThresholdConfig>(() => {
-    try {
-      const saved = localStorage.getItem('iot_env_thresholds');
-      if (saved) {
-        return { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...JSON.parse(saved) };
-      }
-    } catch {
-      // fallback
-    }
-    return DEFAULT_ENVIRONMENT_THRESHOLDS;
-  });
-
-  const handleUpdateEnvThresholds = (newThresholds: EnvironmentThresholdConfig) => {
-    setEnvThresholds(newThresholds);
-    try {
-      localStorage.setItem('iot_env_thresholds', JSON.stringify(newThresholds));
-    } catch {
-      // ignore
-    }
-  };
 
   // High Voltage Emergency Modal & Sound Alert State
   const [voltageAlertDismissed, setVoltageAlertDismissed] = useState<boolean>(false);
@@ -74,6 +53,7 @@ export default function App() {
     latestPole2,
     latestPole3,
     latestAny,
+    latestForecastByPole,
     ports,
     selectedPort,
     serialConnected,
@@ -90,12 +70,10 @@ export default function App() {
     downPoles,
     offlinePoles,
     voltageHazardPoles,
+    gridOvervoltagePoles,
     isVoltageEmergency,
-    floodHazardPoles,
-    tempHazardPoles,
-    humidityHazardPoles,
     mlAnomalyPoles
-  } = useHazardDetection(latestPole1, latestPole2, latestPole3, envThresholds);
+  } = useHazardDetection(latestPole1, latestPole2, latestPole3);
 
   const isEffectiveVoltageEmergency = isVoltageEmergency;
 
@@ -196,7 +174,7 @@ export default function App() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8fafc', color: '#0f172a' }}>
+    <div className="nk-app">
       {/* Sidebar Navigation */}
       <Sidebar
         activeView={activeView}
@@ -212,9 +190,9 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main style={{ flex: 1, minWidth: 0, padding: '24px 32px', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
-        <div style={{ maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
-          
+      <main className="nk-main">
+        <div className="nk-content">
+
           {/* Header Bar */}
           <Header
             activeView={activeView}
@@ -222,16 +200,12 @@ export default function App() {
             offlinePoles={offlinePoles}
             liveHazardsCount={
               (isEffectiveVoltageEmergency ? 1 : 0) +
+              gridOvervoltagePoles.length +
               downPoles.length +
-              floodHazardPoles.length +
-              tempHazardPoles.length +
-              humidityHazardPoles.length +
               mlAnomalyPoles.length +
               offlinePoles.length
             }
             isVoltageEmergency={isEffectiveVoltageEmergency}
-            floodHazardPoles={floodHazardPoles}
-            tempHazardPoles={tempHazardPoles}
             mlAnomalyPoles={mlAnomalyPoles}
             wsConnected={wsConnected}
             serialConnected={serialConnected}
@@ -241,10 +215,36 @@ export default function App() {
             unresolvedAlertsCount={unresolvedCount}
             onNavigateAlerts={() => setActiveView('alerts')}
             onOpenAi={() => setAiDrawerOpen(true)}
+            lastUpdated={latestAny?.timestamp ?? null}
+            telemetryFlowing={([1, 2, 3] as PoleId[]).some((id) => !poleStateMap[id].isOffline)}
+            onRefresh={() => {
+              refreshAlerts();
+              scanPorts();
+            }}
+            onNavigateSettings={() => setActiveView('settings')}
           />
 
           {/* VIEW: Dashboard (Main Telemetry View) */}
           {activeView === 'dashboard' && (
+            <DashboardOverview
+              latestByPole={{ 1: latestPole1, 2: latestPole2, 3: latestPole3 }}
+              poleStateMap={poleStateMap}
+              forecastByPole={latestForecastByPole}
+              telemetryHistory={telemetryHistory}
+              alerts={persistentAlerts}
+              unresolvedCount={unresolvedCount}
+              selectedPoleId={activePoleTab}
+              onSelectPole={setActivePoleTab}
+              wsConnected={wsConnected}
+              serialConnected={serialConnected}
+              mqttConnected={mqttConnected}
+              onViewAlerts={() => setActiveView('alerts')}
+              onViewMap={() => setActiveView('map')}
+            />
+          )}
+
+          {activeView === 'dashboard' && (
+            <div style={{ marginTop: '20px' }}>
             <CustomizableDashboard
               activePoleTab={activePoleTab}
               setActivePoleTab={setActivePoleTab}
@@ -259,10 +259,11 @@ export default function App() {
               poleStateMap={poleStateMap}
               selectedLatest={selectedLatest}
               selectedState={selectedState}
-              envThresholds={envThresholds}
+              latestForecastByPole={latestForecastByPole}
               onNavigateToMap={() => setActiveView('map')}
               persistentAlerts={persistentAlerts}
             />
+            </div>
           )}
 
           {/* VIEW: Dual-Node Comparison Dashboard */}
@@ -276,7 +277,6 @@ export default function App() {
               timeRange={timeRange}
               onTimeRangeChange={handleTimeRangeChange}
               poleStateMap={poleStateMap}
-              envThresholds={envThresholds}
             />
           )}
 
@@ -333,9 +333,6 @@ export default function App() {
               offlinePoles={offlinePoles}
               poleStateMap={poleStateMap}
               voltageHazardPoles={voltageHazardPoles}
-              floodHazardPoles={floodHazardPoles}
-              tempHazardPoles={tempHazardPoles}
-              humidityHazardPoles={humidityHazardPoles}
               mlAnomalyPoles={mlAnomalyPoles}
               isVoltageEmergency={isEffectiveVoltageEmergency}
               audioMuted={audioMuted}
@@ -350,7 +347,6 @@ export default function App() {
               onResolveAll={resolveAllAlerts}
               onRefreshAlerts={refreshAlerts}
               isLoadingAlerts={isLoadingAlerts}
-              envThresholds={envThresholds}
             />
           )}
 
@@ -364,8 +360,6 @@ export default function App() {
               onResetData={onFullReset}
               audioMuted={audioMuted}
               onToggleMute={() => setAudioMuted(!audioMuted)}
-              envThresholds={envThresholds}
-              onUpdateEnvThresholds={handleUpdateEnvThresholds}
             />
           )}
 

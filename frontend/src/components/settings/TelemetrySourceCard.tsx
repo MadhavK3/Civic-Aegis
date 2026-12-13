@@ -52,16 +52,16 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
   return (
     <section style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e2e8f0',
-      borderRadius: '8px',
+      border: '1px solid #e6edf5',
+      borderRadius: '14px',
       padding: '20px',
       display: 'flex',
       flexDirection: 'column',
       gap: '16px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
-        <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+        <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
           <Usb style={{ width: '16px', height: '16px' }} />
         </div>
         <div>
@@ -89,14 +89,14 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               }}
               style={{
                 padding: '8px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '12px',
                 fontWeight: '600',
                 cursor: 'pointer',
                 border: '1px solid',
-                backgroundColor: activeInputMode === 'serial' ? '#2563eb' : '#ffffff',
+                backgroundColor: activeInputMode === 'serial' ? '#0f2c4f' : '#ffffff',
                 color: activeInputMode === 'serial' ? '#ffffff' : '#475569',
-                borderColor: activeInputMode === 'serial' ? '#2563eb' : '#cbd5e1',
+                borderColor: activeInputMode === 'serial' ? '#2563eb' : '#d5dfeb',
                 textAlign: 'center',
                 transition: 'all 0.15s ease'
               }}
@@ -108,14 +108,14 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               onClick={() => setActiveInputMode('mqtt')}
               style={{
                 padding: '8px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '12px',
                 fontWeight: '600',
                 cursor: 'pointer',
                 border: '1px solid',
                 backgroundColor: activeInputMode === 'mqtt' ? '#0f766e' : '#ffffff',
                 color: activeInputMode === 'mqtt' ? '#ffffff' : '#475569',
-                borderColor: activeInputMode === 'mqtt' ? '#0f766e' : '#cbd5e1',
+                borderColor: activeInputMode === 'mqtt' ? '#0f766e' : '#d5dfeb',
                 textAlign: 'center',
                 transition: 'all 0.15s ease'
               }}
@@ -139,9 +139,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   style={{
                     width: '100%',
                     padding: '7px 10px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #d5dfeb',
                     backgroundColor: '#ffffff'
                   }}
                   placeholder="192.168.1.100"
@@ -159,9 +159,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   style={{
                     width: '100%',
                     padding: '7px 10px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #d5dfeb',
                     backgroundColor: '#ffffff'
                   }}
                   required
@@ -181,9 +181,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   style={{
                     width: '100%',
                     padding: '7px 10px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #d5dfeb',
                     backgroundColor: '#ffffff'
                   }}
                   required
@@ -200,9 +200,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   style={{
                     width: '100%',
                     padding: '7px 10px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #d5dfeb',
                     backgroundColor: '#ffffff'
                   }}
                   placeholder="••••••••"
@@ -222,9 +222,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                 style={{
                   width: '100%',
                   padding: '7px 10px',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   fontSize: '12px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #d5dfeb',
                   backgroundColor: '#ffffff'
                 }}
                 placeholder="sensors/smartpole/#"
@@ -237,10 +237,10 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                 fontSize: '11px',
                 fontWeight: '600',
                 padding: '8px 12px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 backgroundColor: mqttStatusMsg.isError ? '#fef2f2' : '#ecfdf5',
                 color: mqttStatusMsg.isError ? '#dc2626' : '#059669',
-                border: `1px solid ${mqttStatusMsg.isError ? '#fecaca' : '#a7f3d0'}`
+                border: `1px solid ${mqttStatusMsg.isError ? '#fca5a5' : '#a7f3d0'}`
               }}>
                 {mqttStatusMsg.text}
               </div>
@@ -252,7 +252,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               style={{
                 marginTop: '4px',
                 padding: '8px 14px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 backgroundColor: isConnectingMqtt ? '#94a3b8' : '#0f766e',
                 color: '#ffffff',
                 border: 'none',
@@ -296,9 +296,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                 style={{
                   width: '100%',
                   padding: '8px 12px',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   fontSize: '13px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #d5dfeb',
                   backgroundColor: '#ffffff',
                   color: '#0f172a',
                   cursor: 'pointer'
@@ -326,9 +326,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                 style={{
                   width: '100%',
                   padding: '8px 12px',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   fontSize: '13px',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid #d5dfeb',
                   backgroundColor: '#ffffff',
                   color: '#0f172a',
                   cursor: 'pointer'

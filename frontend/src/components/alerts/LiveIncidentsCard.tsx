@@ -25,8 +25,8 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
   return (
     <div style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e2e8f0',
-      borderRadius: '8px',
+      border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+      borderRadius: '14px',
       padding: '20px',
       display: 'flex',
       flexDirection: 'column',
@@ -39,7 +39,7 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
             height: '8px',
             borderRadius: '50%',
             backgroundColor: '#ef4444',
-            boxShadow: '0 0 0 3px #fee2e2'
+            boxShadow: '0 0 0 3px rgba(239,68,68,0.14)'
           }} />
           <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
             Real-Time Hardware Sensor State (Current Scan)
@@ -58,10 +58,10 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
             <div
               key={incident.id}
               style={{
-                backgroundColor: isCrit ? '#fff1f2' : '#fffbeb',
-                border: isCrit ? '1px solid #fecdd3' : '1px solid #fde68a',
+                backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
+                border: isCrit ? '1px solid #fca5a5' : '1px solid #fde68a',
                 borderLeft: `4px solid ${isCrit ? '#dc2626' : '#d97706'}`,
-                borderRadius: '6px',
+                borderRadius: '8px',
                 padding: '12px 16px',
                 display: 'flex',
                 alignItems: 'center',
@@ -74,12 +74,12 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
                 <div style={{
                   width: '32px',
                   height: '32px',
-                  borderRadius: '6px',
-                  backgroundColor: isCrit ? '#fee2e2' : '#fef3c7',
+                  borderRadius: '8px',
+                  backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: isCrit ? '#dc2626' : '#d97706',
+                  color: isCrit ? '#dc2626' : '#b45309',
                   flexShrink: 0
                 }}>
                   <Icon style={{ width: '18px', height: '18px' }} />
@@ -95,8 +95,8 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
                       textTransform: 'uppercase',
                       padding: '1px 6px',
                       borderRadius: '4px',
-                      backgroundColor: isCrit ? '#fee2e2' : '#fef3c7',
-                      color: isCrit ? '#b91c1c' : '#b45309'
+                      backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
+                      color: isCrit ? '#dc2626' : '#b45309'
                     }}>
                       LIVE
                     </span>
@@ -117,8 +117,8 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
                       alignItems: 'center',
                       gap: '4px',
                       padding: '5px 10px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
+                      borderRadius: '8px',
+                      border: '1px solid #d5dfeb',
                       backgroundColor: '#ffffff',
                       color: '#0f172a',
                       fontSize: '11px',

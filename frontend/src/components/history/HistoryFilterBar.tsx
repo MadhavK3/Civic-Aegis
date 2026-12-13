@@ -51,15 +51,15 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         padding: '12px 18px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '12px',
-        boxShadow: '0 1px 3px 0 rgba(0,0,0,0.03)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
       {/* Search Input Box */}
@@ -70,9 +70,9 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #cbd5e1',
-            borderRadius: '6px',
+            backgroundColor: '#f5f8fc',
+            border: '1px solid #d5dfeb',
+            borderRadius: '8px',
             padding: '7px 12px'
           }}
         >
@@ -111,10 +111,10 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
               alignItems: 'center',
               gap: '6px',
               padding: '7px 14px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '13px',
               fontWeight: '600',
-              border: `1px solid ${activeFiltersCount > 0 ? '#93c5fd' : '#cbd5e1'}`,
+              border: `1px solid ${activeFiltersCount > 0 ? '#bfdbfe' : '#d5dfeb'}`,
               backgroundColor: activeFiltersCount > 0 ? '#eff6ff' : '#ffffff',
               color: activeFiltersCount > 0 ? '#2563eb' : '#334155',
               cursor: 'pointer'
@@ -127,7 +127,7 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
                 style={{
                   fontSize: '11px',
                   fontWeight: '700',
-                  backgroundColor: '#2563eb',
+                  backgroundColor: '#0f2c4f',
                   color: '#ffffff',
                   borderRadius: '9999px',
                   padding: '1px 6px',
@@ -147,9 +147,9 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
                 left: 0,
                 zIndex: 50,
                 backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 borderRadius: '8px',
-                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
+                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)',
                 width: '290px',
                 padding: '14px 16px',
                 display: 'flex',
@@ -189,8 +189,8 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
                   onChange={(e) => setUprightFilter(e.target.value as any)}
                   style={{
                     padding: '7px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    border: '1px solid #d5dfeb',
                     fontSize: '12px',
                     color: '#334155',
                     backgroundColor: '#ffffff',
@@ -206,7 +206,7 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
               <div style={{ paddingTop: '8px', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
                 <button
                   onClick={() => setIsFilterDropdownOpen(false)}
-                  style={{ backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '6px 14px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                  style={{ backgroundColor: '#0f2c4f', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '6px 14px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
                 >
                   Apply Filters
                 </button>
@@ -224,10 +224,10 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
             alignItems: 'center',
             gap: '6px',
             padding: '7px 12px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '600',
-            border: '1px solid #cbd5e1',
+            border: '1px solid #d5dfeb',
             backgroundColor: '#ffffff',
             color: '#334155',
             cursor: isLoading ? 'not-allowed' : 'pointer'

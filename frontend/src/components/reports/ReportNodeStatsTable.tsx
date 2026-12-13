@@ -12,8 +12,6 @@ export interface PoleStatSummary {
   tilt_incidents: number;
   ml_anomalies?: number;
   max_anomaly_score?: number | null;
-  temperature: MetricStat;
-  humidity: MetricStat;
   water_depth: MetricStat;
   voltage: MetricStat;
   current_ma: MetricStat;
@@ -39,13 +37,12 @@ export const ReportNodeStatsTable: React.FC<ReportNodeStatsTableProps> = ({
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
           <thead>
-            <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569' }}>
+            <tr style={{ backgroundColor: '#f5f8fc', borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
               <th style={{ padding: '10px 12px' }}>Pole Node</th>
               <th style={{ padding: '10px 12px' }}>Samples</th>
               <th style={{ padding: '10px 12px' }}>Voltage (V) [Min / Avg / Max]</th>
               <th style={{ padding: '10px 12px' }}>Water Depth (cm) [Min / Avg / Max]</th>
               <th style={{ padding: '10px 12px' }}>Active Power (W) [Avg / Max]</th>
-              <th style={{ padding: '10px 12px' }}>Temp / Humidity [Avg]</th>
               <th style={{ padding: '10px 12px' }}>Tilt Incidents</th>
             </tr>
           </thead>
@@ -55,7 +52,7 @@ export const ReportNodeStatsTable: React.FC<ReportNodeStatsTableProps> = ({
               if (!pData && selectedPole !== 'all' && Number(selectedPole) !== pId) return null;
 
               return (
-                <tr key={pId} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                <tr key={pId} style={{ borderBottom: '1px solid #f1f5f9' }}>
                   <td style={{ padding: '12px', fontWeight: '700', color: '#0f172a' }}>
                     Pole {pId}
                   </td>
@@ -75,11 +72,6 @@ export const ReportNodeStatsTable: React.FC<ReportNodeStatsTableProps> = ({
                   <td style={{ padding: '12px' }}>
                     {pData?.power.avg !== null && pData?.power.avg !== undefined
                       ? `${pData.power.avg.toFixed(1)} W / ${pData.power.max?.toFixed(1)} W`
-                      : <span style={{ color: '#94a3b8' }}>Not Connected</span>}
-                  </td>
-                  <td style={{ padding: '12px' }}>
-                    {pData?.temperature.avg !== null && pData?.temperature.avg !== undefined
-                      ? `${pData.temperature.avg.toFixed(1)}°C / ${pData.humidity.avg?.toFixed(1)}%`
                       : <span style={{ color: '#94a3b8' }}>Not Connected</span>}
                   </td>
                   <td style={{ padding: '12px', fontWeight: '600', color: pData?.tilt_incidents ? '#dc2626' : '#059669' }}>

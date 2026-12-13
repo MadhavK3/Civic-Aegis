@@ -7,10 +7,10 @@ from app.db.buffer import clear_buffer
 logger = logging.getLogger("db.telemetry_repo")
 
 _TELEMETRY_COLUMNS = """
-    seq, timestamp, pole_id, mesh_node_id, temperature, pressure, humidity,
+    seq, timestamp, pole_id, mesh_node_id,
     water_depth, is_upright, voltage, current_ma, power, energy, frequency, pf,
     accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z,
-    pitch, roll, tilt_angle, mpu_temperature,
+    pitch, roll, tilt_angle,
     anomaly_score, is_ml_anomaly, sensors_json, status, source, created_at
 """
 
@@ -155,8 +155,6 @@ async def get_telemetry_stats(
             query = f"""
                 SELECT
                     pole_id, COUNT(*) as sample_count,
-                    MIN(temperature) as min_temp, MAX(temperature) as max_temp, AVG(temperature) as avg_temp,
-                    MIN(humidity) as min_humidity, MAX(humidity) as max_humidity, AVG(humidity) as avg_humidity,
                     MIN(water_depth) as min_depth, MAX(water_depth) as max_depth, AVG(water_depth) as avg_depth,
                     MIN(voltage) as min_voltage, MAX(voltage) as max_voltage, AVG(voltage) as avg_voltage,
                     MIN(current_ma) as min_current, MAX(current_ma) as max_current, AVG(current_ma) as avg_current,
@@ -180,8 +178,6 @@ async def get_telemetry_stats(
                     "tilt_incidents": r["tilt_incident_count"],
                     "ml_anomalies": r["ml_anomaly_count"],
                     "max_anomaly_score": r["max_anomaly_score"],
-                    "temperature": {"min": r["min_temp"], "max": r["max_temp"], "avg": round(r["avg_temp"], 2) if r["avg_temp"] is not None else None},
-                    "humidity": {"min": r["min_humidity"], "max": r["max_humidity"], "avg": round(r["avg_humidity"], 2) if r["avg_humidity"] is not None else None},
                     "water_depth": {"min": r["min_depth"], "max": r["max_depth"], "avg": round(r["avg_depth"], 2) if r["avg_depth"] is not None else None},
                     "voltage": {"min": r["min_voltage"], "max": r["max_voltage"], "avg": round(r["avg_voltage"], 2) if r["avg_voltage"] is not None else None},
                     "current_ma": {"min": r["min_current"], "max": r["max_current"], "avg": round(r["avg_current"], 2) if r["avg_current"] is not None else None},

@@ -12,7 +12,7 @@ Patterns for operating offline spatial topologies, fleet navigation, and audit r
 ## Live Vector Map (`LiveMapView.tsx`, `MapSvgCanvas.tsx`)
 
 - **100% Offline SVG Rendering:** External map tile servers are prohibited. Coordinates live in `frontend/src/constants/mapConfig.ts` mapped onto declarative SVG (`viewBox="0 0 1000 650"`).
-- **Hazard Overlays:** Highlights voltage leaks (`>5.0V`), high temperature (`>45C`), flood inundation (`>100cm`), structural tilt (`is_upright === false`), and `scikit-learn` Isolation Forest anomalies (`is_ml_anomaly`).
+- **Hazard Overlays:** Highlights voltage leaks (`>5.0V`), structural tilt (`is_upright === false`), and `scikit-learn` Isolation Forest anomalies (`is_ml_anomaly`).
 
 ## Scalable Pole Navigation (`PoleSelectDropdown.tsx`)
 
@@ -20,6 +20,6 @@ Patterns for operating offline spatial topologies, fleet navigation, and audit r
 
 ## Impact & Audit Reporting (`ReportsView.tsx`, `CompareDashboardView.tsx`)
 
-- `GET /api/telemetry/stats`: Aggregates min/max/avg electrical, water depth, temperature, humidity, tilt angle, `tilt_incidents`, and `ml_anomalies` per pole.
-- `GET /api/telemetry/export`: Exports CSV covering voltage, current, power, water depth, temperature, humidity, tilt angle, and `anomaly_score`.
+- `GET /api/telemetry/stats`: Aggregates min/max/avg electrical, water depth, tilt angle, `tilt_incidents`, and `ml_anomalies` per pole.
+- `GET /api/telemetry/export`: Exports CSV covering voltage, current, power, water depth, tilt angle, and `anomaly_score`.
 - Supports browser-native Print to PDF (`window.print()`).

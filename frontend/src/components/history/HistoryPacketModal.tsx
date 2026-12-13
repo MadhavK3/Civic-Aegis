@@ -30,7 +30,7 @@ export const HistoryPacketModal: React.FC<HistoryPacketModalProps> = ({ packet, 
         style={{
           backgroundColor: '#ffffff',
           borderRadius: '8px',
-          border: '1px solid #cbd5e1',
+          border: '1px solid #d5dfeb',
           maxWidth: '650px',
           width: '90%',
           maxHeight: '80vh',
@@ -43,7 +43,7 @@ export const HistoryPacketModal: React.FC<HistoryPacketModalProps> = ({ packet, 
         <div
           style={{
             padding: '16px 20px',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid #f1f5f9',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center'
@@ -66,9 +66,9 @@ export const HistoryPacketModal: React.FC<HistoryPacketModalProps> = ({ packet, 
         <div style={{ padding: '20px', overflowY: 'auto', flex: 1 }}>
           <pre
             style={{
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '6px',
+              backgroundColor: '#f5f8fc',
+              border: '1px solid #e6edf5',
+              borderRadius: '8px',
               padding: '14px',
               fontSize: '12px',
               color: '#0f172a',

@@ -34,7 +34,7 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
       <div
         style={{
           padding: '12px 18px',
-          borderBottom: '1px solid #e2e8f0',
+          borderBottom: '1px solid #f1f5f9',
           backgroundColor: '#ffffff',
           display: 'flex',
           alignItems: 'center',
@@ -48,11 +48,11 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
               onClick={onOpenSidebar}
               style={{
                 background: 'none',
-                border: '1px solid #e2e8f0',
+                border: '1px solid #e6edf5',
                 cursor: 'pointer',
                 color: '#475569',
                 padding: '6px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -76,7 +76,7 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Sparkles style={{ width: '15px', height: '15px', color: '#2563eb', flexShrink: 0 }} />
               <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0, lineHeight: '1.2' }}>
-                {activeSession?.title || 'CIVIC-AEGIS AI Assistant'}
+                {activeSession?.title || 'NIRIKSHA AI Assistant'}
               </h3>
             </div>
             <span style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', lineHeight: '1.2' }}>
@@ -94,7 +94,7 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
               gap: '4px',
               padding: '5px 10px',
               borderRadius: '5px',
-              border: '1px solid #cbd5e1',
+              border: '1px solid #d5dfeb',
               backgroundColor: '#ffffff',
               color: '#334155',
               fontSize: '11.5px',
@@ -145,9 +145,9 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
                   maxWidth: '75%',
                   padding: '12px 16px',
                   borderRadius: '8px',
-                  backgroundColor: isUser ? '#2563eb' : '#f8fafc',
+                  backgroundColor: isUser ? '#0f2c4f' : '#f5f8fc',
                   color: isUser ? '#ffffff' : '#0f172a',
-                  border: isUser ? 'none' : '1px solid #e2e8f0',
+                  border: isUser ? 'none' : '1px solid #e6edf5',
                   fontSize: '12.5px',
                   lineHeight: '1.5'
                 }}
@@ -172,7 +172,7 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
                     height: '30px',
                     borderRadius: '8px',
                     backgroundColor: '#f1f5f9',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #d5dfeb',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -204,7 +204,7 @@ export const AiChatWindow: React.FC<AiChatWindowProps> = ({
             >
               <Bot style={{ width: '16px', height: '16px' }} />
             </div>
-            <div style={{ padding: '8px 14px', borderRadius: '8px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '12px', color: '#64748b' }}>
+            <div style={{ padding: '8px 14px', borderRadius: '8px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', fontSize: '12px', color: '#64748b' }}>
               Evaluating telemetry across mesh nodes...
             </div>
           </div>

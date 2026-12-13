@@ -21,8 +21,8 @@ export const AlertsKpiStrip: React.FC<AlertsKpiStripProps> = ({
     }}>
       <div style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+        borderRadius: '14px',
         padding: '14px 18px',
         borderLeft: '4px solid #ef4444'
       }}>
@@ -39,8 +39,8 @@ export const AlertsKpiStrip: React.FC<AlertsKpiStripProps> = ({
 
       <div style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+        borderRadius: '14px',
         padding: '14px 18px',
         borderLeft: '4px solid #f59e0b'
       }}>
@@ -51,14 +51,14 @@ export const AlertsKpiStrip: React.FC<AlertsKpiStripProps> = ({
           {warningCount}
         </div>
         <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>
-          Submersion, thermal, or ML anomaly notices
+          ML anomaly or heartbeat notices
         </div>
       </div>
 
       <div style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+        borderRadius: '14px',
         padding: '14px 18px',
         borderLeft: '4px solid #2563eb'
       }}>
@@ -75,15 +75,15 @@ export const AlertsKpiStrip: React.FC<AlertsKpiStripProps> = ({
 
       <div style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+        borderRadius: '14px',
         padding: '14px 18px',
         borderLeft: '4px solid #10b981'
       }}>
         <div style={{ fontSize: '11px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase' }}>
           Resolved Incidents
         </div>
-        <div style={{ fontSize: '22px', fontWeight: '700', color: '#047857', marginTop: '4px' }}>
+        <div style={{ fontSize: '22px', fontWeight: '700', color: '#059669', marginTop: '4px' }}>
           {resolvedCount}
         </div>
         <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>

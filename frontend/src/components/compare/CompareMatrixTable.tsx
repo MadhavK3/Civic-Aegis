@@ -28,13 +28,13 @@ export const CompareMatrixTable: React.FC<CompareMatrixTableProps> = ({
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         overflow: 'hidden',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }}>
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid #f1f5f9', backgroundColor: '#f5f8fc' }}>
         <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
           Live Telemetry Matrix Comparison
         </h3>
@@ -46,7 +46,7 @@ export const CompareMatrixTable: React.FC<CompareMatrixTableProps> = ({
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
           <thead>
-            <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0' }}>
+            <tr style={{ backgroundColor: '#f1f5f9', borderBottom: '1px solid #f1f5f9' }}>
               <th style={{ padding: '10px 16px', fontWeight: '700', color: '#475569' }}>Sensor Channel</th>
               <th style={{ padding: '10px 16px', fontWeight: '700', color: '#2563eb' }}>Pole {poleA} Reading</th>
               <th style={{ padding: '10px 16px', fontWeight: '700', color: '#ea580c' }}>Pole {poleB} Reading</th>
@@ -65,7 +65,7 @@ export const CompareMatrixTable: React.FC<CompareMatrixTableProps> = ({
                   key={row.key}
                   style={{
                     borderBottom: '1px solid #f1f5f9',
-                    backgroundColor: idx % 2 === 0 ? '#ffffff' : '#fafafa'
+                    backgroundColor: idx % 2 === 0 ? '#ffffff' : '#f5f8fc'
                   }}
                 >
                   <td style={{ padding: '12px 16px', fontWeight: '600', color: '#1e293b' }}>
@@ -80,7 +80,7 @@ export const CompareMatrixTable: React.FC<CompareMatrixTableProps> = ({
                         style={{
                           fontWeight: '700',
                           color: row.isHazardA ? '#dc2626' : '#2563eb',
-                          backgroundColor: row.isHazardA ? '#fee2e2' : '#eff6ff',
+                          backgroundColor: row.isHazardA ? '#fef2f2' : '#eff6ff',
                           padding: '3px 8px',
                           borderRadius: '4px'
                         }}
@@ -99,7 +99,7 @@ export const CompareMatrixTable: React.FC<CompareMatrixTableProps> = ({
                         style={{
                           fontWeight: '700',
                           color: row.isHazardB ? '#dc2626' : '#ea580c',
-                          backgroundColor: row.isHazardB ? '#fee2e2' : '#fff7ed',
+                          backgroundColor: row.isHazardB ? '#fef2f2' : '#fff7ed',
                           padding: '3px 8px',
                           borderRadius: '4px'
                         }}

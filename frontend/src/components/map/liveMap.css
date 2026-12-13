@@ -1,0 +1,323 @@
+/* Live Sensor Map only: every rule is scoped under .nk-livemap */
+
+.nk-livemap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #dfe7ef;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.nk-livemap .leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: #dfe7ef;
+  font-family: inherit;
+}
+
+/* ---------- Pole markers ---------- */
+.nk-livemap .nk-pole-icon {
+  background: transparent;
+  border: none;
+}
+
+.nk-livemap .nk-pole {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.nk-livemap .nk-pole:hover {
+  transform: translateY(-2px);
+}
+
+.nk-livemap .nk-pole__pin {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 3px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.45);
+}
+
+.nk-livemap .nk-pole--selected .nk-pole__pin {
+  outline: 4px solid rgba(255, 255, 255, 0.55);
+  outline-offset: 2px;
+}
+
+.nk-livemap .nk-pole__warn {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  color: #1f1300;
+  border: 2px solid #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nk-livemap .nk-pole__label {
+  margin-top: 6px;
+  padding: 5px 14px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(6, 22, 48, 0.4);
+}
+
+.nk-livemap .nk-rf-label {
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(6, 22, 48, 0.35);
+  transform: translate(-50%, -50%);
+  display: inline-block;
+}
+
+.nk-livemap .nk-rf-icon {
+  background: transparent;
+  border: none;
+}
+
+/* ---------- Overlay controls ---------- */
+.nk-livemap .nk-map-overlay {
+  position: absolute;
+  z-index: 500;
+}
+
+.nk-livemap .nk-layer-tabs {
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
+}
+
+.nk-livemap .nk-layer-tabs button {
+  border: none;
+  background: transparent;
+  padding: 7px 18px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f1f3a;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nk-livemap .nk-layer-tabs button:hover {
+  background: #eef3fb;
+}
+
+.nk-livemap .nk-layer-tabs button[aria-pressed='true'] {
+  background: #1d5fe0;
+  color: #ffffff;
+}
+
+.nk-livemap .nk-compass {
+  top: 16px;
+  right: 16px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(10, 22, 42, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.35);
+}
+
+.nk-livemap .nk-zoom {
+  left: 14px;
+  bottom: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nk-livemap .nk-zoom__group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
+}
+
+.nk-livemap .nk-zoom button {
+  width: 42px;
+  height: 42px;
+  border: none;
+  background: #ffffff;
+  color: #0f1f3a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.nk-livemap .nk-zoom button:hover {
+  background: #eef3fb;
+}
+
+.nk-livemap .nk-zoom__group button + button {
+  border-top: 1px solid #e3e9f2;
+}
+
+.nk-livemap .nk-zoom__locate {
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
+}
+
+.nk-livemap .nk-legend {
+  left: 14px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
+  font-size: 14px;
+  font-weight: 500;
+  color: #0f1f3a;
+  max-width: calc(100% - 28px);
+}
+
+.nk-livemap .nk-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nk-livemap .nk-legend i {
+  display: inline-block;
+}
+
+.nk-livemap .nk-tiles-note {
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(255, 251, 235, 0.97);
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(6, 22, 48, 0.2);
+  max-width: calc(100% - 140px);
+  text-align: center;
+}
+
+/* Leaflet's own controls, restyled for this map */
+.nk-livemap .leaflet-control-scale {
+  margin: 0 0 66px 14px !important;
+}
+
+.nk-livemap .leaflet-control-scale-line {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid #0f1f3a;
+  border-top: none;
+  color: #0f1f3a;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 2px 8px;
+}
+
+.nk-livemap .leaflet-control-attribution {
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.nk-livemap button:focus-visible {
+  outline: 2px solid #1d5fe0;
+  outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+  .nk-livemap .nk-legend {
+    font-size: 12px;
+    gap: 6px 12px;
+  }
+  .nk-livemap .nk-layer-tabs button {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+}
+
+/* Stack the map above the inspection panel on narrow screens */
+@media (max-width: 1100px) {
+  .nk-livemap-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Pole being flown into before the 3D inspection opens */
+.nk-livemap .nk-pole--focus .nk-pole__pin {
+  animation: nk-pole-focus 1s ease-out infinite;
+}
+
+@keyframes nk-pole-focus {
+  0% {
+    box-shadow: 0 0 0 0 rgba(47, 123, 255, 0.7), 0 4px 14px rgba(6, 22, 48, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 22px rgba(47, 123, 255, 0), 0 4px 14px rgba(6, 22, 48, 0.45);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nk-livemap .nk-pole--focus .nk-pole__pin {
+    animation: none;
+  }
+}
+
+/* Shown for the moment the lazily loaded 3D inspection chunk takes to arrive */
+.nk-livemap-grid .nk-pole3d-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: rgba(238, 245, 255, 0.92);
+  color: #0f1f3a;
+  font: 600 15px 'Inter', system-ui, sans-serif;
+}

@@ -17,9 +17,9 @@ export interface AlertsTableProps {
 }
 
 const STATUS_STYLE: Record<AlertWorkflowStatus, { bg: string; fg: string; border: string; dot: string }> = {
-  UNRESOLVED: { bg: '#fee2e2', fg: '#dc2626', border: '#fca5a5', dot: '#ef4444' },
-  ASSIGNED: { bg: '#eff6ff', fg: '#1d4ed8', border: '#93c5fd', dot: '#2563eb' },
-  IN_PROGRESS: { bg: '#fffbeb', fg: '#b45309', border: '#fcd34d', dot: '#f59e0b' },
+  UNRESOLVED: { bg: '#fef2f2', fg: '#dc2626', border: '#fca5a5', dot: '#ef4444' },
+  ASSIGNED: { bg: '#eff6ff', fg: '#2563eb', border: '#bfdbfe', dot: '#2563eb' },
+  IN_PROGRESS: { bg: '#fffbeb', fg: '#b45309', border: '#fde68a', dot: '#f59e0b' },
   RESOLVED: { bg: '#ecfdf5', fg: '#059669', border: '#a7f3d0', dot: '#10b981' },
 };
 
@@ -48,10 +48,10 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
   };
 
   return (
-    <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+    <div style={{ overflowX: 'auto', border: '1px solid #e6edf5', borderRadius: '8px' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '12px' }}>
         <thead>
-          <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: '600' }}>
+          <tr style={{ backgroundColor: '#f5f8fc', borderBottom: '1px solid #f1f5f9', color: '#475569', fontWeight: '600' }}>
             <th style={{ padding: '10px 14px', width: '40px', textAlign: 'center' }}>
               <input
                 type="checkbox"
@@ -155,8 +155,8 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                       textTransform: 'uppercase',
                       padding: '2px 7px',
                       borderRadius: '4px',
-                      backgroundColor: isCrit ? '#fee2e2' : isWarn ? '#fef3c7' : '#f1f5f9',
-                      color: isCrit ? '#b91c1c' : isWarn ? '#b45309' : '#475569'
+                      backgroundColor: isCrit ? '#fef2f2' : isWarn ? '#fffbeb' : '#f1f5f9',
+                      color: isCrit ? '#dc2626' : isWarn ? '#b45309' : '#475569'
                     }}>
                       {alert.severity}
                     </span>
@@ -171,8 +171,8 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                         gap: '4px',
                         padding: '3px 8px',
                         borderRadius: '4px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#f8fafc',
+                        border: '1px solid #d5dfeb',
+                        backgroundColor: '#f5f8fc',
                         color: '#0f172a',
                         fontWeight: '600',
                         fontSize: '11px',
@@ -218,7 +218,7 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                         )}
                       </div>
                     ) : alert.assigned_to ? (
-                      <div style={{ fontSize: '11px', color: '#1d4ed8' }}>
+                      <div style={{ fontSize: '11px', color: '#2563eb' }}>
                         <div style={{ fontWeight: '600' }}>Assigned: {alert.assigned_to}</div>
                         {alert.notes && (
                           <div style={{ fontSize: '10px', color: '#64748b' }}>{alert.notes}</div>
@@ -242,11 +242,11 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                               onChange={(e) => setAssigneeInput(e.target.value)}
                               onKeyDown={(e) => e.key === 'Enter' && submitAssign(alert.id)}
                               placeholder="Responder"
-                              style={{ width: '96px', padding: '3px 6px', fontSize: '11px', border: '1px solid #cbd5e1', borderRadius: '4px' }}
+                              style={{ width: '96px', padding: '3px 6px', fontSize: '11px', border: '1px solid #d5dfeb', borderRadius: '4px' }}
                             />
                             <button
                               onClick={() => submitAssign(alert.id)}
-                              style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #2563eb', backgroundColor: '#eff6ff', color: '#1d4ed8', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}
+                              style={{ padding: '4px 8px', borderRadius: '4px', border: '1px solid #2563eb', backgroundColor: '#eff6ff', color: '#2563eb', fontSize: '11px', fontWeight: '600', cursor: 'pointer' }}
                             >
                               Save
                             </button>
@@ -263,10 +263,10 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                                 alignItems: 'center',
                                 gap: '4px',
                                 padding: '5px 8px',
-                                borderRadius: '6px',
-                                border: '1px solid #93c5fd',
+                                borderRadius: '8px',
+                                border: '1px solid #bfdbfe',
                                 backgroundColor: '#eff6ff',
-                                color: '#1d4ed8',
+                                color: '#2563eb',
                                 fontSize: '11px',
                                 fontWeight: '600',
                                 cursor: 'pointer'
@@ -285,8 +285,8 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                               alignItems: 'center',
                               gap: '4px',
                               padding: '5px 8px',
-                              borderRadius: '6px',
-                              border: '1px solid #fcd34d',
+                              borderRadius: '8px',
+                              border: '1px solid #fde68a',
                               backgroundColor: '#fffbeb',
                               color: '#b45309',
                               fontSize: '11px',
@@ -305,10 +305,10 @@ export const AlertsTable: React.FC<AlertsTableProps> = ({
                             alignItems: 'center',
                             gap: '4px',
                             padding: '5px 10px',
-                            borderRadius: '6px',
+                            borderRadius: '8px',
                             border: '1px solid #10b981',
                             backgroundColor: '#ecfdf5',
-                            color: '#047857',
+                            color: '#059669',
                             fontSize: '11px',
                             fontWeight: '600',
                             cursor: 'pointer'

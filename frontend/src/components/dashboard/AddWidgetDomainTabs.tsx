@@ -1,5 +1,5 @@
 import React from 'react';
-import { Zap, Wind, Compass } from 'lucide-react';
+import { Zap, Activity, Compass } from 'lucide-react';
 import type { SensorDomain } from '../../types/dashboard';
 
 interface AddWidgetDomainTabsProps {
@@ -13,12 +13,12 @@ export const AddWidgetDomainTabs: React.FC<AddWidgetDomainTabsProps> = ({
 }) => {
   const domains: { id: SensorDomain; label: string; icon: React.ReactNode }[] = [
     { id: 'electrical', label: 'Electrical & Power', icon: <Zap style={{ width: '14px', height: '14px' }} /> },
-    { id: 'environment', label: 'Environment & ML', icon: <Wind style={{ width: '14px', height: '14px' }} /> },
-    { id: 'motion', label: 'Structural & Motion', icon: <Compass style={{ width: '14px', height: '14px' }} /> }
+    { id: 'motion', label: 'Structural & Tilt', icon: <Compass style={{ width: '14px', height: '14px' }} /> },
+    { id: 'analytics', label: 'ML & Analytics', icon: <Activity style={{ width: '14px', height: '14px' }} /> }
   ];
 
   return (
-    <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '8px' }}>
+    <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
       {domains.map((d) => {
         const isActive = activeDomain === d.id;
         return (
@@ -31,10 +31,10 @@ export const AddWidgetDomainTabs: React.FC<AddWidgetDomainTabsProps> = ({
               alignItems: 'center',
               gap: '6px',
               padding: '6px 12px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               border: isActive ? '1px solid #2563eb' : '1px solid transparent',
               backgroundColor: isActive ? '#eff6ff' : 'transparent',
-              color: isActive ? '#1d4ed8' : '#64748b',
+              color: isActive ? '#2563eb' : '#64748b',
               fontWeight: isActive ? '700' : '500',
               fontSize: '12px',
               cursor: 'pointer'

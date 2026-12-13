@@ -46,34 +46,35 @@ class TestMeshProtocolNormalizer:
         assert res["current_ma"] == 1.25
         assert res["power"] == 287.6
 
-    def test_pole3_imu_kinematics_and_dht11(self):
+    def test_pole3_imu_kinematics_strips_environmental_fields(self):
         raw = {
             "pole_id": 3,
             "temperature": 28.4,
             "humidity": 65.0,
+            "mpu_temperature": 34.2,
             "accel_x": 0.0,
             "accel_y": 0.0,
             "accel_z": 9.81,
         }
         res = normalize_mesh_packet(raw, source="SERIAL:COM3", seq=9)
 
-        assert res["sensors"]["temperature"]["status"] == "CONNECTED"
-        assert res["sensors"]["humidity"]["status"] == "CONNECTED"
         assert res["sensors"]["tilt_angle"]["status"] == "CONNECTED"
         assert res["tilt_angle"] == 0.0
         assert res["is_upright"] is True
         assert res["sensors"]["water_depth"]["status"] == "NOT_CONNECTED"
         assert res["water_depth"] is None
 
-    def test_gas_fields_not_present_in_normalized_packet(self):
+    def test_environmental_and_gas_fields_not_present_in_normalized_packet(self):
         raw = {
             "pole_id": 3,
             "temperature": 27.0,
             "humidity": 55.0,
+            "mpu_temperature": 33.1,
+            "pressure": 1013.2,
             "co_raw": 2048,
             "air_quality_raw": 1024,
         }
         res = normalize_mesh_packet(raw, source="SERIAL:COM3")
-        for removed in ("mq7", "mq135", "mq136", "mq2"):
+        for removed in ("temperature", "humidity", "mpu_temperature", "pressure", "mq7", "mq135", "mq136", "mq2"):
             assert removed not in res
             assert removed not in res["sensors"]

@@ -36,9 +36,6 @@ async def flush_buffer_now():
             float(p.get("timestamp", 0.0)),
             int(p.get("pole_id", 1)),
             p.get("mesh_node_id"),
-            p.get("temperature"),
-            p.get("pressure"),
-            p.get("humidity"),
             p.get("water_depth"),
             p.get("is_upright"),
             p.get("voltage"),
@@ -56,7 +53,6 @@ async def flush_buffer_now():
             p.get("pitch"),
             p.get("roll"),
             p.get("tilt_angle"),
-            p.get("mpu_temperature"),
             p.get("anomaly_score"),
             bool(p.get("is_ml_anomaly", False)),
             json.dumps(p.get("sensors", {})) if "sensors" in p else None,
@@ -71,17 +67,16 @@ async def flush_buffer_now():
         async with pool.acquire() as conn:
             await conn.executemany("""
                 INSERT INTO telemetry (
-                    seq, timestamp, pole_id, mesh_node_id, temperature, pressure, humidity,
+                    seq, timestamp, pole_id, mesh_node_id,
                     water_depth, is_upright, voltage, current_ma, power, energy, frequency, pf,
                     accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z,
-                    pitch, roll, tilt_angle, mpu_temperature,
+                    pitch, roll, tilt_angle,
                     anomaly_score, is_ml_anomaly,
                     sensors_json, status, source, raw_payload
                 ) VALUES (
                     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                     $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-                    $21, $22, $23, $24, $25, $26, $27, $28, $29, $30,
-                    $31
+                    $21, $22, $23, $24, $25, $26, $27
                 )
             """, records)
     except Exception as e:

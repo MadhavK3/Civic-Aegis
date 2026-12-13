@@ -85,8 +85,7 @@ async def query_ollama(
             context_lines.append(
                 f"Pole {p}: Upright={d.get('is_upright')}, Tilt={d.get('tilt_angle')}deg, "
                 f"Volt={d.get('voltage')}V, Current={d.get('current_ma')}A, Power={d.get('power')}W, "
-                f"Depth={d.get('water_depth')}cm, Temp={d.get('temperature')}C, "
-                f"Humidity={d.get('humidity')}%, MLAnomaly={d.get('is_ml_anomaly')} "
+                f"Depth={d.get('water_depth')}cm, MLAnomaly={d.get('is_ml_anomaly')} "
                 f"(score={d.get('anomaly_score')})"
             )
 

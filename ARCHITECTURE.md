@@ -1,6 +1,6 @@
-# Architecture Reference: CIVIC-AEGIS Environmental Intelligence Network
+# Architecture Reference: CIVIC-AEGIS Infrastructure Safety Network
 
-CIVIC-AEGIS is an offline-capable, distributed environmental intelligence and hazard monitoring platform. This document serves as the high-level technical architecture reference, outlining the end-to-end telemetry pipeline: distributed wireless mesh sensor nodes, dual-protocol ingestion (UART/MQTT), local algorithmic signal conditioning (Kalman filtering, EWMA anomaly detection, hazard fusion), asynchronous database persistence, and real-time dashboard rendering.
+CIVIC-AEGIS is an offline-capable, distributed electrocution and structural tilt hazard monitoring platform. This document serves as the high-level technical architecture reference, outlining the end-to-end telemetry pipeline: distributed wireless mesh sensor nodes, dual-protocol ingestion (UART/MQTT), local algorithmic signal conditioning (Kalman filtering, EWMA/CUSUM & IsolationForest anomaly detection, hazard fusion), asynchronous database persistence, and real-time dashboard rendering.
 
 For detailed subsystem documentation, refer to the [Technical Documentation Hub](file:///d:/proj/SIH/docs/README.md).
 
@@ -26,9 +26,9 @@ For detailed subsystem documentation, refer to the [Technical Documentation Hub]
 flowchart TB
     subgraph EDGE["Field Sensor Nodes (2.4 GHz RF Mesh)"]
         direction LR
-        P1["<b>Pole 1: Flood &amp; Submersion</b><br/>ZMPT101B · HC-SR04<br/>SW-520D · MQ Gas Array<br/><i>TX: 2300ms</i>"]
-        P2["<b>Pole 2: Grid &amp; Current</b><br/>PZEM-004T (V, I, W, kWh, PF)<br/>SW-520D · MQ Gas Array<br/><i>TX: 2500ms</i>"]
-        P3["<b>Pole 3: Gateway Hub</b><br/>painlessMesh Root Sink<br/>Serial UART Bridge (115200)"]
+        P1["<b>Pole 1: Electrocution &amp; Submersion</b><br/>ZMPT101B · HC-SR04<br/>SW-520D Tilt<br/><i>TX: 2300ms</i>"]
+        P2["<b>Pole 2: Grid &amp; Current</b><br/>PZEM-004T (V, I, W, kWh, PF)<br/>HC-SR04 · SW-520D Tilt<br/><i>TX: 2700ms</i>"]
+        P3["<b>Pole 3: Gateway &amp; IMU Hub</b><br/>painlessMesh Root Sink · MPU6050 IMU<br/>Serial UART Bridge (115200)"]
         P1 -.->|"painlessMesh RF"| P3
         P2 -.->|"painlessMesh RF"| P3
     end
@@ -48,7 +48,7 @@ flowchart TB
         direction LR
         KAL["<b>1D Kalman Filter Bank</b><br/>Tuned Q/R noise rejection"]
         ANOM["<b>Streaming Anomaly Bank</b><br/>EWMA baseline · CUSUM drift"]
-        FUS["<b>Hazard Fusion Engine</b><br/>Electrocution &amp; Fire Indices"]
+        FUS["<b>Hazard Fusion Engine</b><br/>Electrocution &amp; Tilt Indices"]
         KAL --> ANOM --> FUS
     end
 
@@ -112,7 +112,7 @@ SIH/
 │   ├── analytics/
 │   │   ├── kalman.py              # 1D discrete-time linear Kalman filter (59 lines)
 │   │   ├── anomaly.py             # Streaming EWMA and CUSUM drift detection (71 lines)
-│   │   ├── fusion_engine.py       # Electrocution Risk & Fire Index scoring (154 lines)
+│   │   ├── fusion_engine.py       # Electrocution Risk & Tilt debounce scoring
 │   │   └── __init__.py
 │   ├── ai/
 │   │   ├── schemas.py             # Pydantic models for chat & Ollama (16 lines)
@@ -155,7 +155,7 @@ SIH/
   "flowchart": { "curve": "basis", "htmlLabels": true, "nodeSpacing": 25, "rankSpacing": 40 }
 } }%%
 flowchart TB
-    RAW["<b>Raw Transducer Reading (zₖ)</b><br/>Noisy ADC, Ultrasonic echo, Gas conductance"]
+    RAW["<b>Raw Transducer Reading (zₖ)</b><br/>Voltage ADC, Ultrasonic echo, IMU kinematics"]
 
     subgraph KALMAN["Stage 1: 1D Discrete-Time Linear Kalman Filter"]
         direction TB
@@ -173,7 +173,7 @@ flowchart TB
 
     subgraph FUSION["Stage 3: Multi-Sensor Composite Hazard Fusion"]
         direction TB
-        F_OP["• Electrocution Risk Index: min(100, V_score × Depth_factor)<br/>• Fire Combustion Index: min(100, Thermal + CO + Combustible)<br/>• Tilt Debounce: Multi-frame persistence check"]
+        F_OP["• Electrocution Risk Index: min(100, V_score × Depth_factor)<br/>• Tilt Debounce: Multi-frame persistence check"]
     end
 
     ANOMALY -->|"Conditioned metric stream"| FUSION
@@ -196,11 +196,10 @@ flowchart TB
 ```
 
 ### Mathematical Formulations & Tuning:
-- **Ultrasonic Depth**: $Q = 0.05, R = 2.0$ (absorbs surface waves while tracking flood level).
-- **Gas ADC Array**: $Q = 0.01, R = 0.8$ (smooths sensor heating cycle spikes).
+- **Ultrasonic Depth**: $Q = 0.05, R = 2.0$ (absorbs surface waves while tracking submersion depth).
 - **Electrical Potential**: $Q = 0.1, R = 0.2$ (fast response to lethal voltage leakage).
 - **Electrocution Risk Index ($0 - 100\%$)**: Fuses voltage potential with water depth ($S_{\text{volt}} \times \text{Multiplier}_{\text{depth}}$).
-- **Fire & Thermal Combustion Index ($0 - 100\%$)**: Fuses thermal gradient with carbon monoxide (MQ-7) and flammable hydrocarbons (MQ-2).
+- **Structural Tilt Debounce**: Confirms sustained `is_upright = false` or IMU `tilt_angle >= 15°` across consecutive packets.
 
 ---
 

@@ -27,7 +27,7 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0f172a', paddingBottom: '16px' }}>
         <div>
           <div style={{ fontSize: '12px', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#2563eb' }}>
-            CIVIC-AEGIS Telemetry Platform • Air-Gapped Environmental Audit
+            NIRIKSHA Telemetry Platform • Air-Gapped Safety Audit
           </div>
           <h1 style={{ fontSize: '24px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>
             Mesh Fleet Telemetry & Safety Report
@@ -45,7 +45,7 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
 
       {/* Executive Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-        <div style={{ padding: '16px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Total Data Frames</span>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>
             {totalSamples.toLocaleString()}
@@ -55,7 +55,7 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
           </span>
         </div>
 
-        <div style={{ padding: '16px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Critical Safety Alerts</span>
           <div style={{ fontSize: '22px', fontWeight: '800', color: criticalCount > 0 ? '#dc2626' : '#059669', marginTop: '4px' }}>
             {criticalCount}
@@ -65,17 +65,17 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
           </span>
         </div>
 
-        <div style={{ padding: '16px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Warning Advisories</span>
-          <div style={{ fontSize: '22px', fontWeight: '800', color: warningCount > 0 ? '#d97706' : '#059669', marginTop: '4px' }}>
+          <div style={{ fontSize: '22px', fontWeight: '800', color: warningCount > 0 ? '#b45309' : '#059669', marginTop: '4px' }}>
             {warningCount}
           </div>
           <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
-            Inundation & Thermal Thresholds
+            ML Anomaly &amp; Telemetry Notices
           </span>
         </div>
 
-        <div style={{ padding: '16px', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
+        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
           <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Fleet Compliance Index</span>
           <div style={{ fontSize: '22px', fontWeight: '800', color: '#059669', marginTop: '4px' }}>
             {fleetCompliancePct}

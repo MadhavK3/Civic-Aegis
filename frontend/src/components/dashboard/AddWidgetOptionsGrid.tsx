@@ -51,15 +51,15 @@ export const AddWidgetOptionsGrid: React.FC<AddWidgetOptionsGridProps> = ({
             flexDirection: 'column',
             alignItems: 'flex-start',
             padding: '8px 10px',
-            borderRadius: '6px',
-            border: `1.5px solid ${item.isSelected ? '#2563eb' : '#e2e8f0'}`,
-            backgroundColor: item.isSelected ? '#eff6ff' : '#f8fafc',
+            borderRadius: '8px',
+            border: `1.5px solid ${item.isSelected ? '#2563eb' : '#e6edf5'}`,
+            backgroundColor: item.isSelected ? '#eff6ff' : '#f5f8fc',
             cursor: 'pointer',
             textAlign: 'left'
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', fontWeight: '700', color: item.isSelected ? '#1d4ed8' : '#1e293b' }}>{item.title}</span>
+            <span style={{ fontSize: '11px', fontWeight: '700', color: item.isSelected ? '#2563eb' : '#1e293b' }}>{item.title}</span>
             {item.isSelected && <Check style={{ width: '12px', height: '12px', color: '#2563eb' }} />}
           </div>
           <span style={{ fontSize: '10px', color: '#64748b', marginTop: '2px' }}>{item.subtitle}</span>

@@ -1,22 +1,12 @@
 import React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Zap, AlertTriangle, Activity } from 'lucide-react';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
-import type { EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
-import {
-  Zap,
-  AlertTriangle,
-  Waves,
-  Thermometer,
-  CloudRain,
-  Activity
-} from 'lucide-react';
 
 interface RealtimeIncidentsBannerProps {
   latestPole1: TelemetryPacket | null;
   latestPole2: TelemetryPacket | null;
   latestPole3: TelemetryPacket | null;
   poleStateMap: Record<PoleId, PoleState>;
-  envThresholds: EnvironmentThresholdConfig;
   onJumpToPole: (poleId: PoleId) => void;
 }
 
@@ -25,7 +15,6 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
   latestPole2,
   latestPole3,
   poleStateMap,
-  envThresholds,
   onJumpToPole
 }) => {
   const realTimeIncidents = React.useMemo(() => {
@@ -36,10 +25,8 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
     };
 
     const voltagePoles: PoleId[] = [];
+    const gridOvervoltagePoles: PoleId[] = [];
     const downPoles: PoleId[] = [];
-    const floodPoles: PoleId[] = [];
-    const tempPoles: PoleId[] = [];
-    const humPoles: PoleId[] = [];
     const mlAnomalyPoles: PoleId[] = [];
     const offlinePoles: PoleId[] = [];
 
@@ -51,10 +38,8 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         offlinePoles.push(id);
       } else {
         if (st?.isDown || pkt?.is_upright === false) downPoles.push(id);
-        if ((pkt?.voltage ?? 0) > 5.0) voltagePoles.push(id);
-        if ((pkt?.water_depth ?? 0) > 100) floodPoles.push(id);
-        if ((pkt?.temperature ?? 0) > envThresholds.temp) tempPoles.push(id);
-        if ((pkt?.humidity ?? 0) > envThresholds.humidity) humPoles.push(id);
+        if (id === 1 && (pkt?.voltage ?? 0) > 5.0) voltagePoles.push(id);
+        if (id === 2 && (pkt?.voltage ?? 0) > 260.0) gridOvervoltagePoles.push(id);
         if (pkt?.is_ml_anomaly) mlAnomalyPoles.push(id);
       }
     });
@@ -62,10 +47,18 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
     return [
       ...(voltagePoles.length > 0 ? [{
         id: 'voltage',
-        title: 'Water Electrification Emergency (>5V)',
+        title: 'Stray Voltage Leakage Emergency (>5V ZMPT101B)',
         severity: 'critical' as const,
-        description: 'Lethal voltage leakage detected on water probes. Siren triggered.',
+        description: 'Pole 1 ZMPT101B leakage probe exceeded 5.0V. Sub-cutoff readings elsewhere do not prove floodwater is safe.',
         poles: voltagePoles,
+        icon: Zap
+      }] : []),
+      ...(gridOvervoltagePoles.length > 0 ? [{
+        id: 'grid_overvoltage',
+        title: 'Grid Overvoltage Surge (>260V PZEM-004T)',
+        severity: 'critical' as const,
+        description: 'Pole 2 mains line voltage exceeded 260V utility tolerance.',
+        poles: gridOvervoltagePoles,
         icon: Zap
       }] : []),
       ...(downPoles.length > 0 ? [{
@@ -75,30 +68,6 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         description: 'Upright orientation lost. Tilt / IMU sensor reported horizontal inclination.',
         poles: downPoles,
         icon: AlertTriangle
-      }] : []),
-      ...(floodPoles.length > 0 ? [{
-        id: 'flood',
-        title: 'Water Inundation / Flood Alert (>100cm)',
-        severity: 'warning' as const,
-        description: 'Water level proximity hazard triggered via Ultrasonic sensor.',
-        poles: floodPoles,
-        icon: Waves
-      }] : []),
-      ...(tempPoles.length > 0 ? [{
-        id: 'temp',
-        title: `High Ambient Temperature Threshold Exceeded (>${envThresholds.temp}°C)`,
-        severity: 'warning' as const,
-        description: 'Thermal warning on DHT11 telemetry.',
-        poles: tempPoles,
-        icon: Thermometer
-      }] : []),
-      ...(humPoles.length > 0 ? [{
-        id: 'humidity',
-        title: `High Relative Humidity Level (>${envThresholds.humidity}%)`,
-        severity: 'info' as const,
-        description: 'Condensation risk detected on weather sensor enclosure.',
-        poles: humPoles,
-        icon: CloudRain
       }] : []),
       ...(mlAnomalyPoles.length > 0 ? [{
         id: 'ml_anomaly',
@@ -117,7 +86,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
         icon: AlertTriangle
       }] : [])
     ];
-  }, [latestPole1, latestPole2, latestPole3, poleStateMap, envThresholds]);
+  }, [latestPole1, latestPole2, latestPole3, poleStateMap]);
 
   if (realTimeIncidents.length === 0) return null;
 
@@ -125,13 +94,13 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         padding: '16px 20px',
         display: 'flex',
         flexDirection: 'column',
         gap: '12px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
@@ -142,7 +111,7 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
               height: '8px',
               borderRadius: '50%',
               backgroundColor: '#ef4444',
-              boxShadow: '0 0 0 3px #fee2e2'
+              boxShadow: '0 0 0 3px rgba(239,68,68,0.14)'
             }}
           />
           <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
@@ -162,10 +131,10 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
             <div
               key={incident.id}
               style={{
-                backgroundColor: isCrit ? '#fff1f2' : '#fffbeb',
-                border: isCrit ? '1px solid #fecdd3' : '1px solid #fde68a',
+                backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
+                border: isCrit ? '1px solid #fca5a5' : '1px solid #fde68a',
                 borderLeft: `4px solid ${isCrit ? '#dc2626' : '#d97706'}`,
-                borderRadius: '6px',
+                borderRadius: '8px',
                 padding: '12px 16px',
                 display: 'flex',
                 alignItems: 'center',
@@ -179,12 +148,12 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
                   style={{
                     width: '32px',
                     height: '32px',
-                    borderRadius: '6px',
-                    backgroundColor: isCrit ? '#fee2e2' : '#fef3c7',
+                    borderRadius: '8px',
+                    backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: isCrit ? '#dc2626' : '#d97706',
+                    color: isCrit ? '#dc2626' : '#b45309',
                     flexShrink: 0
                   }}
                 >
@@ -202,8 +171,8 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
                         textTransform: 'uppercase',
                         padding: '1px 6px',
                         borderRadius: '4px',
-                        backgroundColor: isCrit ? '#fee2e2' : '#fef3c7',
-                        color: isCrit ? '#b91c1c' : '#b45309'
+                        backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
+                        color: isCrit ? '#dc2626' : '#b45309'
                       }}
                     >
                       LIVE
@@ -225,8 +194,8 @@ export const RealtimeIncidentsBanner: React.FC<RealtimeIncidentsBannerProps> = (
                       alignItems: 'center',
                       gap: '4px',
                       padding: '5px 10px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
+                      borderRadius: '8px',
+                      border: '1px solid #d5dfeb',
                       backgroundColor: '#ffffff',
                       color: '#0f172a',
                       fontSize: '11px',

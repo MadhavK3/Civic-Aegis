@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState, PersistentAlert } from '../../types/telemetry';
+import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState, PersistentAlert, WebSocketFloodForecast } from '../../types/telemetry';
 import type { DashboardCardConfig } from '../../types/dashboard';
 import { DEFAULT_DASHBOARD_CARDS, AVAILABLE_CHARTS, AVAILABLE_METRICS } from '../../constants/dashboardDefaults';
-import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { TelemetryChart } from '../charts/TelemetryChart';
 import { AddCardModal } from './AddCardModal';
 import { DashboardMapCard } from './DashboardMapCard';
 import { DashboardControlsBar } from './DashboardControlsBar';
 import { RealtimeIncidentsBanner } from './RealtimeIncidentsBanner';
 import { DashboardMetricTile } from './DashboardMetricTile';
+import { FloodCastPanel } from './FloodCastPanel';
 
 const STORAGE_KEY = 'iot_custom_dashboard_layout_v2';
 
@@ -26,7 +26,7 @@ interface CustomizableDashboardProps {
   poleStateMap: Record<PoleId, PoleState>;
   selectedLatest: TelemetryPacket | null;
   selectedState: PoleState;
-  envThresholds?: Partial<EnvironmentThresholdConfig>;
+  latestForecastByPole?: Partial<Record<PoleId, WebSocketFloodForecast>>;
   onNavigateToMap?: () => void;
   persistentAlerts?: PersistentAlert[];
 }
@@ -45,11 +45,10 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
   poleStateMap,
   selectedLatest,
   selectedState,
-  envThresholds: customEnvThresholds,
+  latestForecastByPole,
   onNavigateToMap,
   persistentAlerts: _persistentAlerts = []
 }) => {
-  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
 
   const validMetricKeys = new Set(AVAILABLE_METRICS.map((m) => m.key));
   const validChartKeys = new Set(AVAILABLE_CHARTS.map((c) => c.key));
@@ -202,7 +201,6 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
         latestPole2={latestPole2}
         latestPole3={latestPole3}
         poleStateMap={poleStateMap}
-        envThresholds={envThresholds}
         onJumpToPole={handleToggleAllToPole}
       />
 
@@ -215,6 +213,14 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
         selectedState={selectedState}
         onResetLayout={handleResetLayout}
         onOpenAddModal={() => setIsAddModalOpen(true)}
+      />
+
+      {/* NIRIKSHA FloodCast — Predictive Water-Level Monitoring */}
+      <FloodCastPanel
+        selectedPoleId={activePoleTab}
+        onSelectPole={handleToggleAllToPole}
+        wsForecast={latestForecastByPole?.[activePoleTab] ?? null}
+        latestPacket={selectedLatest}
       />
 
       {/* Uniform CSS Grid with Dense Packing */}
@@ -277,7 +283,6 @@ export const CustomizableDashboard: React.FC<CustomizableDashboardProps> = ({
                   card={card}
                   index={idx}
                   latest={activeLatest()}
-                  envThresholds={envThresholds}
                   onRemoveCard={handleRemoveCard}
                   isDragging={draggedCardIndex === idx}
                 />

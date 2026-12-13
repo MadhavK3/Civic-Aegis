@@ -9,13 +9,10 @@ export const AVAILABLE_METRICS: MetricDefinition[] = [
   { key: 'frequency', title: 'GRID FREQUENCY', unit: 'Hz', subtitle: 'AC Line Frequency', domain: 'electrical' },
   { key: 'pf', title: 'POWER FACTOR', unit: '', subtitle: 'Grid Power Factor', domain: 'electrical' },
 
-  // Ambient Environment & ML Scoring
-  { key: 'temperature', title: 'TEMPERATURE', unit: '°C', subtitle: 'DHT11 Ambient Temp', domain: 'environment' },
-  { key: 'humidity', title: 'HUMIDITY', unit: '%', subtitle: 'DHT11 Relative Humidity', domain: 'environment' },
-  { key: 'mpu_temperature', title: 'IMU CORE TEMP', unit: '°C', subtitle: 'MPU6050 Internal Temp', domain: 'environment' },
-  { key: 'anomaly_score', title: 'ML ANOMALY SCORE', unit: '', subtitle: 'Isolation Forest Index', domain: 'environment' },
+  // ML Scoring
+  { key: 'anomaly_score', title: 'ML ANOMALY SCORE', unit: '', subtitle: 'Isolation Forest Index', domain: 'analytics' },
 
-  // Structural & Motion (Kinematics & Flood)
+  // Structural & Motion (Tilt & Water Coupling)
   { key: 'is_upright', title: 'UPRIGHT STATUS', unit: '', subtitle: 'Pole Vertical Alignment', domain: 'motion' },
   { key: 'water_depth', title: 'WATER DEPTH', unit: 'cm', subtitle: 'Ultrasonic Submersion', domain: 'motion' },
   { key: 'tilt_angle', title: 'TOTAL TILT ANGLE', unit: '°', subtitle: 'Angular Deviation', domain: 'motion' },
@@ -38,13 +35,10 @@ export const AVAILABLE_CHARTS: ChartDefinition[] = [
   { key: 'frequency', title: 'Frequency Curve', subtitle: 'Grid frequency in Hertz', unit: 'Hz', strokeColor: '#2563eb', domain: 'electrical' },
   { key: 'pf', title: 'Power Factor Curve', subtitle: 'Power factor scalar ratio', unit: '', strokeColor: '#6366f1', domain: 'electrical' },
 
-  // Ambient Environment & ML Scoring
-  { key: 'temperature', title: 'Temperature Curve', subtitle: 'Ambient thermal reading in °C', unit: '°C', strokeColor: '#2563eb', domain: 'environment' },
-  { key: 'humidity', title: 'Humidity Curve', subtitle: 'Relative humidity percentage', unit: '%', strokeColor: '#0d9488', domain: 'environment' },
-  { key: 'mpu_temperature', title: 'IMU Core Temp Curve', subtitle: 'MPU6050 die temperature in °C', unit: '°C', strokeColor: '#3b82f6', domain: 'environment' },
-  { key: 'anomaly_score', title: 'Isolation Forest Score', subtitle: 'Multivariate ML anomaly risk score', unit: '', strokeColor: '#dc2626', domain: 'environment' },
+  // ML Scoring
+  { key: 'anomaly_score', title: 'Isolation Forest Score', subtitle: 'Multivariate ML anomaly risk score', unit: '', strokeColor: '#dc2626', domain: 'analytics' },
 
-  // Structural & Motion (Kinematics & Flood)
+  // Structural & Motion (Tilt & Water Coupling)
   { key: 'water_depth', title: 'Water Depth Curve', subtitle: 'Submersion level in cm', unit: 'cm', strokeColor: '#0284c7', domain: 'motion' },
   { key: 'tilt_angle', title: 'Tilt Angle Deviation', subtitle: 'Angular deviation from upright in °', unit: '°', strokeColor: '#dc2626', domain: 'motion' },
   { key: 'pitch', title: 'Pitch Angle Curve', subtitle: 'MPU6050 pitch angle in °', unit: '°', strokeColor: '#8b5cf6', domain: 'motion' },
@@ -63,13 +57,10 @@ export const DEFAULT_DASHBOARD_CARDS: DashboardCardConfig[] = [
   { id: 'm-upright', type: 'metric', metricKey: 'is_upright', poleId: 1, colSpan: 1, rowSpan: 1 },
   { id: 'm-current', type: 'metric', metricKey: 'current_ma', poleId: 2, colSpan: 1, rowSpan: 1 },
   { id: 'm-tilt', type: 'metric', metricKey: 'tilt_angle', poleId: 3, colSpan: 1, rowSpan: 1 },
-  { id: 'm-temp', type: 'metric', metricKey: 'temperature', poleId: 3, colSpan: 1, rowSpan: 1 },
-  { id: 'm-humidity', type: 'metric', metricKey: 'humidity', poleId: 3, colSpan: 1, rowSpan: 1 },
   { id: 'm-anomaly', type: 'metric', metricKey: 'anomaly_score', poleId: 1, colSpan: 1, rowSpan: 1 },
 
   { id: 'c-voltage', type: 'chart', chartKey: 'voltage', poleId: 1, colSpan: 2, rowSpan: 2 },
   { id: 'c-water', type: 'chart', chartKey: 'water_depth', poleId: 1, colSpan: 2, rowSpan: 2 },
   { id: 'c-current', type: 'chart', chartKey: 'current_ma', poleId: 2, colSpan: 2, rowSpan: 2 },
-  { id: 'c-tilt', type: 'chart', chartKey: 'tilt_angle', poleId: 3, colSpan: 2, rowSpan: 2 },
-  { id: 'c-temp', type: 'chart', chartKey: 'temperature', poleId: 3, colSpan: 2, rowSpan: 2 }
+  { id: 'c-tilt', type: 'chart', chartKey: 'tilt_angle', poleId: 3, colSpan: 2, rowSpan: 2 }
 ];

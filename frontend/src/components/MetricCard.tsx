@@ -60,7 +60,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     <div
       className="lab-card"
       style={{
-        borderColor: isHazard ? hazardBorderColor : isDragging ? '#3b82f6' : '#e2e8f0',
+        borderColor: isHazard ? hazardBorderColor : isDragging ? '#2563eb' : '#e6edf5',
         backgroundColor: isHazard ? hazardBgColor : '#ffffff',
         display: 'flex',
         flexDirection: 'column',
@@ -142,7 +142,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         {renderDisplay()}
       </div>
 
-      <div style={{ fontSize: '11px', color: isHazard ? '#b91c1c' : '#94a3b8', textAlign: 'center', lineHeight: '1.2' }}>
+      <div style={{ fontSize: '11px', color: isHazard ? '#dc2626' : '#94a3b8', textAlign: 'center', lineHeight: '1.2' }}>
         {isHazard && hazardText ? hazardText : subtitle}
       </div>
     </div>

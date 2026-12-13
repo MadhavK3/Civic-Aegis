@@ -2,14 +2,11 @@ import React, { useState, useMemo } from 'react';
 import {
   Zap,
   Waves,
-  Gauge,
-  Droplets,
   Compass,
   Activity
 } from 'lucide-react';
 import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState } from '../../types/telemetry';
 import { CompareChartCard } from '../charts/CompareChartCard';
-import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { CompareControlsBar } from '../compare/CompareControlsBar';
 import { CompareNodeSummaryCard } from '../compare/CompareNodeSummaryCard';
 import { CompareMatrixTable, type ComparisonMetricRow } from '../compare/CompareMatrixTable';
@@ -23,12 +20,11 @@ interface CompareDashboardViewProps {
   timeRange: TimeRangeOption;
   onTimeRangeChange: (range: TimeRangeOption) => void;
   poleStateMap: Record<PoleId, PoleState>;
-  envThresholds?: Partial<EnvironmentThresholdConfig>;
 }
 
 const POLE_INFO: Record<PoleId, { name: string; role: string; sensors: string }> = {
   1: {
-    name: 'Submersion & Flood Sensing',
+    name: 'Submersion & Leakage Sensing',
     role: 'Leaf Sensor Node',
     sensors: 'ZMPT101B AC Voltage | HC-SR04 Ultrasonic Depth | SW-520D Tilt'
   },
@@ -38,9 +34,9 @@ const POLE_INFO: Record<PoleId, { name: string; role: string; sensors: string }>
     sensors: 'PZEM-004T Meter (Voltage, Current, Power) | HC-SR04 Depth | SW-520D Tilt'
   },
   3: {
-    name: 'Gateway Hub & Weather',
+    name: 'Gateway Hub & IMU Tilt',
     role: 'Gateway Master Node',
-    sensors: 'DHT11 Thermal & Humidity | MPU6050 6-Axis IMU | Mesh Gateway'
+    sensors: 'MPU6050 6-Axis IMU | Mesh Gateway'
   }
 };
 
@@ -52,10 +48,8 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
   historicalData,
   timeRange,
   onTimeRangeChange,
-  poleStateMap,
-  envThresholds: customThresholds
+  poleStateMap
 }) => {
-  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customThresholds };
 
   const [poleA, setPoleA] = useState<PoleId>(1);
   const [poleB, setPoleB] = useState<PoleId>(2);
@@ -108,7 +102,6 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       voltage: buildMetricPoints('voltage'),
       current: buildMetricPoints('current_ma'),
       waterDepth: buildMetricPoints('water_depth'),
-      temperature: buildMetricPoints('temperature'),
       tiltAngle: buildMetricPoints('tilt_angle'),
       anomalyScore: buildMetricPoints('anomaly_score')
     };
@@ -123,8 +116,12 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       valA: latestA?.voltage,
       valB: latestB?.voltage,
       icon: Zap,
-      isHazardA: latestA?.voltage !== null && latestA?.voltage !== undefined && latestA.voltage > 5.0,
-      isHazardB: latestB?.voltage !== null && latestB?.voltage !== undefined && latestB.voltage > 5.0
+      isHazardA: poleA === 1
+        ? (latestA?.voltage !== null && latestA?.voltage !== undefined && latestA.voltage > 5.0)
+        : (poleA === 2 && latestA?.voltage !== null && latestA?.voltage !== undefined && latestA.voltage > 260.0),
+      isHazardB: poleB === 1
+        ? (latestB?.voltage !== null && latestB?.voltage !== undefined && latestB.voltage > 5.0)
+        : (poleB === 2 && latestB?.voltage !== null && latestB?.voltage !== undefined && latestB.voltage > 260.0)
     },
     {
       label: 'Electric Current',
@@ -143,28 +140,8 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
       valA: latestA?.water_depth,
       valB: latestB?.water_depth,
       icon: Waves,
-      isHazardA: !!(latestA?.water_depth && latestA.water_depth > 100),
-      isHazardB: !!(latestB?.water_depth && latestB.water_depth > 100)
-    },
-    {
-      label: 'Ambient Temperature',
-      key: 'temperature',
-      unit: '°C',
-      valA: latestA?.temperature,
-      valB: latestB?.temperature,
-      icon: Gauge,
-      isHazardA: !!(latestA?.temperature && latestA.temperature > envThresholds.temp),
-      isHazardB: !!(latestB?.temperature && latestB.temperature > envThresholds.temp)
-    },
-    {
-      label: 'Relative Humidity',
-      key: 'humidity',
-      unit: '%',
-      valA: latestA?.humidity,
-      valB: latestB?.humidity,
-      icon: Droplets,
-      isHazardA: !!(latestA?.humidity && latestA.humidity > envThresholds.humidity),
-      isHazardB: !!(latestB?.humidity && latestB.humidity > envThresholds.humidity)
+      isHazardA: false,
+      isHazardB: false
     },
     {
       label: 'Tilt Angle (IMU)',
@@ -221,7 +198,7 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
           latest={latestB}
           state={stateB}
           accentColor="#ea580c"
-          borderColor="#fed7aa"
+          borderColor="#fdba74"
           shadowColor="rgba(234,88,12,0.08)"
         />
       </div>
@@ -295,21 +272,6 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
             data={comparisonTimeSeries.waterDepth}
             latestValA={latestA?.water_depth ?? null}
             latestValB={latestB?.water_depth ?? null}
-          />
-          <CompareChartCard
-            title="Thermal Curve Comparison"
-            metricKey="temperature"
-            unit="°C"
-            poleAId={poleA}
-            poleBId={poleB}
-            poleAName={POLE_INFO[poleA].name}
-            poleBName={POLE_INFO[poleB].name}
-            colorA="#2563eb"
-            colorB="#ea580c"
-            timeRange={timeRange}
-            data={comparisonTimeSeries.temperature}
-            latestValA={latestA?.temperature ?? null}
-            latestValB={latestB?.temperature ?? null}
           />
           <CompareChartCard
             title="IMU Tilt Deviation Comparison"

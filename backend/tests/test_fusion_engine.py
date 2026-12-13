@@ -76,14 +76,38 @@ class TestMultiSensorFusionEngine:
             "pole_id": 3,
             "voltage": None,
             "water_depth": 25.0,
-            "temperature": 27.5,
             "is_upright": True,
         }
         alerts = fusion.evaluate_hazards(packet)
         assert packet["electrocution_risk_index"] == 0.0
         assert not any(a["alert_type"] == "voltage_surge" for a in alerts)
 
-    def test_flood_thermal_and_humidity_hazards(self):
+    def test_pole2_pzem_mains_voltage_not_flagged_as_leakage(self):
+        fusion = MultiSensorFusionEngine()
+        # Pole 2 carries a PZEM-004T mains supply meter; 230V is normal grid voltage, not water leakage.
+        packet_normal = {
+            "pole_id": 2,
+            "voltage": 230.1,
+            "current_ma": 1.25,
+            "water_depth": 15.0,
+            "is_upright": True,
+        }
+        alerts_normal = fusion.evaluate_hazards(packet_normal)
+        assert packet_normal["electrocution_risk_index"] == 0.0
+        assert not any(a["alert_type"] == "voltage_surge" for a in alerts_normal)
+        assert alerts_normal == []
+
+        # Pole 2 overvoltage (>260V) should raise grid_overvoltage
+        packet_surge = {
+            "pole_id": 2,
+            "voltage": 272.0,
+            "water_depth": 15.0,
+            "is_upright": True,
+        }
+        alerts_surge = fusion.evaluate_hazards(packet_surge)
+        assert any(a["alert_type"] == "grid_overvoltage" for a in alerts_surge)
+
+    def test_environmental_and_standalone_flood_alerts_omitted(self):
         fusion = MultiSensorFusionEngine()
         packet = {
             "pole_id": 2,
@@ -95,6 +119,7 @@ class TestMultiSensorFusionEngine:
         }
         alerts = fusion.evaluate_hazards(packet)
         alert_types = {a["alert_type"] for a in alerts}
-        assert "flood_submersion" in alert_types
-        assert "high_temperature" in alert_types
-        assert "high_humidity" in alert_types
+        assert "flood_submersion" not in alert_types
+        assert "high_temperature" not in alert_types
+        assert "high_humidity" not in alert_types
+        assert alerts == []

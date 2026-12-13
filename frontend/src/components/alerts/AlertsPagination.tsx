@@ -40,8 +40,8 @@ export const AlertsPagination: React.FC<AlertsPaginationProps> = ({
               alignItems: 'center',
               gap: '4px',
               padding: '5px 10px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
+              borderRadius: '8px',
+              border: '1px solid #d5dfeb',
               backgroundColor: '#ffffff',
               color: currentPage <= 1 ? '#94a3b8' : '#334155',
               fontSize: '11px',
@@ -65,8 +65,8 @@ export const AlertsPagination: React.FC<AlertsPaginationProps> = ({
               alignItems: 'center',
               gap: '4px',
               padding: '5px 10px',
-              borderRadius: '6px',
-              border: '1px solid #cbd5e1',
+              borderRadius: '8px',
+              border: '1px solid #d5dfeb',
               backgroundColor: '#ffffff',
               color: currentPage >= totalPages ? '#94a3b8' : '#334155',
               fontSize: '11px',
@@ -81,7 +81,7 @@ export const AlertsPagination: React.FC<AlertsPaginationProps> = ({
       </div>
 
       {/* Footer info notice */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '11px', color: '#64748b' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', backgroundColor: '#f5f8fc', borderRadius: '8px', border: '1px solid #e6edf5', fontSize: '11px', color: '#64748b' }}>
         <Info style={{ width: '14px', height: '14px', color: '#2563eb', flexShrink: 0 }} />
         <span>
           <strong>Air-gapped Compliance:</strong> Alerts persist in the local PostgreSQL database (<code>alerts</code> table) even if sensor readings normalize or power cycles. Alerts can only transition to <code>RESOLVED</code> by operator confirmation.

@@ -1,20 +1,31 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
-  Wifi,
-  WifiOff,
-  AlertTriangle,
-  Layers,
+  RadioTower,
+  MoreVertical,
   Clock,
-  ExternalLink,
+  Network,
+  Share2,
+  Activity,
   Zap,
+  Droplet,
+  RotateCcw,
   Waves,
-  Thermometer,
-  Wind,
-  Droplets,
-  ShieldCheck,
-  Radio
+  Radio,
+  BarChart3,
+  ArrowRight,
+  RefreshCw,
+  ExternalLink,
+  Maximize
 } from 'lucide-react';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
+import { FleetMapThumb } from './FleetMapThumb';
+import { useConnectionCheck } from './useConnectionCheck';
+
+export interface FleetAccent {
+  border: string;
+  soft: string;
+  wave: [string, string];
+}
 
 interface FleetNodeCardProps {
   id: PoleId;
@@ -22,44 +33,56 @@ interface FleetNodeCardProps {
   type: string;
   packet: TelemetryPacket | null;
   state?: PoleState;
+  isRoot: boolean;
+  accent: FleetAccent;
+  site: { lat: number; lng: number } | null;
   onSelectPole: (id: PoleId) => void;
+  onExpandMap: (id: PoleId) => void;
 }
 
-const renderSensorStatus = (val: number | boolean | null | undefined) => {
-  if (val === null || val === undefined) {
-    return (
-      <span style={{ fontSize: '11px', fontWeight: '500', color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#cbd5e1' }} />
-        Not Connected
-      </span>
-    );
-  }
+type Reading =
+  | { kind: 'value'; text: string }
+  | { kind: 'not_connected' }
+  | { kind: 'none' };
 
-  return (
-    <span
-      style={{
-        fontSize: '11px',
-        fontWeight: '600',
-        color: '#059669',
-        backgroundColor: '#ecfdf5',
-        padding: '2px 8px',
-        borderRadius: '4px',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '5px'
-      }}
-    >
-      <span
-        style={{
-          width: '6px',
-          height: '6px',
-          borderRadius: '50%',
-          backgroundColor: '#10b981'
-        }}
-      />
-      Connected
-    </span>
-  );
+type NumericField = 'voltage' | 'current_ma' | 'water_depth' | 'tilt_angle';
+
+const SCHEMA_KEY: Record<NumericField, string> = {
+  voltage: 'voltage',
+  current_ma: 'current',
+  water_depth: 'water_depth',
+  tilt_angle: 'tilt_angle'
+};
+
+const numeric = (pkt: TelemetryPacket | null, field: NumericField, format: (v: number) => string): Reading => {
+  if (!pkt) return { kind: 'none' };
+  if (pkt.sensors?.[SCHEMA_KEY[field]]?.status === 'NOT_CONNECTED') return { kind: 'not_connected' };
+  const v = pkt[field];
+  return typeof v === 'number' && Number.isFinite(v) ? { kind: 'value', text: format(v) } : { kind: 'not_connected' };
+};
+
+const tiltSwitch = (pkt: TelemetryPacket | null): Reading => {
+  if (!pkt) return { kind: 'none' };
+  if (pkt.is_upright === null || pkt.is_upright === undefined) return { kind: 'not_connected' };
+  return { kind: 'value', text: pkt.is_upright ? 'Upright' : 'Tilted' };
+};
+
+const relativeAge = (seconds: number) => {
+  if (seconds < 10) return 'Just now';
+  if (seconds < 60) return `${seconds} s ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  return `${Math.floor(seconds / 86400)} d ago`;
+};
+
+/** Re-renders on an interval so relative times stay honest without new packets. */
+const useNow = (intervalMs: number) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
+  return now;
 };
 
 export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
@@ -68,254 +91,235 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
   type,
   packet,
   state,
-  onSelectPole
+  isRoot,
+  accent,
+  site,
+  onSelectPole,
+  onExpandMap
 }) => {
-  const isDown = state?.isDown || packet?.is_upright === false;
-  const isOffline = state?.isOffline;
+  const now = useNow(5000);
+  const online = Boolean(packet) && state?.isOffline === false;
+  const isDown = Boolean(state?.isDown || packet?.is_upright === false);
+  const ageSeconds = packet ? Math.max(0, Math.round(now / 1000 - packet.timestamp)) : null;
+  const { checking, report, run } = useConnectionCheck(id, state?.secondsSince ?? ageSeconds, Boolean(packet));
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const gradientId = useId();
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const badge = isDown && packet
+    ? { cls: 'is-hazard', text: 'TILTED' }
+    : online
+      ? { cls: 'is-online', text: 'ONLINE' }
+      : { cls: 'is-offline', text: 'OFFLINE' };
+
+  const lastSeen = packet && ageSeconds !== null ? relativeAge(ageSeconds) : 'Waiting for data...';
+  const lastSeenTitle = packet ? new Date(packet.timestamp * 1000).toLocaleString() : 'No packet received from this pole yet';
+  const meshNodeId = packet?.mesh_node_id !== undefined && packet?.mesh_node_id !== null ? String(packet.mesh_node_id) : '--';
+
+  const rows: { key: string; label: string; icon: React.ReactNode; reading: Reading }[] = [
+    { key: 'voltage', label: 'Water Probe Voltage', icon: <Zap size={19} color="#f59e0b" fill="#fcd34d" />, reading: numeric(packet, 'voltage', (v) => `${v.toFixed(2)} V`) },
+    { key: 'current', label: 'Current', icon: <Droplet size={19} color="#2563eb" fill="#3b82f6" />, reading: numeric(packet, 'current_ma', (v) => `${v.toFixed(3)} A`) },
+    { key: 'tilt', label: 'Tilt Sensor', icon: <RotateCcw size={19} color="#14b8a6" strokeWidth={2.4} />, reading: tiltSwitch(packet) },
+    { key: 'depth', label: 'Water Depth Sensor', icon: <Waves size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'water_depth', (v) => `${v.toFixed(1)} cm`) },
+    { key: 'imu', label: 'IMU Tilt Angle (MPU6050)', icon: <Radio size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'tilt_angle', (v) => `${v.toFixed(1)}°`) }
+  ];
+
+  const rawScore = packet?.anomaly_score;
+  const score = typeof rawScore === 'number' && Number.isFinite(rawScore) ? rawScore : null;
+
+  const valueClass = (r: Reading) => (r.kind === 'none' ? 'is-none' : r.kind === 'not_connected' ? 'is-nc' : online ? '' : 'is-stale');
+  const dotClass = (r: Reading) => (r.kind !== 'value' ? (r.kind === 'none' ? '' : 'is-off') : online ? 'is-live' : 'is-stale');
+
+  const action = !online
+    ? { cls: 'is-outline', label: 'Check Connection', icon: <RefreshCw size={18} className={checking ? 'nk-fleet-spin' : undefined} />, onClick: run }
+    : isRoot
+      ? { cls: 'is-navy', label: 'View Live Data', icon: <BarChart3 size={18} />, onClick: () => onSelectPole(id) }
+      : { cls: 'is-soft', label: 'View Detailed Analytics', icon: <BarChart3 size={18} />, onClick: () => onSelectPole(id) };
+
+  const style = { '--accent': accent.border, '--accent-soft': accent.soft } as React.CSSProperties;
 
   return (
-    <div
-      style={{
-        backgroundColor: '#ffffff',
-        border: isDown ? '2px solid #ef4444' : isOffline ? '1px solid #fde68a' : '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        boxShadow: isDown ? '0 4px 12px rgba(239, 68, 68, 0.15)' : '0 1px 3px rgba(0,0,0,0.05)'
-      }}
-    >
-      {/* Header: Name, Status Badge, View Graphs Button */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
+    <article className={`nk-fleet-card${isDown && packet ? ' is-hazard' : ''}`} style={style} aria-label={`${name}, ${badge.text.toLowerCase()}`}>
+      <svg className="nk-fleet-card__wave" viewBox="0 0 400 96" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={accent.wave[0]} stopOpacity="0.05" />
+            <stop offset="1" stopColor={accent.wave[1]} stopOpacity="0.5" />
+          </linearGradient>
+        </defs>
+        <path d="M0 52 C 70 24, 150 70, 230 44 S 350 18, 400 40 L 400 96 L 0 96 Z" fill={`url(#${gradientId})`} />
+        <path d="M0 70 C 90 50, 170 88, 260 64 S 360 56, 400 66 L 400 96 L 0 96 Z" fill={accent.wave[1]} fillOpacity="0.22" />
+      </svg>
+
+      <header className="nk-fleet-card__head">
+        <span className="nk-fleet-card__avatar">
+          <RadioTower size={28} strokeWidth={2.2} />
+        </span>
+        <div className="nk-fleet-card__title">
+          <div className="nk-fleet-card__title-row">
+            <h3 title={name}>{name}</h3>
+            <span className={`nk-fleet-badge ${badge.cls}`}>
+              <i />
+              {badge.text}
+            </span>
+          </div>
+          <p>{type}</p>
+        </div>
+        <div className="nk-fleet-menu" ref={menuRef}>
+          <button
+            type="button"
+            className="nk-fleet-menu__btn"
+            aria-label={`Actions for ${name}`}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <MoreVertical size={18} />
+          </button>
+          {menuOpen && (
+            <div className="nk-fleet-menu__list" role="menu" id={menuId}>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onSelectPole(id);
+                }}
+              >
+                <ExternalLink size={16} /> Open dashboard graphs
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  void run();
+                }}
+              >
+                <RefreshCw size={16} /> Check connection
+              </button>
+              {site && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onExpandMap(id);
+                  }}
+                >
+                  <Maximize size={16} /> Expand site map
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {site && <FleetMapThumb poleId={id} lat={site.lat} lng={site.lng} online={online} onExpand={() => onExpandMap(id)} />}
+
+      <div className="nk-fleet-meta">
+        <div title={lastSeenTitle}>
+          <Clock size={18} />
+          <div>
+            <span>Last Seen</span>
+            <strong>{lastSeen}</strong>
+          </div>
+        </div>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a' }}>{name}</h3>
-            {isDown ? (
+          <Share2 size={18} />
+          <div>
+            <span>Pole ID</span>
+            <strong>#{packet?.pole_id ?? id}</strong>
+          </div>
+        </div>
+        <div title={packet ? 'painlessMesh node ID reported by the pole' : 'Reported with the first packet'}>
+          <Network size={18} />
+          <div>
+            <span>Mesh Node ID</span>
+            <strong>{meshNodeId}</strong>
+          </div>
+        </div>
+      </div>
+
+      <section className="nk-fleet-sensors" aria-label="Sensors connectivity">
+        <div className="nk-fleet-sensors__head">
+          <h4>
+            <Activity size={22} strokeWidth={2.4} /> Sensors Connectivity
+          </h4>
+          <span className={`nk-fleet-state ${online ? 'is-active' : 'is-inactive'}`}>
+            <i />
+            {online ? 'Active' : 'Inactive'}
+          </span>
+        </div>
+        <ul>
+          {rows.map((r) => (
+            <li key={r.key}>
+              {r.icon}
+              <span className="nk-fleet-sensors__label">{r.label}</span>
               <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  color: '#dc2626',
-                  backgroundColor: '#fee2e2',
-                  padding: '2px 8px',
-                  borderRadius: '9999px'
-                }}
+                className={`nk-fleet-sensors__value ${valueClass(r.reading)}`}
+                title={r.reading.kind === 'value' && !online ? 'Last known value: pole is offline' : undefined}
               >
-                <AlertTriangle style={{ width: '12px', height: '12px' }} />
-                POLE TILTED
+                {r.reading.kind === 'value' ? r.reading.text : r.reading.kind === 'not_connected' ? 'Not Connected' : '--'}
               </span>
-            ) : isOffline ? (
+              <span className={`nk-fleet-dot ${dotClass(r.reading)}`} aria-hidden="true" />
+            </li>
+          ))}
+          <li>
+            <BarChart3 size={19} color="#db2777" strokeWidth={2.6} />
+            <span className="nk-fleet-sensors__label">ML Anomaly Score</span>
+            {score !== null ? (
               <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  color: '#b45309',
-                  backgroundColor: '#fef3c7',
-                  padding: '2px 8px',
-                  borderRadius: '9999px'
-                }}
+                className={`nk-fleet-ml ${!online ? 'is-stale' : packet?.is_ml_anomaly ? 'is-anomaly' : 'is-normal'}`}
+                title={`Isolation Forest risk ${score.toFixed(3)}${online ? '' : ' (last known)'}`}
               >
-                <WifiOff style={{ width: '12px', height: '12px' }} />
-                OFFLINE
+                {packet?.is_ml_anomaly ? 'Anomaly' : 'Normal'} · {score.toFixed(2)}
               </span>
             ) : (
-              <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  color: '#059669',
-                  backgroundColor: '#ecfdf5',
-                  padding: '2px 8px',
-                  borderRadius: '9999px'
-                }}
-              >
-                <Wifi style={{ width: '12px', height: '12px' }} />
-                ONLINE
-              </span>
+              <span className="nk-fleet-sensors__value is-none">--</span>
             )}
-          </div>
-          <div style={{ fontSize: '12px', color: '#64748b', marginTop: '3px', minHeight: '34px' }}>{type}</div>
-        </div>
+            <span className={`nk-fleet-dot ${score !== null ? (online ? 'is-live' : 'is-stale') : ''}`} aria-hidden="true" />
+          </li>
+        </ul>
+      </section>
 
-        <button
-          onClick={() => onSelectPole(id)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '6px 12px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#eff6ff',
-            color: '#2563eb',
-            fontSize: '12px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            whiteSpace: 'nowrap'
-          }}
-        >
-          Dashboard Graphs
-          <ExternalLink style={{ width: '12px', height: '12px' }} />
+      <div className="nk-fleet-card__foot">
+        {report && (
+          <div className="nk-fleet-diag" role="status" aria-live="polite">
+            {report.lines.map((line) => (
+              <div key={line.text}>
+                <i className={line.level} />
+                <span>{line.text}</span>
+              </div>
+            ))}
+            <small>Checked {report.checkedAt.toLocaleTimeString()}</small>
+          </div>
+        )}
+        <button type="button" className={`nk-fleet-action ${action.cls}`} onClick={() => void action.onClick()} disabled={checking && !online}>
+          {action.icon}
+          {checking && !online ? 'Checking…' : action.label}
+          {online && <ArrowRight size={18} />}
         </button>
       </div>
-
-      {/* Heartbeat & Node Metadata Row */}
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          padding: '10px 12px',
-          backgroundColor: '#f8fafc',
-          borderRadius: '6px',
-          fontSize: '12px'
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#64748b' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Clock style={{ width: '14px', height: '14px', color: '#2563eb' }} />
-            Last Seen:
-          </span>
-          <strong style={{ color: '#0f172a' }}>
-            {packet ? new Date(packet.timestamp * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Waiting for packet...'}
-          </strong>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#64748b' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Layers style={{ width: '14px', height: '14px', color: '#2563eb' }} />
-            Pole ID:
-          </span>
-          <strong style={{ color: '#0f172a' }}>
-            #{packet?.pole_id ?? id}
-          </strong>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#64748b' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Radio style={{ width: '14px', height: '14px', color: '#2563eb' }} />
-            Mesh Node ID:
-          </span>
-          <strong style={{ color: '#0f172a' }}>
-            {packet?.mesh_node_id !== undefined && packet?.mesh_node_id !== null
-              ? String(packet.mesh_node_id).padStart(2, '0')
-              : String(id).padStart(2, '0')}
-          </strong>
-        </div>
-      </div>
-
-      {/* Real-time Telemetry Sensor Connectivity Table */}
-      <div>
-        <div
-          style={{
-            fontSize: '12px',
-            fontWeight: '700',
-            color: '#334155',
-            marginBottom: '8px',
-            display: 'flex',
-            justifyContent: 'space-between'
-          }}
-        >
-          <span>Sensors Connectivity</span>
-          <span style={{ fontSize: '11px', fontWeight: '500', color: '#64748b' }}>
-            {packet ? 'Node Active' : 'Node Inactive'}
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            border: '1px solid #f1f5f9',
-            borderRadius: '6px',
-            padding: '8px',
-            backgroundColor: '#fafbfc'
-          }}
-        >
-          {/* 1. Water Voltage */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Zap style={{ width: '14px', height: '14px', color: '#d97706' }} />
-              Water Probe Voltage
-            </span>
-            {renderSensorStatus(packet?.voltage)}
-          </div>
-
-          {/* 2. Current */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Zap style={{ width: '14px', height: '14px', color: '#7c3aed' }} />
-              Current
-            </span>
-            {renderSensorStatus(packet?.current_ma)}
-          </div>
-
-          {/* 3. Upright / Tilt Status */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <ShieldCheck style={{ width: '14px', height: '14px', color: '#059669' }} />
-              Tilt Sensor
-            </span>
-            {renderSensorStatus(packet?.is_upright)}
-          </div>
-
-          {/* 4. Water Depth */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Waves style={{ width: '14px', height: '14px', color: '#0284c7' }} />
-              Water Depth Sensor
-            </span>
-            {renderSensorStatus(packet?.water_depth)}
-          </div>
-
-          {/* 5. Temperature */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Thermometer style={{ width: '14px', height: '14px', color: '#2563eb' }} />
-              Temperature Sensor
-            </span>
-            {renderSensorStatus(packet?.temperature)}
-          </div>
-
-          {/* 6. Humidity */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Droplets style={{ width: '14px', height: '14px', color: '#059669' }} />
-              Humidity Sensor
-            </span>
-            {renderSensorStatus(packet?.humidity)}
-          </div>
-
-          {/* 7. 6-Axis IMU Tilt Angle */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Wind style={{ width: '14px', height: '14px', color: '#8b5cf6' }} />
-              IMU Tilt Angle (MPU6050)
-            </span>
-            {renderSensorStatus(packet?.tilt_angle)}
-          </div>
-
-          {/* 8. Isolation Forest ML Anomaly */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#475569' }}>
-              <Wind style={{ width: '14px', height: '14px', color: '#dc2626' }} />
-              ML Anomaly Score
-            </span>
-            {renderSensorStatus(packet?.anomaly_score)}
-          </div>
-        </div>
-      </div>
-    </div>
+    </article>
   );
 };

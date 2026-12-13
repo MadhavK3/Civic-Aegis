@@ -101,7 +101,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
 
   // Node frame ingestion distribution
   const nodeSampleDistribution = useMemo(() => {
-    const colors: Record<number, string> = { 1: '#2563eb', 2: '#0284c7', 3: '#059669' };
+    const colors: Record<number, string> = { 1: '#2563eb', 2: '#2563eb', 3: '#059669' };
     return [1, 2, 3].map((pId) => ({
       name: `Pole ${pId}`,
       samples: statsData[pId]?.sample_count || 0,
@@ -115,7 +115,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
       name: `Pole ${pId}`,
       voltage: statsData[pId]?.voltage?.avg ?? null,
       power: statsData[pId]?.power?.avg ?? null,
-      temp: statsData[pId]?.temperature?.avg ?? null,
       water: statsData[pId]?.water_depth?.avg ?? null
     }));
   }, [statsData]);
@@ -151,10 +150,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
         id="printable-report-sheet"
         style={{
           backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderRadius: '8px',
+          border: '1px solid #e6edf5',
+          borderRadius: '14px',
           padding: '32px 36px',
-          boxShadow: '0 1px 3px 0 rgba(0,0,0,0.05)',
+          boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
           display: 'flex',
           flexDirection: 'column',
           gap: '24px'
@@ -189,9 +188,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
         />
 
         {/* Audit Sign-Off Section */}
-        <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '18px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
+        <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '18px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
           <div>
-            <strong>Automated Audit Signature:</strong> CIVIC-AEGIS Mesh Engine Core v2.4
+            <strong>Automated Audit Signature:</strong> NIRIKSHA Mesh Engine Core v2.4
           </div>
           <div>
             <strong>Compliance Standard:</strong> ISO/IEC 30141 Air-Gapped IoT Standard

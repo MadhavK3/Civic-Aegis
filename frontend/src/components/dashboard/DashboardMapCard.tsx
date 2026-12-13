@@ -38,7 +38,7 @@ export const DashboardMapCard: React.FC<DashboardMapCardProps> = ({
       return { label: 'VOLTAGE SURGE', color: '#dc2626', bg: '#fef2f2', border: '#fca5a5' };
     }
     if ((pkt?.water_depth || 0) > 100) {
-      return { label: 'FLOOD INUNDATION', color: '#d97706', bg: '#fffbeb', border: '#fde68a' };
+      return { label: 'FLOOD INUNDATION', color: '#b45309', bg: '#fffbeb', border: '#fde68a' };
     }
     if (st?.isOffline) {
       return { label: 'OFFLINE', color: '#b45309', bg: '#fffbeb', border: '#fde68a' };
@@ -56,25 +56,25 @@ export const DashboardMapCard: React.FC<DashboardMapCardProps> = ({
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
         width: '100%',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
       {/* Header bar */}
       <div
         style={{
           padding: '10px 14px',
-          borderBottom: '1px solid #e2e8f0',
+          borderBottom: '1px solid #f1f5f9',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: '#fafafa',
+          backgroundColor: '#f5f8fc',
           flexShrink: 0
         }}
       >
@@ -84,7 +84,7 @@ export const DashboardMapCard: React.FC<DashboardMapCardProps> = ({
               backgroundColor: '#eff6ff',
               color: '#2563eb',
               padding: '5px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               display: 'flex',
               alignItems: 'center'
             }}
@@ -105,8 +105,8 @@ export const DashboardMapCard: React.FC<DashboardMapCardProps> = ({
           {activeHazardCount > 0 ? (
             <span
               style={{
-                backgroundColor: '#fee2e2',
-                color: '#b91c1c',
+                backgroundColor: '#fef2f2',
+                color: '#dc2626',
                 fontSize: '10px',
                 fontWeight: '700',
                 padding: '2px 6px',
@@ -142,7 +142,7 @@ export const DashboardMapCard: React.FC<DashboardMapCardProps> = ({
               gap: '4px',
               padding: '5px 10px',
               borderRadius: '5px',
-              backgroundColor: '#2563eb',
+              backgroundColor: '#0f2c4f',
               color: '#ffffff',
               fontSize: '11px',
               fontWeight: '600',
@@ -158,7 +158,7 @@ export const DashboardMapCard: React.FC<DashboardMapCardProps> = ({
       </div>
 
       {/* Embedded Vector Canvas */}
-      <div style={{ flex: 1, minHeight: '260px', width: '100%', position: 'relative', backgroundColor: '#f8fafc' }}>
+      <div style={{ flex: 1, minHeight: '260px', width: '100%', position: 'relative', backgroundColor: '#f5f8fc' }}>
         <MapSvgCanvas
           showGrid={true}
           showCoverage={true}

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import type { PortInfo } from '../../types/telemetry';
-import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { TelemetrySourceCard } from '../settings/TelemetrySourceCard';
 import { VoltageFloodThresholdCard } from '../settings/VoltageFloodThresholdCard';
 import { OllamaConfigCard } from '../settings/OllamaConfigCard';
@@ -15,8 +14,6 @@ interface SettingsViewProps {
   onResetData: () => void;
   audioMuted?: boolean;
   onToggleMute?: () => void;
-  envThresholds?: EnvironmentThresholdConfig;
-  onUpdateEnvThresholds?: (thresholds: EnvironmentThresholdConfig) => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -24,14 +21,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ports,
   onConfigUpdate,
   onScanPorts,
-  onResetData,
-  envThresholds: initialEnvThresholds = DEFAULT_ENVIRONMENT_THRESHOLDS,
-  onUpdateEnvThresholds
+  onResetData
 }) => {
-  const [voltageLimit, setVoltageLimit] = useState<number>(5.0);
-  const [floodThreshold, setFloodThreshold] = useState<number>(10.0);
-  const [tempThreshold, setTempThreshold] = useState<number>(initialEnvThresholds.temp ?? DEFAULT_ENVIRONMENT_THRESHOLDS.temp);
-  const [humidityThreshold, setHumidityThreshold] = useState<number>(initialEnvThresholds.humidity ?? DEFAULT_ENVIRONMENT_THRESHOLDS.humidity);
+  const [pole1SiteThreshold, setPole1SiteThreshold] = useState<string>('');
+  const [pole2SiteThreshold, setPole2SiteThreshold] = useState<string>('');
   const [baudRate, setBaudRate] = useState<string>('115200');
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
 
@@ -114,6 +107,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (cfg.model) setOllamaModel(cfg.model);
       })
       .catch(() => {});
+
+    fetch('http://127.0.0.1:8000/api/forecast/thresholds')
+      .then((res) => res.json())
+      .then((cfg) => {
+        const map = cfg?.pole_thresholds_cm || {};
+        if (map['1'] != null) setPole1SiteThreshold(String(map['1']));
+        if (map['2'] != null) setPole2SiteThreshold(String(map['2']));
+      })
+      .catch(() => {});
   }, []);
 
   const handleSaveDbCredentials = async (e: React.FormEvent) => {
@@ -173,15 +175,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleSaveThresholds = () => {
-    if (onUpdateEnvThresholds) {
-      onUpdateEnvThresholds({
-        temp: tempThreshold,
-        humidity: humidityThreshold
-      });
+  const handleSaveThresholds = async () => {
+    const parseVal = (raw: string) => {
+      const t = raw.trim();
+      if (!t) return null;
+      const n = Number(t);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    try {
+      await Promise.all([
+        fetch('http://127.0.0.1:8000/api/forecast/thresholds', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pole_id: 1, warning_threshold_cm: parseVal(pole1SiteThreshold) })
+        }),
+        fetch('http://127.0.0.1:8000/api/forecast/thresholds', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pole_id: 2, warning_threshold_cm: parseVal(pole2SiteThreshold) })
+        })
+      ]);
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 2500);
+    } catch {
+      // ignore if backend unavailable
     }
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2500);
   };
 
   return (
@@ -237,16 +255,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onSaveMqtt={handleSaveMqtt}
         />
 
-        {/* Card 2: Voltage, Flood & Environmental limits */}
+        {/* Card 2: FloodCast site escalation thresholds */}
         <VoltageFloodThresholdCard
-          voltageLimit={voltageLimit}
-          setVoltageLimit={setVoltageLimit}
-          floodThreshold={floodThreshold}
-          setFloodThreshold={setFloodThreshold}
-          tempThreshold={tempThreshold}
-          setTempThreshold={setTempThreshold}
-          humidityThreshold={humidityThreshold}
-          setHumidityThreshold={setHumidityThreshold}
+          pole1SiteThreshold={pole1SiteThreshold}
+          setPole1SiteThreshold={setPole1SiteThreshold}
+          pole2SiteThreshold={pole2SiteThreshold}
+          setPole2SiteThreshold={setPole2SiteThreshold}
           onApply={handleSaveThresholds}
         />
 

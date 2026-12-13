@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import type { PoleId, TelemetryPacket } from '../../types/telemetry';
 import { POLE_GEO_CONFIGS } from '../../constants/mapConfig';
+import { CityBackdrop } from './CityBackdrop';
 
 interface MapSvgCanvasProps {
   showGrid: boolean;
@@ -105,11 +106,11 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: '4px',
-          backgroundColor: 'rgba(255, 255, 255, 0.92)',
+          backgroundColor: 'rgba(255,255,255,0.92)',
           backdropFilter: 'blur(4px)',
           padding: '4px 6px',
           borderRadius: '8px',
-          border: '1px solid #cbd5e1',
+          border: '1px solid #d5dfeb',
           boxShadow: '0 2px 5px rgba(0,0,0,0.08)'
         }}
         onMouseDown={(e) => e.stopPropagation()}
@@ -125,7 +126,7 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             width: '28px',
             height: '28px',
             borderRadius: '5px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #e6edf5',
             backgroundColor: '#ffffff',
             color: '#1e293b',
             cursor: 'pointer'
@@ -157,7 +158,7 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             width: '28px',
             height: '28px',
             borderRadius: '5px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #e6edf5',
             backgroundColor: '#ffffff',
             color: '#1e293b',
             cursor: 'pointer'
@@ -179,7 +180,7 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             width: '28px',
             height: '28px',
             borderRadius: '5px',
-            border: '1px solid #e2e8f0',
+            border: '1px solid #e6edf5',
             backgroundColor: '#ffffff',
             color: '#1e293b',
             cursor: 'pointer'
@@ -193,7 +194,7 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
         style={{
           width: '100%',
           height: '100%',
-          backgroundColor: '#f8fafc',
+          backgroundColor: '#f5f8fc',
           display: 'block'
         }}
         viewBox="0 0 1000 650"
@@ -205,19 +206,14 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
           </pattern>
         </defs>
 
-        {showGrid && <rect width="1000" height="650" fill="url(#gridPattern)" />}
-
         {/* Zoomed and Panned Canvas Content */}
         <g
           transform={`translate(${pan.x}, ${pan.y}) scale(${zoom})`}
           style={{ transformOrigin: '500px 325px', transition: isPanning ? 'none' : 'transform 0.15s ease-out' }}
         >
 
-      {/* Sector lines */}
-      <path d="M 50 480 Q 300 450 500 420 T 950 380" fill="none" stroke="#e2e8f0" strokeWidth="24" strokeLinecap="round" />
-      <path d="M 500 50 L 500 600" fill="none" stroke="#e2e8f0" strokeWidth="18" strokeLinecap="round" />
-      <text x="520" y="580" fill="#94a3b8" fontSize="12" fontWeight="600">CENTRAL AVENUE SECTOR</text>
-      <text x="120" y="470" fill="#94a3b8" fontSize="11" fontWeight="500">CANAL ROAD (FLOOD ZONE)</text>
+      <CityBackdrop />
+      {showGrid && <rect width="1000" height="650" fill="url(#gridPattern)" opacity="0.6" />}
 
       {/* Coverage rings */}
       {showCoverage && Object.values(POLE_GEO_CONFIGS).map((p) => {
@@ -254,9 +250,9 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
         const status = getNodeStatus(p.id as PoleId);
 
         // Detect specific hazard scenarios dynamically from live packet telemetry
-        const isVoltageHazard = (pkt?.voltage ?? 0.0) > 5.0;
-        const isThermalHazard = (pkt?.temperature ?? 0.0) > 45.0;
-        const isFloodHazard = (pkt?.water_depth ?? 0.0) > 100.0;
+        // Only Pole 1 carries the ZMPT101B stray-voltage probe; Pole 2 carries a PZEM-004T mains meter.
+        const isVoltageHazard = p.id === 1 && (pkt?.voltage ?? 0.0) > 5.0;
+        const isGridOvervoltage = p.id === 2 && (pkt?.voltage ?? 0.0) > 260.0;
         const isTiltHazard = pkt?.is_upright === false || status.label.includes('TILT');
         const isMlAnomaly = Boolean(pkt?.is_ml_anomaly);
 
@@ -270,44 +266,22 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
           textColor: string;
           pinStroke: string;
           pinBg: string;
-          radarType: 'voltage' | 'thermal' | 'flood' | 'tilt' | 'anomaly';
+          radarType: 'voltage' | 'tilt' | 'anomaly';
         } | null = null;
 
-        if (isVoltageHazard) {
+        if (isVoltageHazard || isGridOvervoltage) {
           hazardInfo = {
             pulseClass: 'map-electrocuted-pulse',
-            badgeText: `HIGH VOLTAGE (${pkt?.voltage?.toFixed(1) ?? '12.8'}V)`,
-            badgeWidth: 154,
+            badgeText: isGridOvervoltage
+              ? `GRID SURGE (${pkt?.voltage?.toFixed(1) ?? '—'}V)`
+              : `STRAY VOLTAGE (${pkt?.voltage?.toFixed(1) ?? '—'}V)`,
+            badgeWidth: 162,
             badgeBg: '#fef2f2',
             badgeBorder: '#ef4444',
-            textColor: '#b91c1c',
+            textColor: '#dc2626',
             pinStroke: '#dc2626',
-            pinBg: '#fee2e2',
+            pinBg: '#fef2f2',
             radarType: 'voltage'
-          };
-        } else if (isThermalHazard) {
-          hazardInfo = {
-            pulseClass: 'map-thermal-pulse',
-            badgeText: `HIGH TEMP (${pkt?.temperature?.toFixed(1) ?? '46.0'}C)`,
-            badgeWidth: 154,
-            badgeBg: '#fff7ed',
-            badgeBorder: '#f97316',
-            textColor: '#c2410c',
-            pinStroke: '#ea580c',
-            pinBg: '#ffedd5',
-            radarType: 'thermal'
-          };
-        } else if (isFloodHazard) {
-          hazardInfo = {
-            pulseClass: 'map-flood-pulse',
-            badgeText: `SEVERE FLOOD (${pkt?.water_depth?.toFixed(0) ?? '118'}cm)`,
-            badgeWidth: 156,
-            badgeBg: '#f0f9ff',
-            badgeBorder: '#0ea5e9',
-            textColor: '#0369a1',
-            pinStroke: '#0284c7',
-            pinBg: '#e0f2fe',
-            radarType: 'flood'
           };
         } else if (isTiltHazard) {
           hazardInfo = {
@@ -316,21 +290,21 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             badgeWidth: 172,
             badgeBg: '#fffbeb',
             badgeBorder: '#eab308',
-            textColor: '#a16207',
+            textColor: '#b45309',
             pinStroke: '#d97706',
-            pinBg: '#fef3c7',
+            pinBg: '#fffbeb',
             radarType: 'tilt'
           };
         } else if (isMlAnomaly) {
           hazardInfo = {
             pulseClass: 'map-anomaly-pulse',
-            badgeText: `ML ANOMALY (${pkt?.anomaly_score?.toFixed(2) ?? '0.75'})`,
+            badgeText: `ML ANOMALY (${pkt?.anomaly_score?.toFixed(2) ?? '—'})`,
             badgeWidth: 156,
             badgeBg: '#faf5ff',
             badgeBorder: '#a855f7',
-            textColor: '#7e22ce',
-            pinStroke: '#9333ea',
-            pinBg: '#f3e8ff',
+            textColor: '#7c3aed',
+            pinStroke: '#7c3aed',
+            pinBg: '#faf5ff',
             radarType: 'anomaly'
           };
         }
@@ -351,30 +325,12 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
               </>
             )}
 
-            {/* Blinking Radar Wave for Thermal Warning */}
-            {hazardInfo && hazardInfo.radarType === 'thermal' && (
-              <>
-                <circle cx={cx} cy={cy} r="20" fill="#ea580c" fillOpacity="0.35" stroke="#f97316" className="map-thermal-blink" />
-                <circle cx={cx} cy={cy} r="34" fill="#f97316" fillOpacity="0.18" stroke="#ea580c" strokeWidth="2" strokeDasharray="4 3" />
-                <circle cx={cx} cy={cy} r="50" fill="none" stroke="#ea580c" strokeWidth="1.5" strokeDasharray="3 3" strokeOpacity="0.8" />
-              </>
-            )}
-
-            {/* Blinking Waves for Flood Inundation */}
-            {hazardInfo && hazardInfo.radarType === 'flood' && (
-              <>
-                <circle cx={cx} cy={cy} r="20" fill="#0284c7" fillOpacity="0.35" stroke="#0ea5e9" className="map-flood-blink" />
-                <circle cx={cx} cy={cy} r="36" fill="#38bdf8" fillOpacity="0.18" stroke="#0284c7" strokeWidth="2" strokeDasharray="6 3" />
-                <circle cx={cx} cy={cy} r="52" fill="none" stroke="#0ea5e9" strokeWidth="1.5" strokeDasharray="4 4" strokeOpacity="0.8" />
-              </>
-            )}
-
             {/* Blinking Warning Ring for Structural Tilt */}
             {hazardInfo && hazardInfo.radarType === 'tilt' && (
               <>
                 <circle cx={cx} cy={cy} r="20" fill="#eab308" fillOpacity="0.35" stroke="#d97706" className="map-tilt-blink" />
-                <circle cx={cx} cy={cy} r="34" fill="#fbbf24" fillOpacity="0.18" stroke="#d97706" strokeWidth="2" strokeDasharray="4 4" />
-                <circle cx={cx} cy={cy} r="48" fill="none" stroke="#b45309" strokeWidth="1.5" strokeDasharray="4 4" strokeOpacity="0.8" />
+                <circle cx={cx} cy={cy} r="34" fill="#d97706" fillOpacity="0.18" stroke="#d97706" strokeWidth="2" strokeDasharray="4 4" />
+                <circle cx={cx} cy={cy} r="48" fill="none" stroke="#d97706" strokeWidth="1.5" strokeDasharray="4 4" strokeOpacity="0.8" />
               </>
             )}
 
@@ -382,8 +338,8 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
             {hazardInfo && hazardInfo.radarType === 'anomaly' && (
               <>
                 <circle cx={cx} cy={cy} r="20" fill="#7c3aed" fillOpacity="0.35" stroke="#a855f7" className="map-anomaly-blink" />
-                <circle cx={cx} cy={cy} r="34" fill="#c084fc" fillOpacity="0.18" stroke="#7c3aed" strokeWidth="2" strokeDasharray="4 3" />
-                <circle cx={cx} cy={cy} r="50" fill="none" stroke="#9333ea" strokeWidth="1.5" strokeDasharray="3 3" strokeOpacity="0.8" />
+                <circle cx={cx} cy={cy} r="34" fill="#7c3aed" fillOpacity="0.18" stroke="#7c3aed" strokeWidth="2" strokeDasharray="4 3" />
+                <circle cx={cx} cy={cy} r="50" fill="none" stroke="#7c3aed" strokeWidth="1.5" strokeDasharray="3 3" strokeOpacity="0.8" />
               </>
             )}
 
@@ -450,7 +406,7 @@ export const MapSvgCanvas: React.FC<MapSvgCanvasProps> = ({
                 height="24"
                 rx="6"
                 fill={hazardInfo ? hazardInfo.badgeBg : '#ffffff'}
-                stroke={hazardInfo ? hazardInfo.badgeBorder : '#cbd5e1'}
+                stroke={hazardInfo ? hazardInfo.badgeBorder : '#d5dfeb'}
                 strokeWidth={hazardInfo ? '2' : '1'}
               />
               <text

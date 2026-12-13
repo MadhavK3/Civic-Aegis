@@ -18,15 +18,15 @@ export const AlertsStatusHeader: React.FC<AlertsStatusHeaderProps> = ({
   return (
     <div style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e2e8f0',
-      borderRadius: '8px',
+      border: '1px solid #e6edf5',
+      borderRadius: '14px',
       padding: '12px 18px',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
       flexWrap: 'wrap',
       gap: '12px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <span style={{ fontSize: '13px', fontWeight: '700', color: '#1e293b' }}>
@@ -40,9 +40,9 @@ export const AlertsStatusHeader: React.FC<AlertsStatusHeaderProps> = ({
             fontWeight: '700',
             padding: '3px 10px',
             borderRadius: '9999px',
-            backgroundColor: '#fff1f2',
+            backgroundColor: '#fef2f2',
             color: '#e11d48',
-            border: '1px solid #fecdd3',
+            border: '1px solid #fca5a5',
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px'
@@ -52,7 +52,7 @@ export const AlertsStatusHeader: React.FC<AlertsStatusHeaderProps> = ({
               height: '7px',
               borderRadius: '50%',
               backgroundColor: '#e11d48',
-              boxShadow: '0 0 0 2px #ffe4e6'
+              boxShadow: '0 0 0 2px rgba(239,68,68,0.14)'
             }} />
             <AlertTriangle style={{ width: '12px', height: '12px' }} />
             {liveHazardsCount} Live Hazard{liveHazardsCount !== 1 ? 's' : ''} (Active Now)
@@ -66,7 +66,7 @@ export const AlertsStatusHeader: React.FC<AlertsStatusHeaderProps> = ({
             fontWeight: '700',
             padding: '3px 10px',
             borderRadius: '9999px',
-            backgroundColor: '#fee2e2',
+            backgroundColor: '#fef2f2',
             color: '#dc2626',
             border: '1px solid #fca5a5'
           }}>
@@ -99,14 +99,14 @@ export const AlertsStatusHeader: React.FC<AlertsStatusHeaderProps> = ({
             alignItems: 'center',
             gap: '6px',
             padding: '7px 13px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             fontSize: '12.5px',
             fontWeight: '600',
             cursor: 'pointer',
             border: '1px solid',
             backgroundColor: audioMuted ? '#fef2f2' : '#eff6ff',
             color: audioMuted ? '#dc2626' : '#2563eb',
-            borderColor: audioMuted ? '#fecaca' : '#bfdbfe',
+            borderColor: audioMuted ? '#fca5a5' : '#bfdbfe',
             transition: 'all 0.15s ease'
           }}
         >

@@ -22,8 +22,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
   audioMuted,
   onToggleMute,
   latestPole1,
-  latestPole2,
-  latestPole3,
+  latestPole2: _latestPole2,
+  latestPole3: _latestPole3,
   onNavigateToLocation
 }) => {
   if (!isVoltageEmergency || voltageAlertDismissed) {
@@ -46,11 +46,9 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
     }
   };
 
-  // Filter exclusively for poles that are actively showing high voltage (i.e. electrocuted > 5.0V)
+  // Only Pole 1 carries the ZMPT101B stray-voltage probe; Pole 2 measures mains grid voltage via PZEM-004T.
   const allPolePackets = [
-    { id: 1 as const, pkt: latestPole1 },
-    { id: 2 as const, pkt: latestPole2 },
-    { id: 3 as const, pkt: latestPole3 }
+    { id: 1 as const, pkt: latestPole1 }
   ];
 
   const electrocutedPoles = allPolePackets.filter((item) => (item.pkt?.voltage ?? 0.0) > 5.0);
@@ -109,7 +107,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            borderBottom: '2px solid #b91c1c'
+            borderBottom: '2px solid #dc2626'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{
@@ -156,7 +154,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                 color: '#ffffff',
                 cursor: 'pointer',
                 padding: '6px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
                 transition: 'background-color 0.15s'
@@ -168,7 +166,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
           </div>
 
           {/* Modal Body */}
-          <div style={{ padding: '20px 24px', backgroundColor: '#fcfcfc', maxHeight: '82vh', overflowY: 'auto' }}>
+          <div style={{ padding: '20px 24px', backgroundColor: '#f5f8fc', maxHeight: '82vh', overflowY: 'auto' }}>
             
             {/* Individual Pole SOS Cards with Tilt, Voltage, Water Depth, Location, Ref ID */}
             <div style={{ marginBottom: '14px' }}>
@@ -193,7 +191,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                     <div
                       key={id}
                       style={{
-                        border: isAnyHazardOnPole ? '2px solid #ef4444' : '1px solid #e2e8f0',
+                        border: isAnyHazardOnPole ? '2px solid #ef4444' : '1px solid #e6edf5',
                         backgroundColor: isAnyHazardOnPole ? '#fffbfb' : '#ffffff',
                         borderRadius: '10px',
                         padding: '16px 18px',
@@ -208,7 +206,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                               {poleCatalogItem?.name || `Pole ${id}`}
                             </span>
                             <span style={{
-                              backgroundColor: '#e0e7ff',
+                              backgroundColor: '#eff6ff',
                               color: '#3730a3',
                               fontSize: '11px',
                               fontWeight: '700',
@@ -220,8 +218,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                             </span>
                             {isAnyHazardOnPole && (
                               <span style={{
-                                backgroundColor: '#fee2e2',
-                                color: '#b91c1c',
+                                backgroundColor: '#fef2f2',
+                                color: '#dc2626',
                                 border: '1px solid #fca5a5',
                                 fontSize: '10px',
                                 fontWeight: '800',
@@ -248,8 +246,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                         
                         {/* 1. BIG Voltage Box */}
                         <div style={{
-                          backgroundColor: isVoltageHazard ? '#fef2f2' : '#f8fafc',
-                          border: `2px solid ${isVoltageHazard ? '#ef4444' : '#cbd5e1'}`,
+                          backgroundColor: isVoltageHazard ? '#fef2f2' : '#f5f8fc',
+                          border: `2px solid ${isVoltageHazard ? '#ef4444' : '#d5dfeb'}`,
                           borderRadius: '10px',
                           padding: '16px 20px',
                           display: 'flex',
@@ -257,19 +255,19 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                           justifyContent: 'space-between',
                           boxShadow: isVoltageHazard ? '0 4px 14px rgba(220, 38, 38, 0.18)' : 'none',
                           background: isVoltageHazard
-                            ? 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)'
-                            : '#f8fafc'
+                            ? 'linear-gradient(135deg, #fef2f2 0%, #fef2f2 100%)'
+                            : '#f5f8fc'
                         }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                             <div style={{
-                              backgroundColor: isVoltageHazard ? '#dc2626' : '#2563eb',
+                              backgroundColor: isVoltageHazard ? '#dc2626' : '#0f2c4f',
                               color: '#ffffff',
                               borderRadius: '10px',
                               padding: '10px',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
+                              boxShadow: '0 2px 6px rgba(0,0,0,0.138)'
                             }}>
                               <Zap style={{ width: '32px', height: '32px' }} />
                             </div>
@@ -278,12 +276,12 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                                 <span style={{
                                   fontSize: '13px',
                                   fontWeight: '800',
-                                  color: isVoltageHazard ? '#991b1b' : '#334155',
+                                  color: isVoltageHazard ? '#dc2626' : '#334155',
                                   letterSpacing: '0.04em',
                                   textTransform: 'uppercase',
                                   lineHeight: 1
                                 }}>
-                                  SURFACE VOLTAGE LEAKAGE DETECTED
+                                  SURFACE STRAY VOLTAGE LEAKAGE DETECTED (ZMPT101B)
                                 </span>
                                 {isVoltageHazard ? (
                                   <span style={{
@@ -323,8 +321,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <div style={{ fontSize: '11.5px', color: isVoltageHazard ? '#b91c1c' : '#64748b', marginTop: '3px' }}>
-                                Measured on grounding water probe terminals in surrounding basin
+                              <div style={{ fontSize: '11.5px', color: isVoltageHazard ? '#dc2626' : '#64748b', marginTop: '3px' }}>
+                                Measured on Pole 1 ZMPT101B leakage probe. Sub-threshold readings or PZEM grid voltage on other poles do not prove floodwater is safe.
                               </div>
                             </div>
                           </div>
@@ -343,21 +341,21 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                               alignItems: 'baseline',
                               gap: '4px',
                               lineHeight: 1,
-                              color: isVoltageHazard ? '#dc2626' : '#15803d',
+                              color: isVoltageHazard ? '#dc2626' : '#059669',
                               fontFamily: 'system-ui, -apple-system, sans-serif',
                               whiteSpace: 'nowrap'
                             }}>
                               <span style={{ fontSize: '38px', fontWeight: '900', letterSpacing: '-0.03em' }}>
                                 {v.toFixed(1)}
                               </span>
-                              <span style={{ fontSize: '22px', fontWeight: '800', color: isVoltageHazard ? '#dc2626' : '#15803d' }}>
+                              <span style={{ fontSize: '22px', fontWeight: '800', color: isVoltageHazard ? '#dc2626' : '#059669' }}>
                                 V
                               </span>
                             </div>
                             <div style={{
                               fontSize: '11px',
                               fontWeight: '800',
-                              color: isVoltageHazard ? '#991b1b' : '#15803d',
+                              color: isVoltageHazard ? '#dc2626' : '#059669',
                               marginTop: '6px',
                               textTransform: 'uppercase',
                               letterSpacing: '0.04em',
@@ -372,8 +370,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                           {/* Pole Tilt Status */}
                           <div style={{
-                            backgroundColor: isTiltHazard ? '#fee2e2' : '#f8fafc',
-                            border: `1.5px solid ${isTiltHazard ? '#f87171' : '#e2e8f0'}`,
+                            backgroundColor: isTiltHazard ? '#fef2f2' : '#f5f8fc',
+                            border: `1.5px solid ${isTiltHazard ? '#fca5a5' : '#e6edf5'}`,
                             borderRadius: '8px',
                             padding: '10px 14px',
                             display: 'flex',
@@ -387,7 +385,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                             <div style={{
                               fontSize: '14px',
                               fontWeight: '800',
-                              color: isTiltHazard ? '#b91c1c' : '#15803d'
+                              color: isTiltHazard ? '#dc2626' : '#059669'
                             }}>
                               {isTiltHazard ? '⚠️ TILTED / FALLEN HAZARD' : '✓ UPRIGHT & SECURED'}
                             </div>
@@ -398,8 +396,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
 
                           {/* Water Level Reading */}
                           <div style={{
-                            backgroundColor: isWaterDeep ? '#fee2e2' : '#f8fafc',
-                            border: `1.5px solid ${isWaterDeep ? '#f87171' : '#e2e8f0'}`,
+                            backgroundColor: isWaterDeep ? '#fef2f2' : '#f5f8fc',
+                            border: `1.5px solid ${isWaterDeep ? '#fca5a5' : '#e6edf5'}`,
                             borderRadius: '8px',
                             padding: '10px 14px',
                             display: 'flex',
@@ -407,17 +405,17 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                             gap: '3px'
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: '800', color: '#64748b' }}>
-                              <Droplets style={{ width: '14px', height: '14px', color: isWaterDeep ? '#dc2626' : '#0284c7' }} />
+                              <Droplets style={{ width: '14px', height: '14px', color: isWaterDeep ? '#dc2626' : '#2563eb' }} />
                               WATER SUBMERSION LEVEL
                             </div>
                             <div style={{
                               fontSize: '16px',
                               fontWeight: '900',
-                              color: !hasWaterSensor ? '#94a3b8' : isWaterDeep ? '#dc2626' : '#0284c7'
+                              color: !hasWaterSensor ? '#94a3b8' : isWaterDeep ? '#dc2626' : '#2563eb'
                             }}>
                               {hasWaterSensor ? `${waterDepth.toFixed(1)} cm` : 'N/A'}
                             </div>
-                            <span style={{ fontSize: '10.5px', fontWeight: '600', color: !hasWaterSensor ? '#64748b' : isWaterDeep ? '#b91c1c' : '#475569' }}>
+                            <span style={{ fontSize: '10.5px', fontWeight: '600', color: !hasWaterSensor ? '#64748b' : isWaterDeep ? '#dc2626' : '#475569' }}>
                               {!hasWaterSensor ? 'No water probe fitted' : isWaterDeep ? '⚠️ Severe Flood Level' : 'Low Inundation / Safe'}
                             </span>
                           </div>
@@ -436,7 +434,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
               justifyContent: 'space-between',
               alignItems: 'center',
               paddingTop: '16px',
-              borderTop: '1px solid #e2e8f0',
+              borderTop: '1px solid #f1f5f9',
               flexWrap: 'nowrap',
               gap: '12px'
             }}>
@@ -449,10 +447,10 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                     alignItems: 'center',
                     gap: '6px',
                     padding: '8px 12px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
                     fontWeight: '700',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid #d5dfeb',
                     backgroundColor: '#ffffff',
                     color: audioMuted ? '#dc2626' : '#334155',
                     cursor: 'pointer',
@@ -486,12 +484,12 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                     alignItems: 'center',
                     gap: '6px',
                     padding: '8px 12px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
                     fontWeight: '700',
                     border: '1px solid #2563eb',
                     backgroundColor: '#eff6ff',
-                    color: '#1d4ed8',
+                    color: '#2563eb',
                     cursor: 'pointer',
                     boxShadow: '0 1px 2px rgba(37, 99, 235, 0.1)',
                     transition: 'all 0.15s',
@@ -513,7 +511,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                     padding: '8px 18px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     fontSize: '12px',
                     fontWeight: '800',
                     border: 'none',

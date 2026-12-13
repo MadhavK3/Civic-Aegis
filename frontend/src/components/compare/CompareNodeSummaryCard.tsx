@@ -63,7 +63,7 @@ export const CompareNodeSummaryCard: React.FC<CompareNodeSummaryCardProps> = ({
               fontWeight: '600',
               backgroundColor: state?.isOffline ? '#fef2f2' : '#ecfdf5',
               color: state?.isOffline ? '#dc2626' : '#059669',
-              border: state?.isOffline ? '1px solid #fecaca' : '1px solid #a7f3d0'
+              border: state?.isOffline ? '1px solid #fca5a5' : '1px solid #a7f3d0'
             }}
           >
             <span
@@ -81,7 +81,7 @@ export const CompareNodeSummaryCard: React.FC<CompareNodeSummaryCardProps> = ({
           </div>
         </div>
       </div>
-      <div style={{ marginTop: '10px', fontSize: '11px', color: '#64748b', backgroundColor: '#f8fafc', padding: '6px 10px', borderRadius: '4px' }}>
+      <div style={{ marginTop: '10px', fontSize: '11px', color: '#64748b', backgroundColor: '#f5f8fc', padding: '6px 10px', borderRadius: '4px' }}>
         <strong>Sensors:</strong> {poleInfo.sensors}
       </div>
     </div>

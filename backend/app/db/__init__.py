@@ -27,6 +27,11 @@ from .alerts_repo import (
     resolve_all_alerts,
     clear_all_alerts,
 )
+from .forecasts_repo import (
+    ensure_forecasts_table,
+    record_forecast,
+    get_recent_forecasts,
+)
 
 __all__ = [
     "init_db",
@@ -50,4 +55,7 @@ __all__ = [
     "resolve_multiple_alerts",
     "resolve_all_alerts",
     "clear_all_alerts",
+    "ensure_forecasts_table",
+    "record_forecast",
+    "get_recent_forecasts",
 ]

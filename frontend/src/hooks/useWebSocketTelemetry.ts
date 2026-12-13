@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type { TelemetryPacket, PortInfo } from '../types/telemetry';
+import type { TelemetryPacket, PortInfo, PoleId, WebSocketFloodForecast } from '../types/telemetry';
 
 export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPacket[]>([]);
@@ -7,6 +7,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
   const [latestPole2, setLatestPole2] = useState<TelemetryPacket | null>(null);
   const [latestPole3, setLatestPole3] = useState<TelemetryPacket | null>(null);
   const [latestAny, setLatestAny] = useState<TelemetryPacket | null>(null);
+  const [latestForecastByPole, setLatestForecastByPole] = useState<Partial<Record<PoleId, WebSocketFloodForecast>>>({});
 
   const [ports, setPorts] = useState<PortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState<string>('');
@@ -90,6 +91,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
       setLatestPole2(null);
       setLatestPole3(null);
       setLatestAny(null);
+      setLatestForecastByPole({});
     } catch (err) {
       console.error('Telemetry reset failed', err);
     }
@@ -130,6 +132,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
             setLatestPole2(null);
             setLatestPole3(null);
             setLatestAny(null);
+            setLatestForecastByPole({});
             return;
           }
 
@@ -140,6 +143,14 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
             if (packet.pole_id === 1) setLatestPole1(packet);
             else if (packet.pole_id === 2) setLatestPole2(packet);
             else if (packet.pole_id === 3) setLatestPole3(packet);
+
+            if (packet.flood_forecast && (packet.pole_id === 1 || packet.pole_id === 2 || packet.pole_id === 3)) {
+              const pid = packet.pole_id as PoleId;
+              setLatestForecastByPole((prev) => ({
+                ...prev,
+                [pid]: packet.flood_forecast as WebSocketFloodForecast
+              }));
+            }
 
             historyRef.current = [...historyRef.current, packet].slice(-90);
             window.requestAnimationFrame(() => {
@@ -174,6 +185,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
     latestPole2,
     latestPole3,
     latestAny,
+    latestForecastByPole,
     ports,
     selectedPort,
     serialConnected,

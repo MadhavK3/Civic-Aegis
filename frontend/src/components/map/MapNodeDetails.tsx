@@ -1,134 +1,238 @@
 import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import type { PoleId, TelemetryPacket } from '../../types/telemetry';
+import { Wifi, WifiOff, MapPin, BarChart3, Zap, Droplet, Gauge, Signal, CircleDashed, ExternalLink, ArrowRight } from 'lucide-react';
+import type { PoleId, PoleState, TelemetryPacket } from '../../types/telemetry';
 import type { PoleGeoConfig } from '../../constants/mapConfig';
 
 interface MapNodeDetailsProps {
   selectedPole: PoleGeoConfig;
   selectedPacket: TelemetryPacket | null;
+  poleState: PoleState | null;
   statusInfo: { label: string; color: string; bg: string; border: string };
   onSelectPole: (poleId: PoleId) => void;
 }
 
-export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({
-  selectedPole,
-  selectedPacket,
-  statusInfo,
-  onSelectPole
-}) => {
-  const pole = selectedPole || {
-    id: 1,
-    name: 'Pole 1 (Relay)',
-    role: 'Sensor Node',
-    lat: 18.5204,
-    lng: 73.8567,
-    coverageRadius: 180
-  };
+const NAVY = '#0f1f3a';
+const MUTED = '#5b6b82';
+const GREEN = '#16a34a';
+const RED = '#dc2626';
+
+const card: React.CSSProperties = {
+  backgroundColor: '#ffffff',
+  border: '1px solid #e6edf5',
+  borderRadius: '14px',
+  boxShadow: '0 6px 20px rgba(15, 45, 90, 0.07)',
+  padding: '14px 16px'
+};
+
+const sectionTitle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '10px',
+  fontSize: '17px',
+  fontWeight: 700,
+  color: NAVY,
+  margin: '0 0 6px'
+};
+
+const row: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '10px',
+  padding: '8px 2px',
+  fontSize: '15px',
+  color: NAVY
+};
+
+/** A sensor is "Not Connected" when the unified schema says so, or when it carries no value. */
+const sensorValue = (pkt: TelemetryPacket | null, key: 'voltage' | 'water_depth'): number | null => {
+  if (!pkt) return null;
+  const entry = pkt.sensors?.[key];
+  if (entry && entry.status === 'NOT_CONNECTED') return null;
+  const v = pkt[key];
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+};
+
+const formatLastSeen = (ts: number) => {
+  const d = new Date(ts * 1000);
+  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return `${date}, ${time}`;
+};
+
+const coords = (p: PoleGeoConfig) => `${Math.abs(p.lat).toFixed(4)}° ${p.lat >= 0 ? 'N' : 'S'}, ${Math.abs(p.lng).toFixed(4)}° ${p.lng >= 0 ? 'E' : 'W'}`;
+
+export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, selectedPacket, poleState, statusInfo, onSelectPole }) => {
+  const pole = selectedPole;
+  const online = Boolean(selectedPacket) && poleState?.isOffline === false;
+  const hazard = online && statusInfo.label !== 'OPTIMAL ONLINE' ? statusInfo : null;
+
+  const voltage = sensorValue(selectedPacket, 'voltage');
+  const depth = sensorValue(selectedPacket, 'water_depth');
+  const orientation =
+    !selectedPacket || selectedPacket.is_upright === null || selectedPacket.is_upright === undefined
+      ? null
+      : selectedPacket.is_upright
+        ? 'Upright'
+        : 'Tilted';
+  const meshStatus = !selectedPacket ? 'No packets received' : online ? 'Connected' : `Lost · ${poleState?.secondsSince ?? '?'} s ago`;
+
+  const valueStyle = (ok: boolean | null): React.CSSProperties => ({
+    fontWeight: 600,
+    color: ok === null ? MUTED : ok ? GREEN : RED,
+    fontStyle: ok === null ? 'italic' : 'normal',
+    textAlign: 'right'
+  });
 
   return (
-    <div
-      style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        boxShadow: '0 1px 3px 0 rgba(0,0,0,0.05)'
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <div>
-          <span style={{ fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: '#64748b' }}>
-            Spatial Node Inspection
-          </span>
-          <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#0f172a', marginTop: '2px' }}>
-            {pole.name}
-          </h3>
-          <p style={{ fontSize: '12px', color: '#64748b' }}>{pole.role}</p>
-        </div>
+    <aside aria-label={`${pole.name} inspection`} style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: 0 }}>
+      {/* Navy identity header */}
+      <div
+        style={{
+          borderRadius: '14px',
+          padding: '18px 18px',
+          background: 'linear-gradient(135deg, #0b1d3d 0%, #10294f 60%, #14315d 100%)',
+          color: '#ffffff',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '14px',
+          boxShadow: '0 10px 24px rgba(10, 31, 58, 0.3)'
+        }}
+      >
         <span
           style={{
-            fontSize: '10px',
-            fontWeight: '700',
-            padding: '3px 8px',
-            borderRadius: '4px',
-            backgroundColor: statusInfo?.bg || '#ecfdf5',
-            color: statusInfo?.color || '#059669',
-            border: `1px solid ${statusInfo?.border || '#a7f3d0'}`
+            width: '58px',
+            height: '58px',
+            borderRadius: '50%',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: online ? 'radial-gradient(circle, rgba(34,197,94,0.35), rgba(34,197,94,0.08))' : 'rgba(148,163,184,0.18)',
+            color: online ? '#22c55e' : '#94a3b8'
           }}
         >
-          {statusInfo?.label || 'ONLINE'}
+          {online ? <Wifi size={32} strokeWidth={2.6} /> : <WifiOff size={30} strokeWidth={2.4} />}
         </span>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+            <h3 style={{ margin: 0, fontSize: '21px', fontWeight: 700, lineHeight: 1.2 }}>{pole.name}</h3>
+            <span
+              style={{
+                padding: '4px 12px',
+                borderRadius: '9999px',
+                fontSize: '13px',
+                fontWeight: 800,
+                letterSpacing: '0.02em',
+                backgroundColor: online ? '#bbf7d0' : '#fecaca',
+                color: online ? '#14532d' : '#7f1d1d'
+              }}
+            >
+              {online ? 'ONLINE' : 'OFFLINE'}
+            </span>
+          </div>
+          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14.5px', color: '#dbe7ff' }} title="Configured installation coordinates">
+            <MapPin size={16} fill="#ffffff" color="#10294f" />
+            {coords(pole)}
+          </div>
+          {hazard && (
+            <div style={{ marginTop: '8px', display: 'inline-block', padding: '3px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, backgroundColor: hazard.bg, color: hazard.color, border: `1px solid ${hazard.border}` }}>
+              {hazard.label}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: '#64748b' }}>Coordinates</span>
-          <span style={{ fontWeight: '600', color: '#0f172a' }}>{(pole.lat || 18.52).toFixed(4)}° N, {(pole.lng || 73.85).toFixed(4)}° E</span>
+      {/* Live telemetry */}
+      <section style={card} aria-label="Live telemetry">
+        <h4 style={sectionTitle}>
+          <BarChart3 size={21} color={NAVY} strokeWidth={2.6} /> Live Telemetry
+        </h4>
+        <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Zap size={19} color="#f59e0b" fill="#f59e0b" /> Voltage
+          </span>
+          <span style={voltage === null ? valueStyle(null) : { fontWeight: 600 }}>{voltage === null ? 'Not Connected' : `${voltage.toFixed(2)} V`}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: '#64748b' }}>Coverage Range</span>
-          <span style={{ fontWeight: '600', color: '#0f172a' }}>{pole.coverageRadius || 180} m</span>
+        <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Droplet size={19} color="#2563eb" fill="#2563eb" /> Water Depth
+          </span>
+          <span style={depth === null ? valueStyle(null) : { fontWeight: 600 }}>{depth === null ? 'Not Connected' : `${depth.toFixed(1)} cm`}</span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span style={{ color: '#64748b' }}>Mesh Protocol</span>
-          <span style={{ fontWeight: '600', color: '#2563eb' }}>painlessMesh 2.4 GHz</span>
+        <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Gauge size={19} color={MUTED} /> Orientation
+          </span>
+          <span style={valueStyle(orientation === null ? null : orientation === 'Upright')}>{orientation ?? 'Not Connected'}</span>
         </div>
-      </div>
+        <div style={row}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Signal size={19} color={online ? GREEN : MUTED} strokeWidth={2.6} /> Mesh Status
+          </span>
+          <span style={valueStyle(selectedPacket ? online : null)}>{meshStatus}</span>
+        </div>
+      </section>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <span style={{ fontSize: '12px', fontWeight: '700', color: '#334155' }}>Live Sensor Telemetry</span>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-          <div style={{ padding: '10px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>Voltage</span>
-            <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', marginTop: '2px' }}>
-              {selectedPacket?.voltage !== undefined && selectedPacket?.voltage !== null ? `${selectedPacket.voltage.toFixed(1)} V` : 'Not Connected'}
-            </div>
-          </div>
-          <div style={{ padding: '10px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>Water Depth</span>
-            <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', marginTop: '2px' }}>
-              {selectedPacket?.water_depth !== undefined && selectedPacket?.water_depth !== null ? `${selectedPacket.water_depth.toFixed(1)} cm` : 'Not Connected'}
-            </div>
-          </div>
-          <div style={{ padding: '10px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>Active Power</span>
-            <div style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', marginTop: '2px' }}>
-              {selectedPacket?.power !== undefined && selectedPacket?.power !== null ? `${selectedPacket.power.toFixed(1)} W` : 'Not Connected'}
-            </div>
-          </div>
-          <div style={{ padding: '10px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '6px' }}>
-            <span style={{ fontSize: '11px', color: '#64748b' }}>Orientation</span>
-            <div style={{ fontSize: '13px', fontWeight: '700', color: selectedPacket?.is_upright === false ? '#dc2626' : '#059669', marginTop: '3px' }}>
-              {selectedPacket?.is_upright === false ? 'TILTED' : 'Upright'}
-            </div>
-          </div>
+      {/* Coverage */}
+      <section style={card} aria-label="Coverage details">
+        <h4 style={sectionTitle}>
+          <CircleDashed size={21} color="#2563eb" strokeWidth={2.4} /> Coverage Details
+        </h4>
+        <div style={{ ...row, padding: '6px 2px', borderBottom: '1px solid #eef2f7' }}>
+          <span>Coverage Radius</span>
+          <span style={{ fontWeight: 600 }}>{pole.coverageRadius} m</span>
         </div>
-      </div>
+        <div style={{ ...row, padding: '6px 2px' }}>
+          <span>Mesh Protocol</span>
+          <span style={{ fontWeight: 600, color: '#2563eb' }}>painlessMesh 2.4 GHz</span>
+        </div>
+      </section>
+
+      {/* Pole details */}
+      <section style={card} aria-label="Pole details">
+        <h4 style={sectionTitle}>
+          <MapPin size={21} color={NAVY} fill={NAVY} stroke="#ffffff" /> Pole Details
+        </h4>
+        <div style={{ ...row, padding: '4px 2px', fontSize: '14.5px' }}>
+          <span style={{ color: MUTED }}>Pole ID</span>
+          <span style={{ fontWeight: 600 }}>P{pole.id}</span>
+        </div>
+        <div style={{ ...row, padding: '4px 2px', fontSize: '14.5px' }}>
+          <span style={{ color: MUTED }}>Role</span>
+          <span style={{ fontWeight: 600, textAlign: 'right' }}>{pole.role}</span>
+        </div>
+        <div style={{ ...row, padding: '4px 2px', fontSize: '14.5px' }}>
+          <span style={{ color: MUTED }}>Coordinates</span>
+          <span style={{ fontWeight: 600 }}>{coords(pole)}</span>
+        </div>
+        <div style={{ ...row, padding: '4px 2px', fontSize: '14.5px' }}>
+          <span style={{ color: MUTED }}>Last Seen</span>
+          <span style={{ fontWeight: 600, color: selectedPacket ? NAVY : MUTED }}>{selectedPacket ? formatLastSeen(selectedPacket.timestamp) : 'Never'}</span>
+        </div>
+      </section>
 
       <button
-        onClick={() => onSelectPole((pole.id || 1) as PoleId)}
+        type="button"
+        onClick={() => onSelectPole(pole.id as PoleId)}
         style={{
-          marginTop: 'auto',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '6px',
-          padding: '10px',
-          borderRadius: '6px',
-          backgroundColor: '#2563eb',
-          color: '#ffffff',
-          fontSize: '13px',
-          fontWeight: '600',
+          gap: '10px',
+          padding: '14px',
+          borderRadius: '14px',
           border: 'none',
-          cursor: 'pointer'
+          background: 'linear-gradient(135deg, #0b1d3d, #14315d)',
+          color: '#ffffff',
+          fontSize: '16px',
+          fontWeight: 600,
+          cursor: 'pointer',
+          boxShadow: '0 8px 20px rgba(10, 31, 58, 0.28)'
         }}
       >
-        <span>Open in Primary Dashboard</span>
-        <ArrowUpRight style={{ width: '15px', height: '15px' }} />
+        <ExternalLink size={18} /> View Full Details <ArrowRight size={18} />
       </button>
-    </div>
+    </aside>
   );
 };

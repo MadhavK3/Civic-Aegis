@@ -33,8 +33,8 @@ export const DashboardControlsBar: React.FC<DashboardControlsBarProps> = ({
         gap: '12px',
         backgroundColor: '#ffffff',
         padding: '12px 18px',
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0'
+        borderRadius: '14px',
+        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
       {/* Left: Scalable Searchable Pole Selector + Quick Sequence Info */}
@@ -53,7 +53,7 @@ export const DashboardControlsBar: React.FC<DashboardControlsBarProps> = ({
         <span style={{ fontSize: '12px', color: '#64748b' }}>
           {selectedLatest && <span>Last Seq: #{selectedLatest.seq}</span>}
           {selectedState.secondsSince !== null && (
-            <span style={{ color: selectedState.isOffline ? '#d97706' : '#64748b' }}>
+            <span style={{ color: selectedState.isOffline ? '#b45309' : '#64748b' }}>
               {' '}({selectedState.secondsSince}s ago)
             </span>
           )}
@@ -71,8 +71,8 @@ export const DashboardControlsBar: React.FC<DashboardControlsBarProps> = ({
             alignItems: 'center',
             gap: '6px',
             padding: '7px 12px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
+            borderRadius: '8px',
+            border: '1px solid #d5dfeb',
             backgroundColor: '#ffffff',
             color: '#475569',
             fontSize: '12px',
@@ -92,14 +92,14 @@ export const DashboardControlsBar: React.FC<DashboardControlsBarProps> = ({
             alignItems: 'center',
             gap: '6px',
             padding: '7px 15px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             border: 'none',
-            backgroundColor: '#2563eb',
+            backgroundColor: '#0f2c4f',
             color: '#ffffff',
             fontSize: '12px',
             fontWeight: '600',
             cursor: 'pointer',
-            boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)'
+            boxShadow: '0 1px 2px 0 rgba(0,0,0,0.05)'
           }}
         >
           <Plus style={{ width: '14px', height: '14px' }} />

@@ -53,20 +53,20 @@ export const TelemetryChartsGrid: React.FC<TelemetryChartsGridProps> = ({
         subtitle="Submersion level in cm"
         dataKey="water_depth"
         unit="cm"
-        strokeColor="#0284c7"
+        strokeColor="#2563eb"
         activePoleTab={activePoleTab}
         timeRange={timeRange}
         onTimeRangeChange={onTimeRangeChange}
         data={poleHistory}
       />
 
-      {/* Graph 4: Temperature Curve */}
+      {/* Graph 4: Tilt Angle Deviation Curve */}
       <TelemetryChart
-        title="Temperature Curve"
-        subtitle="Ambient thermal reading in °C"
-        dataKey="temperature"
-        unit="°C"
-        strokeColor="#2563eb"
+        title="Tilt Angle Deviation"
+        subtitle="Angular deviation from upright in °"
+        dataKey="tilt_angle"
+        unit="°"
+        strokeColor="#dc2626"
         activePoleTab={activePoleTab}
         timeRange={timeRange}
         onTimeRangeChange={onTimeRangeChange}

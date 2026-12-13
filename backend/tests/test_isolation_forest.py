@@ -11,8 +11,6 @@ class TestPoleIsolationForestBank:
                 {
                     "voltage": 0.5,
                     "water_depth": 12.0,
-                    "temperature": 27.0,
-                    "humidity": 60.0,
                     "current_ma": 0.0,
                     "tilt_angle": 0.5,
                     "is_upright": True,
@@ -21,14 +19,12 @@ class TestPoleIsolationForestBank:
         assert diag["fitted"] is True
         assert 0.0 <= diag["anomaly_score"] <= 1.0
 
-        # Extreme electrical + flood + tilt spike should trigger anomaly
+        # Extreme electrical + water submersion + tilt spike should trigger anomaly
         spike = bank.score_packet(
             1,
             {
                 "voltage": 45.0,
                 "water_depth": 145.0,
-                "temperature": 55.0,
-                "humidity": 95.0,
                 "current_ma": 15.0,
                 "tilt_angle": 35.0,
                 "is_upright": False,

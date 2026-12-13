@@ -29,15 +29,15 @@ export const CompareControlsBar: React.FC<CompareControlsBarProps> = ({
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         padding: '16px 20px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '16px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}
     >
       {/* Pole Selectors */}
@@ -63,9 +63,9 @@ export const CompareControlsBar: React.FC<CompareControlsBarProps> = ({
           title="Swap Pole A and Pole B"
           style={{
             padding: '6px 12px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#f8fafc',
+            borderRadius: '8px',
+            border: '1px solid #d5dfeb',
+            backgroundColor: '#f5f8fc',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
@@ -105,8 +105,8 @@ export const CompareControlsBar: React.FC<CompareControlsBarProps> = ({
             alignItems: 'center',
             backgroundColor: '#f1f5f9',
             padding: '2px',
-            borderRadius: '6px',
-            border: '1px solid #e2e8f0',
+            borderRadius: '8px',
+            border: '1px solid #e6edf5',
             gap: '2px'
           }}
         >

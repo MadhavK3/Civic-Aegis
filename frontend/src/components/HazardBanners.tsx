@@ -1,7 +1,6 @@
 import React from 'react';
-import { AlertTriangle, WifiOff, Waves, Thermometer, Droplets } from 'lucide-react';
+import { AlertTriangle, WifiOff } from 'lucide-react';
 import type { PoleId, PoleState } from '../types/telemetry';
-import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../constants/environmentThresholds';
 
 interface HazardBannersProps {
   downPoles: PoleId[];
@@ -9,10 +8,6 @@ interface HazardBannersProps {
   activePoleTab: PoleId;
   setActivePoleTab: (id: PoleId) => void;
   selectedState: PoleState;
-  floodHazardPoles: PoleId[];
-  tempHazardPoles: PoleId[];
-  humidityHazardPoles: PoleId[];
-  envThresholds?: Partial<EnvironmentThresholdConfig>;
 }
 
 export const HazardBanners: React.FC<HazardBannersProps> = ({
@@ -20,20 +15,15 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
   offlinePoles,
   activePoleTab,
   setActivePoleTab,
-  selectedState,
-  floodHazardPoles,
-  tempHazardPoles,
-  humidityHazardPoles,
-  envThresholds: customEnvThresholds
+  selectedState
 }) => {
-  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
   return (
     <>
       {/* Global Pole Down (Tilt) Critical Alert */}
       {downPoles.length > 0 && (
         <div style={{
-          backgroundColor: '#fff1f2',
-          border: '1px solid #fecdd3',
+          backgroundColor: '#fef2f2',
+          border: '1px solid #fca5a5',
           borderLeft: '5px solid #e11d48',
           borderRadius: '8px',
           padding: '14px 18px',
@@ -47,10 +37,10 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <AlertTriangle style={{ width: '22px', height: '22px', color: '#e11d48', flexShrink: 0 }} />
             <div>
-              <strong style={{ fontSize: '14px', color: '#9f1239' }}>
+              <strong style={{ fontSize: '14px', color: '#dc2626' }}>
                 Critical Hardware Alert: Pole Down (Tilt Switch Triggered) on {downPoles.map((id) => `Pole ${id}`).join(', ')}
               </strong>
-              <p style={{ fontSize: '12px', color: '#be123c', marginTop: '2px' }}>
+              <p style={{ fontSize: '12px', color: '#dc2626', marginTop: '2px' }}>
                 Hardware tilt sensor indicates pole is no longer upright. Immediate physical inspection recommended.
               </p>
             </div>
@@ -62,12 +52,12 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
                 onClick={() => setActivePoleTab(poleId)}
                 style={{
                   padding: '5px 12px',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   fontSize: '12px',
                   fontWeight: '700',
                   cursor: 'pointer',
                   backgroundColor: '#ffffff',
-                  border: '1px solid #fda4af',
+                  border: '1px solid #fca5a5',
                   color: '#e11d48'
                 }}
               >
@@ -94,9 +84,9 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
           gap: '12px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <WifiOff style={{ width: '22px', height: '22px', color: '#d97706', flexShrink: 0 }} />
+            <WifiOff style={{ width: '22px', height: '22px', color: '#b45309', flexShrink: 0 }} />
             <div>
-              <strong style={{ fontSize: '14px', color: '#92400e' }}>
+              <strong style={{ fontSize: '14px', color: '#b45309' }}>
                 Node Transmission Offline: {offlinePoles.map((id) => `Pole ${id}`).join(', ')}
               </strong>
               <p style={{ fontSize: '12px', color: '#b45309', marginTop: '2px' }}>
@@ -111,12 +101,12 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
                 onClick={() => setActivePoleTab(poleId)}
                 style={{
                   padding: '5px 12px',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   fontSize: '12px',
                   fontWeight: '700',
                   cursor: 'pointer',
                   backgroundColor: '#ffffff',
-                  border: '1px solid #fcd34d',
+                  border: '1px solid #fde68a',
                   color: '#b45309'
                 }}
               >
@@ -131,7 +121,7 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
       {selectedState.isDown && (
         <div style={{
           backgroundColor: '#fef2f2',
-          border: '1px solid #fecaca',
+          border: '1px solid #fca5a5',
           borderRadius: '8px',
           padding: '16px 20px',
           marginBottom: '20px',
@@ -143,22 +133,22 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <AlertTriangle style={{ width: '28px', height: '28px', color: '#dc2626', flexShrink: 0 }} />
             <div>
-              <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#991b1b', margin: 0 }}>
+              <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#dc2626', margin: 0 }}>
                 Pole {activePoleTab} is DOWN (Tilt Sensor Triggered)
               </h2>
-              <p style={{ fontSize: '13px', color: '#b91c1c', marginTop: '3px', margin: 0 }}>
+              <p style={{ fontSize: '13px', color: '#dc2626', marginTop: '3px', margin: 0 }}>
                 <strong>Hazard Alert:</strong> Pole vertical tilt switch is in a tilted state (is_upright = false). Check pole foundation and alignment.
               </p>
             </div>
           </div>
           <div style={{
             padding: '6px 14px',
-            backgroundColor: '#fee2e2',
+            backgroundColor: '#fef2f2',
             border: '1px solid #fca5a5',
-            borderRadius: '6px',
+            borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '700',
-            color: '#991b1b',
+            color: '#dc2626',
             whiteSpace: 'nowrap'
           }}>
             POLE DOWN
@@ -180,9 +170,9 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
           gap: '16px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <WifiOff style={{ width: '28px', height: '28px', color: '#d97706', flexShrink: 0 }} />
+            <WifiOff style={{ width: '28px', height: '28px', color: '#b45309', flexShrink: 0 }} />
             <div>
-              <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#92400e', margin: 0 }}>
+              <h2 style={{ fontSize: '15px', fontWeight: '700', color: '#b45309', margin: 0 }}>
                 Pole {activePoleTab} is OFFLINE (Radio Silence)
               </h2>
               <p style={{ fontSize: '13px', color: '#b45309', marginTop: '3px', margin: 0 }}>
@@ -192,162 +182,15 @@ export const HazardBanners: React.FC<HazardBannersProps> = ({
           </div>
           <div style={{
             padding: '6px 14px',
-            backgroundColor: '#fef3c7',
-            border: '1px solid #fcd34d',
-            borderRadius: '6px',
+            backgroundColor: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '700',
-            color: '#92400e',
+            color: '#b45309',
             whiteSpace: 'nowrap'
           }}>
             OFFLINE
-          </div>
-        </div>
-      )}
-
-      {/* Normal Sensor Hazard Alerts: Water Depth / Flood (> 100cm) */}
-      {floodHazardPoles.length > 0 && (
-        <div style={{
-          backgroundColor: '#eff6ff',
-          border: '1px solid #bfdbfe',
-          borderLeft: '5px solid #0284c7',
-          borderRadius: '8px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Waves style={{ width: '22px', height: '22px', color: '#0284c7', flexShrink: 0 }} />
-            <div>
-              <strong style={{ fontSize: '14px', color: '#0369a1' }}>
-                High Submersion Flood Alert: {floodHazardPoles.map((id) => `Pole ${id}`).join(', ')}
-              </strong>
-              <p style={{ fontSize: '12px', color: '#0284c7', marginTop: '2px' }}>
-                Water level exceeds 100 cm flood warning threshold. Elevated risk of structural and electrical hazards.
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {floodHazardPoles.map((poleId) => (
-              <button
-                key={poleId}
-                onClick={() => setActivePoleTab(poleId)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #7dd3fc',
-                  color: '#0284c7'
-                }}
-              >
-                View Pole {poleId}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Normal Sensor Hazard Alerts: Ambient Temperature (> 45°C) */}
-      {tempHazardPoles.length > 0 && (
-        <div style={{
-          backgroundColor: '#fff7ed',
-          border: '1px solid #fed7aa',
-          borderLeft: '5px solid #ea580c',
-          borderRadius: '8px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Thermometer style={{ width: '22px', height: '22px', color: '#ea580c', flexShrink: 0 }} />
-            <div>
-              <strong style={{ fontSize: '14px', color: '#9a3412' }}>
-                Thermal Warning Alert: {tempHazardPoles.map((id) => `Pole ${id}`).join(', ')}
-              </strong>
-              <p style={{ fontSize: '12px', color: '#c2410c', marginTop: '2px' }}>
-                Ambient thermal sensor reading exceeds {envThresholds.temp}°C threshold. Possible enclosure overheating or heatwave.
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {tempHazardPoles.map((poleId) => (
-              <button
-                key={poleId}
-                onClick={() => setActivePoleTab(poleId)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #fdba74',
-                  color: '#ea580c'
-                }}
-              >
-                View Pole {poleId}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Normal Sensor Hazard Alerts: High Humidity (> 85%) */}
-      {humidityHazardPoles.length > 0 && (
-        <div style={{
-          backgroundColor: '#f0fdf4',
-          border: '1px solid #bbf7d0',
-          borderLeft: '5px solid #16a34a',
-          borderRadius: '8px',
-          padding: '14px 18px',
-          marginBottom: '16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Droplets style={{ width: '22px', height: '22px', color: '#16a34a', flexShrink: 0 }} />
-            <div>
-              <strong style={{ fontSize: '14px', color: '#166534' }}>
-                High Atmospheric Humidity Alert: {humidityHazardPoles.map((id) => `Pole ${id}`).join(', ')}
-              </strong>
-              <p style={{ fontSize: '12px', color: '#15803d', marginTop: '2px' }}>
-                Relative humidity reading exceeds {envThresholds.humidity}% threshold. Condensation risk for electronics.
-              </p>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {humidityHazardPoles.map((poleId) => (
-              <button
-                key={poleId}
-                onClick={() => setActivePoleTab(poleId)}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #86efac',
-                  color: '#16a34a'
-                }}
-              >
-                View Pole {poleId}
-              </button>
-            ))}
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-# CIVIC-AEGIS - Distributed IoT Environmental & Hazard Monitoring Network
+# CIVIC-AEGIS - Distributed IoT Electrocution & Structural Tilt Monitoring Network
 
 <p align="left"><a href="https://www.espressif.com/"><img src="https://img.shields.io/badge/ESP32-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32" /></a> <a href="https://mqtt.org/"><img src="https://img.shields.io/badge/MQTT-660099?style=for-the-badge&logo=eclipse-mosquitto&logoColor=white" alt="MQTT" /></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a> <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" /></a> <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" /></a> <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" /></a> <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" /></a> <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" /></a> <a href="https://www.timescale.com/"><img src="https://img.shields.io/badge/TimescaleDB-FDB515?style=for-the-badge&logo=timescale&logoColor=black" alt="TimescaleDB" /></a> <a href="https://ollama.ai/"><img src="https://img.shields.io/badge/Ollama_AI-000000?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama AI" /></a></p>
 
@@ -10,15 +10,14 @@
 
 ## 📌 Overview
 
-**CIVIC-AEGIS** is an offline-capable, distributed IoT environmental monitoring and early warning system. Built for harsh field conditions and air-gapped municipal command centers, CIVIC-AEGIS collects telemetry across utility poles and monitoring stations via a self-healing 2.4 GHz wireless radio mesh (`painlessMesh`).
+**CIVIC-AEGIS** is an offline-capable, distributed IoT infrastructure safety and early warning system. Built for harsh field conditions and air-gapped municipal command centers, CIVIC-AEGIS collects telemetry across utility poles and monitoring stations via a self-healing 2.4 GHz wireless radio mesh (`painlessMesh`).
 
-The system detects critical environmental and structural risks in real time:
-- **Urban Flooding & Water Accumulation:** Ultrasonic depth detection for rising street and river levels.
-- **Water Electrification & Submerged Leakage:** Correlates AC voltage potential with standing water to identify life-threatening shock hazards.
-- **Fire & Thermal Combustion:** Fuses thermal rates of rise with carbon monoxide (MQ-7) and flammable gases (MQ-2) to detect smoldering outbreaks.
-- **Toxic Sewer & Industrial Gas Buildup:** Detects carbon monoxide, hydrogen sulfide ($H_2S$), and chemical fumes.
-- **Structural Tilt & Pole Collapse:** Differentiates brief vehicular vibrations from permanent structural failure.
-- **Grid Power Quality & Surges:** Monitors voltage, current, active power, energy, and power factor.
+The system detects critical electrical and structural risks in real time:
+- **Water Electrification & Submerged Leakage:** Correlates AC voltage potential with standing water depth (`HC-SR04`) to identify life-threatening electrocution shock hazards.
+- **Structural Tilt & Pole Collapse:** Uses hardware tilt switches (`SW-520D`) and 6-axis IMU kinematics (`MPU6050`) with multi-frame debouncing to differentiate brief vibrations from permanent structural failure.
+- **Grid Power Quality & Surges:** Monitors voltage, current, active power, energy, and power factor via `PZEM-004T` (distinguishing Pole 1 `ZMPT101B` stray-voltage leakage from Pole 2 `PZEM-004T` mains grid supply).
+- **Unsupervised ML Anomaly Scoring:** Runs per-pole `IsolationForest` and streaming EWMA/CUSUM detection across active electrical and tilt channels.
+- **NIRIKSHA FloodCast (5 / 10 / 15 Min Water-Level Forecasting):** Single horizon-conditioned `xgboost.XGBRegressor` trained on NYC FloodNet/FloodSense (`DOI: 10.5281/zenodo.7245376`, CC BY 4.0) forecasting future water depth around monitored poles to support preventive electrical isolation (see [backend/app/forecasting/README.md](backend/app/forecasting/README.md)).
 
 The platform requires no cellular connectivity or external cloud services, operating seamlessly during power blackouts and extreme storms.
 
@@ -30,17 +29,13 @@ The platform requires no cellular connectivity or external cloud services, opera
 | :---: | :---: |
 | [![Dashboard Overview](docs/screenshots/dashboard_overview.png)](docs/screenshots/dashboard_overview.png)<br/>*Live sensor dials, upright orientation, and topology snapshot* | [![Threat Banner](docs/screenshots/dashboard_hazard_banner.png)](docs/screenshots/dashboard_hazard_banner.png)<br/>*Instant hardware warning banner with direct pole navigation* |
 
-| **Water Electrification Hazard SOS** | **Extreme Thermal Outbreak SOS** |
+| **Water Electrification Hazard SOS** | **Geospatial Vector Mesh Topology** |
 | :---: | :---: |
-| [![Water Electrification Alert](docs/screenshots/alert_electrocution_modal_cutout.png)](docs/screenshots/alert_electrocution_modal_cutout.png)<br/>*Critical lockout on voltage potential leakage in flood water* | [![Thermal Fire Alert](docs/screenshots/alert_fire_modal_cutout.png)](docs/screenshots/alert_fire_modal_cutout.png)<br/>*Audible procedural siren & blaze warning over 60°C* |
+| [![Water Electrification Alert](docs/screenshots/alert_electrocution_modal_cutout.png)](docs/screenshots/alert_electrocution_modal_cutout.png)<br/>*Critical lockout on voltage potential leakage in flood water* | [![Vector Topology Map](docs/screenshots/interactive_map_view.png)](docs/screenshots/interactive_map_view.png)<br/>*Vector map with live RF latency metrics and hazard radii* |
 
-| **Geospatial Vector Mesh Topology** | **Fleet Node Architecture & Inventory** |
+| **Fleet Node Architecture & Inventory** | **Multi-Node Differential Matrix** |
 | :---: | :---: |
-| [![Vector Topology Map](docs/screenshots/interactive_map_view.png)](docs/screenshots/interactive_map_view.png)<br/>*Vector map with live RF latency metrics and hazard radii* | [![Fleet Nodes](docs/screenshots/fleet_node_inventory.png)](docs/screenshots/fleet_node_inventory.png)<br/>*Multi-node inventory, sensor health, and mesh IDs* |
-
-| **Multi-Node Differential Matrix** | **Dual-Node Time-Series Comparison** |
-| :---: | :---: |
-| [![Telemetry Matrix](docs/screenshots/comparative_analytics_matrix.png)](docs/screenshots/comparative_analytics_matrix.png)<br/>*Instantaneous channel differential ($\Delta$) analysis* | [![Comparison Curves](docs/screenshots/comparative_analytics_curves.png)](docs/screenshots/comparative_analytics_curves.png)<br/>*Synchronized multi-channel trend lines* |
+| [![Fleet Nodes](docs/screenshots/fleet_node_inventory.png)](docs/screenshots/fleet_node_inventory.png)<br/>*Multi-node inventory, sensor health, and mesh IDs* | [![Telemetry Matrix](docs/screenshots/comparative_analytics_matrix.png)](docs/screenshots/comparative_analytics_matrix.png)<br/>*Instantaneous channel differential ($\Delta$) analysis* |
 
 | **Incident Management & Resolution** | **Historical Telemetry Log Explorer** |
 | :---: | :---: |
@@ -80,9 +75,9 @@ flowchart TB
 
     subgraph FIELD["FIELD LAYER · Wireless Sensor Mesh — painlessMesh 2.4GHz RF"]
         direction LR
-        P1["<b>POLE 1</b> — Flood &amp; Submersion Node<br/>─────────────<br/>ZMPT101B · Voltage Leak<br/>HC‑SR04 · Ultrasonic Depth<br/>SW‑520D · Tilt Switch<br/>MQ Gas Array<br/><i>TX interval 2300 ms</i>"]
-        P2["<b>POLE 2</b> — Grid &amp; Power Metering Node<br/>─────────────<br/>PZEM‑004T · V / I / W / kWh / PF<br/>SW‑520D · Tilt Switch<br/>MQ Gas Array<br/><i>TX interval 2500 ms</i>"]
-        P3["<b>POLE 3</b> — Root Gateway Hub<br/>─────────────<br/>painlessMesh Root Sink<br/>Serial UART Bridge @ 115200 baud"]
+        P1["<b>POLE 1</b> — Electrocution &amp; Submersion Node<br/>─────────────<br/>ZMPT101B · Voltage Leak<br/>HC‑SR04 · Ultrasonic Depth<br/>SW‑520D · Tilt Switch<br/><i>TX interval 2300 ms</i>"]
+        P2["<b>POLE 2</b> — Grid &amp; Power Metering Node<br/>─────────────<br/>PZEM‑004T · V / I / W / kWh / PF<br/>HC‑SR04 · Ultrasonic Depth<br/>SW‑520D · Tilt Switch<br/><i>TX interval 2700 ms</i>"]
+        P3["<b>POLE 3</b> — Root Gateway &amp; IMU Hub<br/>─────────────<br/>painlessMesh Root Sink<br/>MPU6050 · 6‑Axis IMU Tilt<br/>Serial UART Bridge @ 115200 baud"]
         P1 -. "RF mesh hop" .-> P3
         P2 -. "RF mesh hop" .-> P3
     end
@@ -102,7 +97,7 @@ flowchart TB
         direction LR
         KAL["<b>1D Kalman Filter Bank</b><br/><code>kalman.py</code><br/>Q/R‑tuned noise rejection"]
         ANOM["<b>Statistical Anomaly Bank</b><br/><code>anomaly.py</code><br/>EWMA baseline · Z‑score surge<br/>CUSUM drift detection"]
-        FUS["<b>Multi‑Sensor Hazard Fusion</b><br/><code>fusion_engine.py</code><br/>Electrocution Risk Index<br/>Fire &amp; Combustion Index"]
+        FUS["<b>Multi‑Sensor Hazard Fusion</b><br/><code>fusion_engine.py</code><br/>Electrocution Risk Index<br/>Structural Tilt Debounce"]
         KAL --> ANOM --> FUS
     end
 
@@ -151,18 +146,18 @@ flowchart TB
 ### Core Subsystems
 
 1. **Hardware & Radio Mesh (`firmware/`):**
-   - Node 1 (Flood & Voltage): HC-SR04 ultrasonic distance, ZMPT101B AC voltage probe, SW-520D tilt switch, MQ gas array.
-   - Node 2 (Grid & Gas): PZEM-004T AC energy meter (V, I, W, kWh, PF), SW-520D tilt switch, MQ gas array.
-   - Node 3 (Root Gateway): painlessMesh root coordinator, aggregates frames and outputs normalized serial lines to the host machine.
+   - Node 1 (Electrocution & Tilt): HC-SR04 ultrasonic water depth, ZMPT101B AC voltage probe, SW-520D tilt switch.
+   - Node 2 (Grid & Tilt): PZEM-004T AC energy meter (V, I, W, kWh, PF), HC-SR04 ultrasonic water depth, SW-520D tilt switch.
+   - Node 3 (Root Gateway & IMU): painlessMesh root coordinator with MPU6050 6-axis IMU; outputs serial frames to the host machine (legacy MQ/DHT11 fields are ignored by `normalizer.py`).
 
 2. **Dual-Protocol Ingestion Layer (`backend/app/protocols/`):**
    - **Serial Manager:** Dedicated daemon thread reading UART lines (`MESH_JSON:{...}`) with automatic reconnection and exponential backoff.
    - **MQTT Manager:** Non-blocking async subscriber (`aiomqtt`) listening to topics like `civic-aegis/poles/+/telemetry`.
 
 3. **Algorithmic Analytics Pipeline (`backend/app/analytics/`):**
-   - **1D Kalman Filtering:** Minimizes mean squared error on analog signals, eliminating ripples on water probes and ADC noise.
-   - **Streaming Anomaly Detection:** Calculates dynamic baselines using EWMA variance and tracks persistent drift using two-sided CUSUM.
-   - **Multi-Sensor Hazard Fusion:** Computes the composite Electrocution Risk Index ($0-100\%$), Fire & Combustion Index, and applies a multi-frame debounce on tilt switches.
+   - **1D Kalman Filtering:** Minimizes mean squared error on analog and ultrasonic signals (`water_depth`, `voltage`, `current_ma`).
+   - **Streaming Anomaly Detection:** Calculates dynamic baselines using EWMA variance, tracks persistent drift using two-sided CUSUM, and runs per-pole `IsolationForest` scoring.
+   - **Multi-Sensor Hazard Fusion:** Computes the composite Electrocution Risk Index ($0-100\%$) and applies a multi-frame debounce on tilt switches and IMU tilt angles.
 
 4. **Persistence & Database Buffering (`backend/app/db/`):**
    - Decoupled in-memory batch ring buffer collecting telemetry records.
@@ -335,7 +330,7 @@ python -m pytest backend/tests/ -v
 Test coverage includes:
 - **Kalman Filter:** Initialization, noise attenuation, convergence, and channel isolation.
 - **Anomaly Detection:** EWMA dynamic baseline tracking, Z-score surge flagging, and CUSUM drift accumulation.
-- **Hazard Fusion:** Electrocution Risk Index calculations, Fire Combustion Index, and tilt debounce confirmation.
+- **Hazard Fusion:** Electrocution Risk Index calculations and tilt debounce confirmation.
 - **Packet Normalizer:** Schema mapping, missing sensor fallback (`NOT_CONNECTED`), and raw ADC scaling.
 - **API Endpoints:** REST routes and WebSocket health checks.
 
@@ -369,10 +364,10 @@ civic-aegis/
 │   ├── package.json               # Node packages and scripts
 │   └── vite.config.ts             # Vite build configuration
 │
-├── firmware/                      # Microcontroller C++ sketches (ESP32)
-│   ├── pole1_sensor_node/         # Pole 1 firmware: Ultrasonic, ZMPT101B, Tilt, Gas
-│   ├── pole2_sensor_node/         # Pole 2 firmware: PZEM-004T, Tilt, Gas
-│   ├── pole3_gateway_hub/         # Pole 3 firmware: Root Hub Gateway & UART Serial
+├── firmware/                      # Microcontroller C++ sketches (ESP32, read-only)
+│   ├── pole1_sensor_node/         # Pole 1 firmware: Ultrasonic, ZMPT101B, Tilt
+│   ├── pole2_sensor_node/         # Pole 2 firmware: PZEM-004T, Ultrasonic, Tilt
+│   ├── pole3_gateway_hub/         # Pole 3 firmware: Root Hub Gateway, MPU6050 & UART Serial
 │   └── README.md                  # Embedded hardware and flashing documentation
 │
 ├── docs/                          # Comprehensive technical documentation chapters

@@ -54,7 +54,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, isUse
               backgroundColor: '#0f172a',
               color: '#f8fafc',
               padding: '10px 14px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '11px',
               fontFamily: 'Consolas, Monaco, monospace',
               overflowX: 'auto',
@@ -110,7 +110,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, isUse
             fontWeight: '700',
             color: '#0f172a',
             margin: '10px 0 4px 0',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid #f1f5f9',
             paddingBottom: '2px'
           }}
         >
@@ -196,7 +196,7 @@ export const MarkdownContent: React.FC<MarkdownContentProps> = ({ content, isUse
           backgroundColor: '#0f172a',
           color: '#f8fafc',
           padding: '10px 14px',
-          borderRadius: '6px',
+          borderRadius: '8px',
           fontSize: '11px',
           fontFamily: 'Consolas, Monaco, monospace'
         }}
@@ -262,8 +262,8 @@ function renderInlineMarkdown(text: string): React.ReactNode {
           key={`code-in-${keyIndex++}`}
           style={{
             backgroundColor: '#f1f5f9',
-            border: '1px solid #e2e8f0',
-            color: '#b91c1c',
+            border: '1px solid #e6edf5',
+            color: '#dc2626',
             padding: '1px 5px',
             borderRadius: '4px',
             fontSize: '90%',

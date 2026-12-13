@@ -15,6 +15,26 @@ def test_ports_endpoint():
     assert "current_port" in data
 
 
+def test_health_endpoint_reports_uptime_and_model_state():
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["uptime_seconds"] >= 0
+    assert data["started_at"] > 0
+    assert isinstance(data["forecast_model_loaded"], bool)
+
+
+def test_forecast_evaluation_endpoint_is_not_shadowed_by_pole_route():
+    response = client.get("/api/forecast/evaluation?threshold_cm=10")
+    # 404 only when the offline audit has not been generated on this machine
+    assert response.status_code in (200, 404)
+    if response.status_code == 200:
+        data = response.json()
+        assert data["crossings_warned"] <= data["crossings_scored"]
+        assert 0 <= data["false_warning_ratio"] <= 1
+
+
 def test_telemetry_recent_endpoint():
     response = client.get("/api/telemetry/recent?limit=10")
     assert response.status_code == 200

@@ -2,7 +2,7 @@ import type { PoleId } from './telemetry';
 
 export type CardType = 'metric' | 'chart';
 
-export type SensorDomain = 'electrical' | 'environment' | 'motion';
+export type SensorDomain = 'electrical' | 'motion' | 'analytics';
 
 export type MetricKey =
   | 'voltage'
@@ -11,9 +11,6 @@ export type MetricKey =
   | 'energy'
   | 'frequency'
   | 'pf'
-  | 'temperature'
-  | 'humidity'
-  | 'mpu_temperature'
   | 'is_upright'
   | 'water_depth'
   | 'pitch'

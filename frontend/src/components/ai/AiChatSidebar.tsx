@@ -89,8 +89,8 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
       style={{
         width: isOpen ? '280px' : '0px',
         transition: 'width 0.2s ease',
-        backgroundColor: '#f8fafc',
-        borderRight: isOpen ? '1px solid #e2e8f0' : 'none',
+        backgroundColor: '#f5f8fc',
+        borderRight: isOpen ? '1px solid #e6edf5' : 'none',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
@@ -98,7 +98,7 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
       }}
     >
       {/* Sidebar Header: New Chat Button */}
-      <div style={{ padding: '14px', borderBottom: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ padding: '14px', borderBottom: '1px solid #f1f5f9', display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a', letterSpacing: '0.02em' }}>
             Chat History
@@ -129,8 +129,8 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
             justifyContent: 'center',
             gap: '6px',
             padding: '8px 14px',
-            borderRadius: '6px',
-            backgroundColor: '#2563eb',
+            borderRadius: '8px',
+            backgroundColor: '#0f2c4f',
             color: '#ffffff',
             fontSize: '12.5px',
             fontWeight: '600',
@@ -139,7 +139,7 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
             transition: 'background-color 0.15s'
           }}
           onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1d4ed8')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563eb')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#0f2c4f')}
         >
           <Plus style={{ width: '15px', height: '15px' }} />
           <span>New Chat</span>
@@ -152,9 +152,9 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
             alignItems: 'center',
             gap: '6px',
             padding: '6px 10px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             backgroundColor: '#ffffff',
-            border: '1px solid #cbd5e1'
+            border: '1px solid #d5dfeb'
           }}
         >
           <Search style={{ width: '13px', height: '13px', color: '#94a3b8' }} />
@@ -198,7 +198,7 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
                   }}
                   style={{
                     padding: '8px 10px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -261,7 +261,7 @@ export const AiChatSidebar: React.FC<AiChatSidebarProps> = ({
                       <>
                         <button
                           onClick={() => handleCommitRename(session.id)}
-                          style={{ background: 'none', border: 'none', color: '#16a34a', cursor: 'pointer', padding: '2px' }}
+                          style={{ background: 'none', border: 'none', color: '#059669', cursor: 'pointer', padding: '2px' }}
                           title="Save"
                         >
                           <Check style={{ width: '13px', height: '13px' }} />

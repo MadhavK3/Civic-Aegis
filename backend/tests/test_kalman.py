@@ -52,16 +52,16 @@ class TestPoleKalmanBank:
         # Feed readings for distinct poles and sensors
         p1_depth = bank.filter_value(pole_id=1, sensor_name="water_depth", raw_value=35.0)
         p2_volt = bank.filter_value(pole_id=2, sensor_name="voltage", raw_value=4.9)
-        p1_gas = bank.filter_value(pole_id=1, sensor_name="mq7", raw_value=18.5)
+        p2_curr = bank.filter_value(pole_id=2, sensor_name="current_ma", raw_value=1.85)
 
         assert p1_depth == 35.0
         assert p2_volt == 4.9
-        assert p1_gas == 18.5
+        assert p2_curr == 1.85
 
         # Check channel keys created
         assert "1:water_depth" in bank.filters
         assert "2:voltage" in bank.filters
-        assert "1:mq7" in bank.filters
+        assert "2:current_ma" in bank.filters
 
     def test_bank_handles_none_values(self):
         bank = PoleKalmanBank()

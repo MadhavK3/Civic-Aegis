@@ -2,16 +2,11 @@ import React, { useState, useMemo } from 'react';
 import {
   AlertTriangle,
   Zap,
-  Waves,
-  Thermometer,
-  CloudRain,
   Activity,
   CheckCheck,
-  Download,
-  Info
+  Download
 } from 'lucide-react';
 import type { AlertWorkflowStatus, PoleId, PoleState, PersistentAlert } from '../../types/telemetry';
-import { DEFAULT_ENVIRONMENT_THRESHOLDS, type EnvironmentThresholdConfig } from '../../constants/environmentThresholds';
 import { AlertsStatusHeader } from '../alerts/AlertsStatusHeader';
 import { AlertsKpiStrip } from '../alerts/AlertsKpiStrip';
 import { LiveIncidentsCard, type LiveIncidentItem } from '../alerts/LiveIncidentsCard';
@@ -24,9 +19,6 @@ interface AlertsHistoryViewProps {
   offlinePoles: PoleId[];
   poleStateMap: Record<PoleId, PoleState>;
   voltageHazardPoles?: PoleId[];
-  floodHazardPoles: PoleId[];
-  tempHazardPoles: PoleId[];
-  humidityHazardPoles: PoleId[];
   mlAnomalyPoles?: PoleId[];
   isVoltageEmergency: boolean;
   audioMuted: boolean;
@@ -41,16 +33,12 @@ interface AlertsHistoryViewProps {
   onResolveAll?: (poleId?: PoleId) => void;
   onRefreshAlerts?: () => void;
   isLoadingAlerts?: boolean;
-  envThresholds?: Partial<EnvironmentThresholdConfig>;
 }
 
 export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   downPoles,
   offlinePoles,
   voltageHazardPoles = [],
-  floodHazardPoles,
-  tempHazardPoles,
-  humidityHazardPoles,
   mlAnomalyPoles = [],
   isVoltageEmergency,
   audioMuted,
@@ -61,10 +49,8 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   onAssignAlert,
   onUpdateAlertStatus,
   onResolveAlert,
-  onResolveSelected,
-  envThresholds: customEnvThresholds
+  onResolveSelected
 }) => {
-  const envThresholds = { ...DEFAULT_ENVIRONMENT_THRESHOLDS, ...customEnvThresholds };
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPoleFilter, setSelectedPoleFilter] = useState<PoleId | 'all'>('all');
   const [selectedSeverityFilter, setSelectedSeverityFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all');
@@ -82,9 +68,9 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   const realTimeIncidents: LiveIncidentItem[] = useMemo(() => [
     ...(isVoltageEmergency && voltageHazardPoles.length > 0 ? [{
       id: 'voltage',
-      title: 'Water Electrification Emergency (>5V)',
+      title: 'Stray Voltage Leakage Emergency (>5V ZMPT101B)',
       severity: 'critical' as const,
-      description: 'Lethal voltage leakage detected on water probes. Siren activated.',
+      description: 'Pole 1 ZMPT101B probe exceeded 5.0V. Normal PZEM-004T mains readings do not establish floodwater safety.',
       poles: voltageHazardPoles,
       icon: Zap
     }] : []),
@@ -95,30 +81,6 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
       description: 'Upright orientation lost. Microcontroller gyro reported horizontal inversion.',
       poles: downPoles,
       icon: AlertTriangle
-    }] : []),
-    ...(floodHazardPoles.length > 0 ? [{
-      id: 'flood',
-      title: 'Water Inundation / Flood Alert (>100cm)',
-      severity: 'warning' as const,
-      description: 'Water level proximity hazard triggered via Ultrasonic sensor.',
-      poles: floodHazardPoles,
-      icon: Waves
-    }] : []),
-    ...(tempHazardPoles.length > 0 ? [{
-      id: 'temp',
-      title: `High Ambient Temperature Threshold Exceeded (>${envThresholds.temp}°C)`,
-      severity: 'warning' as const,
-      description: 'Thermal warning on DHT11 telemetry.',
-      poles: tempHazardPoles,
-      icon: Thermometer
-    }] : []),
-    ...(humidityHazardPoles.length > 0 ? [{
-      id: 'humidity',
-      title: `High Relative Humidity Level (>${envThresholds.humidity}%)`,
-      severity: 'info' as const,
-      description: 'Condensation risk detected on weather sensor enclosure.',
-      poles: humidityHazardPoles,
-      icon: CloudRain
     }] : []),
     ...(mlAnomalyPoles.length > 0 ? [{
       id: 'ml_anomaly',
@@ -140,12 +102,8 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
     isVoltageEmergency,
     voltageHazardPoles,
     downPoles,
-    floodHazardPoles,
-    tempHazardPoles,
-    humidityHazardPoles,
     mlAnomalyPoles,
-    offlinePoles,
-    envThresholds
+    offlinePoles
   ]);
 
   const filteredAlerts = useMemo(() => {
@@ -308,13 +266,13 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
       {/* SECTION 2: Persistent Alerts History & Resolution Center */}
       <div style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
+        border: '1px solid #e6edf5',
+        borderRadius: '14px',
         padding: '20px 24px',
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
       }}>
         {/* Navigation & Controls Bar */}
         <div style={{
@@ -327,12 +285,12 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
           paddingBottom: '16px'
         }}>
           {/* Tab Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f8fafc', padding: '4px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f5f8fc', padding: '4px', borderRadius: '8px', border: '1px solid #e6edf5' }}>
             <button
               onClick={() => setActiveTab('unresolved')}
               style={{
                 padding: '6px 14px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '13px',
                 fontWeight: '600',
                 border: 'none',
@@ -351,7 +309,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
                 fontSize: '11px',
                 padding: '1px 6px',
                 borderRadius: '9999px',
-                backgroundColor: unresolvedAlerts.length > 0 ? '#fee2e2' : '#f1f5f9',
+                backgroundColor: unresolvedAlerts.length > 0 ? '#fef2f2' : '#f1f5f9',
                 color: unresolvedAlerts.length > 0 ? '#dc2626' : '#64748b',
                 fontWeight: '700'
               }}>
@@ -363,7 +321,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
               onClick={() => setActiveTab('all')}
               style={{
                 padding: '6px 14px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '13px',
                 fontWeight: '600',
                 border: 'none',
@@ -401,10 +359,10 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
                   alignItems: 'center',
                   gap: '6px',
                   padding: '7px 14px',
-                  borderRadius: '6px',
+                  borderRadius: '8px',
                   border: '1px solid #10b981',
                   backgroundColor: '#ecfdf5',
-                  color: '#047857',
+                  color: '#059669',
                   fontSize: '12px',
                   fontWeight: '600',
                   cursor: 'pointer',
@@ -425,8 +383,8 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
                 alignItems: 'center',
                 gap: '6px',
                 padding: '7px 12px',
-                borderRadius: '6px',
-                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff',
                 color: '#334155',
                 fontSize: '12px',
@@ -479,13 +437,6 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
           onPageChange={setCurrentPage}
         />
 
-        {/* Footer info notice */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', backgroundColor: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '11px', color: '#64748b' }}>
-          <Info style={{ width: '14px', height: '14px', color: '#2563eb', flexShrink: 0 }} />
-          <span>
-            <strong>Air-gapped Compliance:</strong> Alerts persist in the local PostgreSQL database (<code>alerts</code> table) even if sensor readings normalize or power cycles. Alerts can only transition to <code>RESOLVED</code> by operator confirmation.
-          </span>
-        </div>
       </div>
     </div>
   );

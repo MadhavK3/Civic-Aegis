@@ -77,7 +77,7 @@ def create_ai_assistant_router():
             "message": (
                 "Hello Operator! I am **CIVIC-AEGIS AI**, monitoring Poles 1, 2, and 3 "
                 f"({len(active_alerts)} open alerts). Ask me to inspect electrical safety, "
-                "water depth, thermal conditions, tilt kinematics, or Isolation Forest anomaly scores."
+                "water submersion coupling, tilt kinematics, or Isolation Forest anomaly scores."
             ),
             "source": "Offline Heuristic Rule Engine",
             "timestamp": time.time(),

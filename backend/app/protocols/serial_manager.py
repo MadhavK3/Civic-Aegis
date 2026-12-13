@@ -69,7 +69,9 @@ class SerialManager:
             if not self.port:
                 available = self.list_available_ports()
                 if available:
-                    self.port = available[0]["device"]
+                    # A USB serial adapter (the gateway) beats Bluetooth virtual ports, which enumerate too
+                    usb = [p for p in available if "VID:PID" in p.get("hwid", "")]
+                    self.port = (usb or available)[0]["device"]
                     logger.info(f"Discovered COM port: {self.port}")
                 else:
                     self.is_connected = False

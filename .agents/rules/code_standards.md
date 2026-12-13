@@ -22,10 +22,10 @@ description: Dont follow this rule for documentation
 
 ## Algorithmic & ML Telemetry Processing
 - Incoming sensor readings flow through:
-  1. 1D Kalman noise filtering (smoothing noisy ultrasonic, thermal, and voltage readings).
+  1. 1D Kalman noise filtering (smoothing noisy ultrasonic water depth and electrical readings).
   2. Streaming statistical anomaly detection (EWMA dynamic baseline, Z-score surge flagging, CUSUM drift detection).
   3. `scikit-learn` Isolation Forest multivariate anomaly scoring.
-  4. Multi-sensor hazard fusion (electrocution risk indexing, temperature/flood thresholds, and structural tilt debounce).
+  4. Multi-sensor hazard fusion (electrocution risk indexing and structural tilt debounce).
 
 ## Human-Grade Craftsmanship
 - Avoid robotic AI boilerplate comments.

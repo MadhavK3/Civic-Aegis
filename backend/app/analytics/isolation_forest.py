@@ -3,14 +3,14 @@ from typing import Any, Deque, Dict, List
 import numpy as np
 from sklearn.ensemble import IsolationForest
 
-# Minimum realistic physical jitter per feature [voltage, water_depth, temp, humidity, current, tilt_angle]
-_FEATURE_NOISE_FLOOR = np.array([0.05, 0.2, 0.05, 0.1, 0.02, 0.1], dtype=float)
+# Minimum realistic physical jitter per feature [voltage, water_depth, current, tilt_angle]
+_FEATURE_NOISE_FLOOR = np.array([0.05, 0.2, 0.02, 0.1], dtype=float)
 
 
 class PoleIsolationForestBank:
     """
     Per-pole unsupervised anomaly detector backed by scikit-learn IsolationForest.
-    Extracts active electrical, flood, thermal, and tilt kinematics features and
+    Extracts active electrical, water submersion, and tilt kinematics features and
     re-fits incrementally over a bounded sliding window.
     """
 
@@ -34,8 +34,6 @@ class PoleIsolationForestBank:
         return [
             num("voltage", 0.0),
             num("water_depth", 0.0),
-            num("temperature", 25.0),
-            num("humidity", 50.0),
             num("current_ma", 0.0),
             num("tilt_angle", 0.0 if upright_flag == 1.0 else 25.0),
         ]

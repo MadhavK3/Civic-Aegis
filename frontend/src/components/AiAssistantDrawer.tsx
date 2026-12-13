@@ -43,15 +43,15 @@ const ACTIVE_SESSION_KEY = 'civic-aegis_ai_active_session_id';
 const QUICK_ACTIONS = [
   "Assess overall fleet health",
   "Check high voltage leakage risk",
-  "Evaluate water flood depth",
-  "Check thermal, humidity & ML anomalies",
+  "Check water submersion coupling",
+  "Report Isolation Forest ML anomalies",
   "Check pole upright stability"
 ];
 
 const DEFAULT_WELCOME_MSG: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
-  content: "Hello Operator! I have live direct access to all sensor streams across your mesh nodes. Ask me to diagnose any anomaly, explain active alerts, or analyze power and environmental thresholds.",
+  content: "Hello Operator! I have live direct access to all sensor streams across your mesh nodes. Ask me to diagnose any anomaly, explain active alerts, or evaluate electrocution and structural tilt risks.",
   timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 };
 
@@ -325,7 +325,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
         width: '460px',
         maxWidth: '100vw',
         backgroundColor: '#ffffff',
-        borderLeft: '1px solid #e2e8f0',
+        borderLeft: '1px solid #e6edf5',
         boxShadow: '-8px 0 25px rgba(0,0,0,0.1)',
         zIndex: 1000,
         display: 'flex',
@@ -336,11 +336,11 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
       <div
         style={{
           padding: '16px 20px',
-          borderBottom: '1px solid #e2e8f0',
+          borderBottom: '1px solid #f1f5f9',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          backgroundColor: '#f8fafc'
+          backgroundColor: '#f5f8fc'
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
@@ -366,7 +366,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
                 AI Assistant
               </h3>
               {unresolvedCount > 0 && (
-                <span style={{ fontSize: '10px', fontWeight: '700', color: '#dc2626', backgroundColor: '#fee2e2', padding: '1px 5px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+                <span style={{ fontSize: '10px', fontWeight: '700', color: '#dc2626', backgroundColor: '#fef2f2', padding: '1px 5px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
                   {unresolvedCount} Alerts
                 </span>
               )}
@@ -381,12 +381,12 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
           <button
             onClick={handleCreateNewChat}
             style={{
-              border: '1px solid #e2e8f0',
+              border: '1px solid #e6edf5',
               background: '#ffffff',
               color: '#334155',
               cursor: 'pointer',
               padding: '4px 8px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
@@ -414,7 +414,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
                 color: '#2563eb',
                 cursor: 'pointer',
                 padding: '4px 8px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
@@ -423,8 +423,8 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
                 transition: 'all 0.15s'
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#dbeafe';
-                e.currentTarget.style.borderColor = '#93c5fd';
+                e.currentTarget.style.backgroundColor = '#eff6ff';
+                e.currentTarget.style.borderColor = '#bfdbfe';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.backgroundColor = '#eff6ff';
@@ -445,7 +445,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
               color: '#64748b',
               cursor: 'pointer',
               padding: '4px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -477,7 +477,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
                   style={{
                     width: '26px',
                     height: '26px',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     backgroundColor: '#eff6ff',
                     border: '1px solid #bfdbfe',
                     display: 'flex',
@@ -495,9 +495,9 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
                   maxWidth: '82%',
                   padding: '10px 14px',
                   borderRadius: '8px',
-                  backgroundColor: isUser ? '#2563eb' : '#f8fafc',
+                  backgroundColor: isUser ? '#0f2c4f' : '#f5f8fc',
                   color: isUser ? '#ffffff' : '#0f172a',
-                  border: isUser ? 'none' : '1px solid #e2e8f0',
+                  border: isUser ? 'none' : '1px solid #e6edf5',
                   fontSize: '12px',
                   lineHeight: '1.5',
                   whiteSpace: 'pre-line'
@@ -520,7 +520,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
               style={{
                 width: '26px',
                 height: '26px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 backgroundColor: '#eff6ff',
                 border: '1px solid #bfdbfe',
                 display: 'flex',
@@ -556,7 +556,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
                 fontSize: '11px',
                 padding: '4px 10px',
                 borderRadius: '9999px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff',
                 color: '#334155',
                 cursor: 'pointer',
@@ -570,7 +570,7 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
       )}
 
       {/* Input Field */}
-      <div style={{ padding: '14px', borderTop: '1px solid #e2e8f0', display: 'flex', gap: '8px' }}>
+      <div style={{ padding: '14px', borderTop: '1px solid #f1f5f9', display: 'flex', gap: '8px' }}>
         <input
           type="text"
           value={inputMessage}
@@ -580,8 +580,8 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
           style={{
             flex: 1,
             padding: '8px 12px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
+            borderRadius: '8px',
+            border: '1px solid #d5dfeb',
             fontSize: '12px',
             outline: 'none',
             color: '#0f172a'
@@ -592,8 +592,8 @@ export const AiAssistantDrawer: React.FC<AiAssistantDrawerProps> = ({
           disabled={!inputMessage.trim() || isTyping}
           style={{
             padding: '0 14px',
-            borderRadius: '6px',
-            backgroundColor: '#2563eb',
+            borderRadius: '8px',
+            backgroundColor: '#0f2c4f',
             color: '#ffffff',
             border: 'none',
             cursor: !inputMessage.trim() || isTyping ? 'not-allowed' : 'pointer',

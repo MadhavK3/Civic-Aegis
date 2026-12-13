@@ -1,21 +1,21 @@
 import React from 'react';
 import {
-  LayoutDashboard,
-  Radio,
-  Bell,
-  Settings,
-  ChevronLeft,
-  ChevronRight,
-  Usb,
-  ShieldAlert,
-  ArrowLeftRight,
+  Home,
   MapPin,
-  FileText,
+  Radio,
+  ArrowLeftRight,
+  TriangleAlert,
   History,
-  Bot
+  FileText,
+  Bot,
+  Settings,
+  ChevronsLeft,
+  ChevronsRight,
+  Heart
 } from 'lucide-react';
 import type { PoleId } from '../types/telemetry';
-import civicAegisLogo from '../assets/civic-aegis-logo.png';
+import { NirikshaShield, CampusArt } from './brand/BrandArt';
+import { OPERATOR } from '../theme/tokens';
 
 export type ActiveView = 'dashboard' | 'compare' | 'fleet' | 'map' | 'history' | 'reports' | 'ai' | 'alerts' | 'settings';
 
@@ -32,6 +32,18 @@ interface SidebarProps {
   unresolvedAlertsCount?: number;
 }
 
+const NAV_ITEMS: Array<{ id: ActiveView; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> }> = [
+  { id: 'dashboard', label: 'Dashboard', icon: Home },
+  { id: 'map', label: 'Live Map', icon: MapPin },
+  { id: 'fleet', label: 'Fleet Nodes', icon: Radio },
+  { id: 'compare', label: 'Node Comparison', icon: ArrowLeftRight },
+  { id: 'alerts', label: 'Alerts', icon: TriangleAlert },
+  { id: 'history', label: 'Telemetry History', icon: History },
+  { id: 'reports', label: 'Reports', icon: FileText },
+  { id: 'ai', label: 'AI Diagnostics', icon: Bot },
+  { id: 'settings', label: 'Settings', icon: Settings }
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   setActiveView,
@@ -39,403 +51,118 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setCollapsed,
   downPoles,
   offlinePoles,
-  wsConnected,
-  selectedPort,
-  packetRate,
   unresolvedAlertsCount = 0
 }) => {
-  const totalAlerts = Math.max(downPoles.length + offlinePoles.length, unresolvedAlertsCount);
-
-  const navItems = [
-    {
-      id: 'dashboard' as ActiveView,
-      label: 'Dashboard',
-      icon: LayoutDashboard,
-      badge: null
-    },
-    {
-      id: 'map' as ActiveView,
-      label: 'Live Map View',
-      icon: MapPin,
-      badge: 'Spatial'
-    },
-    {
-      id: 'fleet' as ActiveView,
-      label: 'Fleet Nodes',
-      icon: Radio,
-      badge: offlinePoles.length > 0 ? `${offlinePoles.length} off` : null,
-      badgeColor: '#b45309',
-      badgeBg: '#fef3c7'
-    },
-    {
-      id: 'compare' as ActiveView,
-      label: 'Node Comparison',
-      icon: ArrowLeftRight,
-      badge: 'Dual'
-    },
-    {
-      id: 'alerts' as ActiveView,
-      label: 'Alerts & Hazards',
-      icon: Bell,
-      badge: totalAlerts > 0 ? `${totalAlerts}` : null,
-      badgeColor: '#dc2626',
-      badgeBg: '#fee2e2'
-    },
-    {
-      id: 'history' as ActiveView,
-      label: 'Telemetry History',
-      icon: History,
-      badge: null
-    },
-    {
-      id: 'reports' as ActiveView,
-      label: 'Reports & Audits',
-      icon: FileText,
-      badge: null
-    },
-    {
-      id: 'ai' as ActiveView,
-      label: 'AI Diagnostic View',
-      icon: Bot,
-      badge: 'AI'
-    },
-    {
-      id: 'settings' as ActiveView,
-      label: 'Settings',
-      icon: Settings,
-      badge: null
-    }
-  ];
+  const alertCount = Math.max(downPoles.length, unresolvedAlertsCount);
+  const offlineCount = offlinePoles.length;
 
   return (
-    <aside
-      style={{
-        width: collapsed ? '72px' : '240px',
-        backgroundColor: '#ffffff',
-        borderRight: '1px solid #e2e8f0',
-        display: 'flex',
-        flexDirection: 'column',
-        transition: 'width 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-        flexShrink: 0,
-        position: 'sticky',
-        top: 0,
-        height: '100vh',
-        zIndex: 40,
-        userSelect: 'none'
-      }}
-    >
-      {/* Brand / Logo Area */}
-      <div
-        style={{
-          height: '60px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: collapsed ? 'center' : 'space-between',
-          padding: collapsed ? '0' : '0 16px',
-          borderBottom: '1px solid #f1f5f9',
-          position: 'relative'
-        }}
-      >
-        {collapsed ? (
-          /* When collapsed: single centered button that expands on click */
-          <button
-            onClick={() => setCollapsed(false)}
-            title="Expand sidebar"
-            style={{
-              width: '40px',
-              height: '40px',
-              borderRadius: '10px',
-              backgroundColor: '#ffffff',
-              border: '1px solid #e2e8f0',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              position: 'relative',
-              padding: 0,
-              boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-              transition: 'all 0.15s ease'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'scale(1.04)';
-              e.currentTarget.style.borderColor = '#cbd5e1';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'scale(1)';
-              e.currentTarget.style.borderColor = '#e2e8f0';
-            }}
-          >
-            <img
-              src={civicAegisLogo}
-              alt="Civic-Aegis Logo"
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '7px',
-                objectFit: 'contain'
-              }}
-            />
-            <span
-              style={{
-                position: 'absolute',
-                bottom: '-3px',
-                right: '-3px',
-                backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '50%',
-                width: '14px',
-                height: '14px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#64748b'
-              }}
-            >
-              <ChevronRight style={{ width: '10px', height: '10px' }} />
-            </span>
-          </button>
-        ) : (
-          /* When expanded: logo + title + collapse chevron */
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
-              <img
-                src={civicAegisLogo}
-                alt="Civic-Aegis Logo"
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '8px',
-                  objectFit: 'contain',
-                  flexShrink: 0,
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-                }}
-              />
-              <div>
-                <div style={{ fontWeight: '700', fontSize: '14px', color: '#0f172a', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
-                  CIVIC-AEGIS
-                </div>
-                <div style={{ fontSize: '10px', color: '#64748b', fontWeight: '500', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Mesh Telemetry
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setCollapsed(true)}
-              title="Collapse sidebar"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '26px',
-                height: '26px',
-                borderRadius: '6px',
-                border: '1px solid #e2e8f0',
-                backgroundColor: '#f8fafc',
-                color: '#64748b',
-                cursor: 'pointer',
-                padding: 0
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#f1f5f9';
-                e.currentTarget.style.color = '#0f172a';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#f8fafc';
-                e.currentTarget.style.color = '#64748b';
-              }}
-            >
-              <ChevronLeft style={{ width: '15px', height: '15px' }} />
-            </button>
-          </>
-        )}
+    <aside className={`nk-sidebar${collapsed ? ' nk-sidebar--collapsed' : ''}`} aria-label="Primary navigation">
+      {/* Brand */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: collapsed ? '22px 0 18px' : '26px 18px 22px', position: 'relative' }}>
+        <NirikshaShield size={collapsed ? 40 : 70} />
+        <div className="nk-hide-collapsed" style={{ display: collapsed ? 'none' : 'block', textAlign: 'center', marginTop: '10px' }}>
+          <div style={{ fontSize: '25px', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.1 }}>NIRIKSHA</div>
+          <div style={{ fontSize: '12px', color: 'rgba(226,236,248,0.85)', marginTop: '6px', lineHeight: 1.4 }}>
+            Smart Flood &amp; Electrical
+            <br />
+            Hazard Monitoring
+          </div>
+        </div>
+        <button
+          type="button"
+          className="nk-icon-btn nk-hide-collapsed"
+          onClick={() => setCollapsed(!collapsed)}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          style={{
+            position: collapsed ? 'static' : 'absolute',
+            top: '10px',
+            right: '10px',
+            marginTop: collapsed ? '10px' : 0,
+            width: '24px',
+            height: '24px',
+            borderRadius: '8px',
+            color: 'rgba(226,236,248,0.7)',
+            background: 'rgba(255,255,255,0.06)'
+          }}
+        >
+          {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
+        </button>
       </div>
 
-      {/* Navigation Links */}
-      <nav style={{ flex: 1, padding: '14px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ height: '1px', margin: '0 18px 14px', background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent)' }} />
 
-        {navItems.map((item) => {
-          const isActive = activeView === item.id;
-          const IconComponent = item.icon;
-
+      {/* Navigation */}
+      <nav style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const isActive = activeView === id;
+          const badge = id === 'alerts' ? alertCount : id === 'fleet' ? offlineCount : 0;
+          const badgeColor = id === 'alerts' ? '#ef4444' : '#f59e0b';
           return (
             <button
-              key={item.id}
-              onClick={() => setActiveView(item.id)}
-              title={collapsed ? item.label : undefined}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: collapsed ? 'center' : 'space-between',
-                width: '100%',
-                padding: collapsed ? '10px 0' : '10px 12px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: isActive ? '#eff6ff' : 'transparent',
-                color: isActive ? '#2563eb' : '#475569',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                position: 'relative'
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.backgroundColor = '#f8fafc';
-                  e.currentTarget.style.color = '#0f172a';
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = '#475569';
-                }
-              }}
+              key={id}
+              type="button"
+              className={`nk-nav-item${isActive ? ' nk-nav-item--active' : ''}`}
+              onClick={() => setActiveView(id)}
+              title={collapsed ? label : undefined}
+              aria-current={isActive ? 'page' : undefined}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <IconComponent
+              <Icon size={21} strokeWidth={isActive ? 2.2 : 1.9} />
+              {!collapsed && <span className="nk-hide-collapsed" style={{ flex: 1, whiteSpace: 'nowrap' }}>{label}</span>}
+              {badge > 0 && (
+                <span
+                  aria-label={id === 'alerts' ? `${badge} active alerts` : `${badge} nodes offline`}
+                  title={id === 'fleet' ? `${badge} node(s) offline` : undefined}
                   style={{
-                    width: '19px',
-                    height: '19px',
-                    color: isActive ? '#2563eb' : '#64748b',
-                    flexShrink: 0
+                    position: collapsed ? 'absolute' : 'static',
+                    top: '8px',
+                    right: '14px',
+                    minWidth: '22px',
+                    height: '22px',
+                    padding: '0 6px',
+                    borderRadius: '9999px',
+                    backgroundColor: badgeColor,
+                    color: '#ffffff',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
                   }}
-                />
-                {!collapsed && (
-                  <span style={{ fontSize: '13px', fontWeight: isActive ? '600' : '500', whiteSpace: 'nowrap' }}>
-                    {item.label}
-                  </span>
-                )}
-              </div>
-
-              {/* Badges */}
-              {item.badge && (
-                collapsed ? (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: '6px',
-                      right: '10px',
-                      width: '8px',
-                      height: '8px',
-                      borderRadius: '50%',
-                      backgroundColor: item.badgeColor || '#dc2626'
-                    }}
-                  />
-                ) : (
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: '700',
-                      padding: '2px 7px',
-                      borderRadius: '9999px',
-                      backgroundColor: item.badgeBg || '#fee2e2',
-                      color: item.badgeColor || '#dc2626'
-                    }}
-                  >
-                    {item.badge}
-                  </span>
-                )
+                >
+                  {badge}
+                </span>
               )}
             </button>
           );
         })}
       </nav>
 
-      {/* System Status Footer Box */}
-      <div
-        style={{
-          padding: collapsed ? '14px 8px' : '14px 16px',
-          borderTop: '1px solid #e2e8f0',
-          backgroundColor: '#fafbfc'
-        }}
-      >
-        {!collapsed ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    backgroundColor: wsConnected ? '#10b981' : '#ef4444'
-                  }}
-                />
-                WebSocket
-              </span>
-              <span style={{ fontWeight: '600', color: wsConnected ? '#059669' : '#dc2626' }}>
-                {wsConnected ? 'Connected' : 'Offline'}
-              </span>
+      {/* Team card */}
+      {!collapsed && (
+        <div className="nk-hide-collapsed" style={{ padding: '16px 14px 14px' }}>
+          <div
+            style={{
+              borderRadius: '12px',
+              overflow: 'hidden',
+              background: 'linear-gradient(160deg, #1a3c63 0%, #12304f 100%)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.25)'
+            }}
+          >
+            <div style={{ padding: '14px 16px 4px' }}>
+              <div style={{ fontSize: '15px', fontWeight: 700 }}>{OPERATOR.team}</div>
+              <div style={{ fontSize: '12px', color: 'rgba(226,236,248,0.8)', marginTop: '2px' }}>{OPERATOR.institute}</div>
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Usb style={{ width: '13px', height: '13px' }} />
-                Ingestion Mode
-              </span>
-              <span style={{ fontWeight: '600', color: '#334155' }}>
-                {selectedPort || 'Gateway Serial'}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: '#64748b' }}>
-              <span>Frequency</span>
-              <span style={{ fontWeight: '600', color: '#334155' }}>{packetRate} Hz</span>
-            </div>
+            <CampusArt />
           </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
-            {/* Status indicator button / badge */}
-            <div
-              title={`WebSocket: ${wsConnected ? 'Connected' : 'Offline'} | ${selectedPort || 'Gateway Serial'} (${packetRate} Hz)`}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '8px',
-                border: '1px solid #e2e8f0',
-                backgroundColor: wsConnected ? '#f0fdf4' : '#fef2f2',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative',
-                cursor: 'default',
-                transition: 'all 0.15s ease'
-              }}
-            >
-              <span
-                style={{
-                  width: '9px',
-                  height: '9px',
-                  borderRadius: '50%',
-                  backgroundColor: wsConnected ? '#10b981' : '#ef4444',
-                  boxShadow: wsConnected ? '0 0 0 2px #bbf7d0' : '0 0 0 2px #fecaca'
-                }}
-              />
-            </div>
-
-            {/* Warnings indicator if any alerts present */}
-            {totalAlerts > 0 && (
-              <div
-                title={`${totalAlerts} Active Warnings`}
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '8px',
-                  backgroundColor: '#fee2e2',
-                  border: '1px solid #fecaca',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#dc2626',
-                  cursor: 'pointer'
-                }}
-                onClick={() => setActiveView('alerts')}
-              >
-                <ShieldAlert style={{ width: '18px', height: '18px' }} />
-              </div>
-            )}
+          <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(226,236,248,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+            Built for a Safer Tomorrow
+            <Heart size={13} fill="#3b82f6" color="#3b82f6" />
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </aside>
   );
 };

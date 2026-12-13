@@ -15,7 +15,7 @@ export const MapLegend: React.FC<MapLegendProps> = () => {
           top: '16px',
           right: '16px',
           backgroundColor: 'rgba(255,255,255,0.95)',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #e6edf5',
           borderRadius: '8px',
           padding: '6px 10px',
           display: 'flex',
@@ -40,7 +40,7 @@ export const MapLegend: React.FC<MapLegendProps> = () => {
           left: '16px',
           backgroundColor: 'rgba(255,255,255,0.96)',
           backdropFilter: 'blur(6px)',
-          border: '1px solid #cbd5e1',
+          border: '1px solid #d5dfeb',
           borderRadius: '8px',
           padding: '8px 12px',
           display: 'flex',
@@ -59,23 +59,15 @@ export const MapLegend: React.FC<MapLegendProps> = () => {
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981' }} />
             <span>Optimal</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#b91c1c' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#dc2626' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
             <span>Voltage Leak</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#c2410c' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f97316' }} />
-            <span>High Temp</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#0369a1' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#0ea5e9' }} />
-            <span>Severe Flood</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#a16207' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#b45309' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#eab308' }} />
             <span>Toppled Tilt</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#7e22ce' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#7c3aed' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#a855f7' }} />
             <span>ML Anomaly</span>
           </div>
@@ -89,7 +81,7 @@ export const MapLegend: React.FC<MapLegendProps> = () => {
           bottom: '16px',
           left: '16px',
           backgroundColor: 'rgba(255,255,255,0.95)',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #e6edf5',
           borderRadius: '8px',
           padding: '6px 12px',
           display: 'flex',
@@ -102,7 +94,7 @@ export const MapLegend: React.FC<MapLegendProps> = () => {
       >
         <span style={{ fontWeight: '600', color: '#0f172a' }}>Vector Spatial Scale</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <div style={{ width: '60px', height: '3px', backgroundColor: '#2563eb', borderRadius: '2px' }} />
+          <div style={{ width: '60px', height: '3px', backgroundColor: '#0f2c4f', borderRadius: '2px' }} />
           <span>100 m</span>
         </div>
       </div>

@@ -37,16 +37,16 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
   return (
     <section style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e2e8f0',
-      borderRadius: '8px',
+      border: '1px solid #e6edf5',
+      borderRadius: '14px',
       padding: '20px',
       display: 'flex',
       flexDirection: 'column',
       gap: '16px',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #f1f5f9', paddingBottom: '12px' }}>
-        <div style={{ width: '28px', height: '28px', borderRadius: '6px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+        <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
           <Database style={{ width: '16px', height: '16px' }} />
         </div>
         <div>
@@ -72,9 +72,9 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
               style={{
                 width: '100%',
                 padding: '7px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff'
               }}
               placeholder="localhost"
@@ -92,9 +92,9 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
               style={{
                 width: '100%',
                 padding: '7px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff'
               }}
               required
@@ -114,9 +114,9 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
               style={{
                 width: '100%',
                 padding: '7px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff'
               }}
               required
@@ -133,9 +133,9 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
               style={{
                 width: '100%',
                 padding: '7px 10px',
-                borderRadius: '6px',
+                borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 backgroundColor: '#ffffff'
               }}
               placeholder="••••••••"
@@ -155,9 +155,9 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
             style={{
               width: '100%',
               padding: '7px 10px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '12px',
-              border: '1px solid #cbd5e1',
+              border: '1px solid #d5dfeb',
               backgroundColor: '#ffffff'
             }}
             required
@@ -169,10 +169,10 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
             fontSize: '11px',
             fontWeight: '600',
             padding: '8px 12px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             backgroundColor: dbStatusMsg.isError ? '#fef2f2' : '#ecfdf5',
             color: dbStatusMsg.isError ? '#dc2626' : '#059669',
-            border: `1px solid ${dbStatusMsg.isError ? '#fecaca' : '#a7f3d0'}`
+            border: `1px solid ${dbStatusMsg.isError ? '#fca5a5' : '#a7f3d0'}`
           }}>
             {dbStatusMsg.text}
           </div>
@@ -184,8 +184,8 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
           style={{
             marginTop: '4px',
             padding: '9px 14px',
-            borderRadius: '6px',
-            backgroundColor: isUpdatingDb ? '#94a3b8' : '#2563eb',
+            borderRadius: '8px',
+            backgroundColor: isUpdatingDb ? '#94a3b8' : '#0f2c4f',
             color: '#ffffff',
             border: 'none',
             fontWeight: '600',
@@ -218,12 +218,12 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
             alignItems: 'center',
             gap: '6px',
             padding: '7px 12px',
-            borderRadius: '6px',
+            borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '600',
-            border: '1px solid #fecaca',
+            border: '1px solid #fca5a5',
             backgroundColor: '#fef2f2',
-            color: '#b91c1c',
+            color: '#dc2626',
             cursor: 'pointer'
           }}
         >

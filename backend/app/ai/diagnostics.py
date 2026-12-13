@@ -16,25 +16,19 @@ def build_offline_ai_response(
         p for p, data in latest_by_pole.items()
         if data.get("is_upright") is False or (data.get("tilt_angle") or 0) >= 15.0
     ]
-    flood_poles = [p for p, data in latest_by_pole.items() if (data.get("water_depth") or 0) > 100.0]
-    thermal_poles = [p for p, data in latest_by_pole.items() if (data.get("temperature") or 0) > 45.0]
     ml_anomalies = [p for p, data in latest_by_pole.items() if data.get("is_ml_anomaly") is True]
 
     if any(k in q for k in ["health", "status", "overview", "diagnos", "system state", "condition"]):
         lines = ["### CIVIC-AEGIS Fleet Diagnostic Assessment\n"]
-        if not voltage_hazards and not fallen_poles and not flood_poles and not thermal_poles and not ml_anomalies:
+        if not voltage_hazards and not fallen_poles and not ml_anomalies:
             lines.append("**[OK] Fleet Condition: OPTIMAL**")
-            lines.append("All active poles report safe electrical, flood, thermal, and structural orientation metrics.\n")
+            lines.append("All active poles report safe electrical and structural orientation metrics.\n")
         else:
             lines.append("**[WARNING] Fleet Condition: HAZARD ALERTS ACTIVE**\n")
             if voltage_hazards:
                 lines.append(f"- **[CRITICAL] Electrocution Hazard:** Voltage breach on Pole {', '.join(map(str, voltage_hazards))}.")
             if fallen_poles:
                 lines.append(f"- **[CRITICAL] Structural Tilt:** Inclination breach on Pole {', '.join(map(str, fallen_poles))}.")
-            if flood_poles:
-                lines.append(f"- **[WARNING] Submersion:** Water depth > 100cm on Pole {', '.join(map(str, flood_poles))}.")
-            if thermal_poles:
-                lines.append(f"- **[WARNING] High Temperature:** Ambient > 45C on Pole {', '.join(map(str, thermal_poles))}.")
             if ml_anomalies:
                 lines.append(f"- **[INFO] ML Isolation Forest Anomaly:** Multivariate drift on Pole {', '.join(map(str, ml_anomalies))}.")
 
@@ -45,7 +39,6 @@ def build_offline_ai_response(
                 v = d.get("voltage")
                 w = d.get("water_depth")
                 pwr = d.get("power")
-                t = d.get("temperature")
                 tilt = d.get("tilt_angle")
                 up = "Upright" if d.get("is_upright") is not False else "TILTED"
                 lines.append(
@@ -53,7 +46,6 @@ def build_offline_ai_response(
                     f" | Volt: {f'{v:.1f}V' if v is not None else 'N/A'}"
                     f" | Depth: {f'{w:.1f}cm' if w is not None else 'N/A'}"
                     f" | Power: {f'{pwr:.1f}W' if pwr is not None else 'N/A'}"
-                    f" | Temp: {f'{t:.1f}C' if t is not None else 'N/A'}"
                     f" | Tilt: {f'{tilt:.1f}deg' if tilt is not None else 'N/A'}"
                 )
             else:
@@ -79,33 +71,19 @@ def build_offline_ai_response(
         lines.append(f"  - Active Power: {f'{p2_power:.1f} W' if p2_power is not None else 'Not Connected'}")
         return "\n".join(lines)
 
-    if any(k in q for k in ["water", "depth", "flood", "submersion"]):
-        lines = ["### Water Depth & Inundation Analysis\n"]
+    if any(k in q for k in ["water", "depth", "submersion"]):
+        lines = ["### Water Submersion & Electrocution Coupling\n"]
         target_poles = [active_pole] if active_pole in latest_by_pole else [1, 2]
         for pid in target_poles:
-            depth = latest_by_pole.get(pid, {}).get("water_depth")
-            lines.append(f"- **Pole {pid} Ultrasonic Depth:** {f'{depth:.1f} cm' if depth is not None else 'Not connected'}")
-            if depth is not None:
-                if depth > 100:
-                    lines.append("  - **[CRITICAL]** Water depth surpassed the 100cm flood threshold.")
-                elif depth > 50:
-                    lines.append("  - **[WARNING]** Moderate water accumulation (50cm - 100cm).")
-                else:
-                    lines.append("  - **[OK]** Water level within normal limits (< 50cm).")
-        return "\n".join(lines)
-
-    if any(k in q for k in ["temp", "heat", "humid", "thermal", "weather", "dht"]):
-        lines = ["### Ambient Temperature & Humidity Analysis\n"]
-        for p in sorted(latest_by_pole.keys()) or [3]:
-            data = latest_by_pole.get(p, {})
-            t = data.get("temperature")
-            h = data.get("humidity")
+            pkt = latest_by_pole.get(pid, {})
+            depth = pkt.get("water_depth")
+            volt = pkt.get("voltage")
             lines.append(
-                f"- **Pole {p}:** Temp={f'{t:.1f} C' if t is not None else 'Not Connected'}, "
-                f"Humidity={f'{h:.1f}%' if h is not None else 'Not Connected'}"
+                f"- **Pole {pid}:** Depth={f'{depth:.1f} cm' if depth is not None else 'Not Connected'}, "
+                f"Voltage={f'{volt:.1f} V' if volt is not None else 'Not Connected'}"
             )
-            if t is not None and t > 45.0:
-                lines.append("  - **[WARNING]** Enclosure temperature exceeded 45.0 C margin.")
+            if volt is not None and volt > 5.0 and depth is not None and depth > 0:
+                lines.append("  - **[CRITICAL]** Live voltage leakage combined with standing water poses electrocution risk.")
         return "\n".join(lines)
 
     if any(k in q for k in ["tilt", "fallen", "fall", "collapse", "orientation", "imu", "angle", "pitch", "roll"]):
@@ -138,8 +116,7 @@ def build_offline_ai_response(
         f"Active open alerts: {len(active_alerts)}. Historical records analyzed: {stats_data.get('sample_count', 0)}. Try asking:",
         "- *'Assess overall fleet health'*",
         "- *'Check voltage leakage and electrocution safety'*",
-        "- *'What is the current water submersion level?'*",
-        "- *'Check temperature and humidity levels'*",
+        "- *'What is the water submersion level for electrocution risk?'*",
         "- *'Verify pole tilt and IMU orientation'*",
         "- *'Report Isolation Forest anomaly scores'*",
     ]

@@ -64,9 +64,9 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
       gap: '12px',
       backgroundColor: '#ffffff',
       padding: '12px 18px',
-      borderRadius: '8px',
-      border: '1px solid #e2e8f0',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+      borderRadius: '14px',
+      border: '1px solid #e6edf5',
+      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
     }}>
       {/* Left: Search Box and Single Filter Button */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 300px', maxWidth: '640px' }}>
@@ -76,9 +76,9 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          backgroundColor: '#f8fafc',
-          border: '1px solid #cbd5e1',
-          borderRadius: '6px',
+          backgroundColor: '#f5f8fc',
+          border: '1px solid #d5dfeb',
+          borderRadius: '8px',
           padding: '7px 12px'
         }}>
           <Search style={{ width: '15px', height: '15px', color: '#94a3b8', flexShrink: 0 }} />
@@ -115,10 +115,10 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
               alignItems: 'center',
               gap: '6px',
               padding: '7px 14px',
-              borderRadius: '6px',
+              borderRadius: '8px',
               fontSize: '13px',
               fontWeight: '600',
-              border: `1px solid ${activeFiltersCount > 0 ? '#93c5fd' : '#cbd5e1'}`,
+              border: `1px solid ${activeFiltersCount > 0 ? '#bfdbfe' : '#d5dfeb'}`,
               backgroundColor: activeFiltersCount > 0 ? '#eff6ff' : '#ffffff',
               color: activeFiltersCount > 0 ? '#2563eb' : '#334155',
               cursor: 'pointer',
@@ -133,7 +133,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                 style={{
                   fontSize: '11px',
                   fontWeight: '700',
-                  backgroundColor: '#2563eb',
+                  backgroundColor: '#0f2c4f',
                   color: '#ffffff',
                   borderRadius: '9999px',
                   padding: '1px 6px',
@@ -153,9 +153,9 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                 left: 0,
                 zIndex: 50,
                 backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #d5dfeb',
                 borderRadius: '8px',
-                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05)',
+                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.05)',
                 width: '290px',
                 padding: '14px 16px',
                 display: 'flex',
@@ -215,8 +215,8 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                     fontSize: '12px',
                     fontWeight: '500',
                     color: '#334155',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '6px',
+                    border: '1px solid #d5dfeb',
+                    borderRadius: '8px',
                     padding: '7px 10px',
                     backgroundColor: '#ffffff',
                     outline: 'none',
@@ -244,8 +244,8 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                       fontSize: '12px',
                       fontWeight: '500',
                       color: '#334155',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '6px',
+                      border: '1px solid #d5dfeb',
+                      borderRadius: '8px',
                       padding: '7px 10px',
                       backgroundColor: '#ffffff',
                       outline: 'none',
@@ -266,10 +266,10 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                 <button
                   onClick={() => setIsFilterOpen(false)}
                   style={{
-                    backgroundColor: '#2563eb',
+                    backgroundColor: '#0f2c4f',
                     color: '#ffffff',
                     border: 'none',
-                    borderRadius: '6px',
+                    borderRadius: '8px',
                     padding: '6px 14px',
                     fontSize: '12px',
                     fontWeight: '600',
@@ -294,8 +294,8 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
             fontSize: '12px',
             fontWeight: '600',
             color: '#334155',
-            border: '1px solid #cbd5e1',
-            borderRadius: '6px',
+            border: '1px solid #d5dfeb',
+            borderRadius: '8px',
             padding: '6px 10px',
             backgroundColor: '#ffffff',
             outline: 'none',

@@ -1,17 +1,27 @@
 import React, { useRef, useEffect } from 'react';
 import { Search, Filter, Layers, X } from 'lucide-react';
 
+export type FleetStatusFilter = 'all' | 'online' | 'down' | 'offline';
+
 interface FleetFilterBarProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  statusFilter: 'all' | 'online' | 'down' | 'offline';
-  onStatusFilterChange: (status: 'all' | 'online' | 'down' | 'offline') => void;
+  statusFilter: FleetStatusFilter;
+  onStatusFilterChange: (status: FleetStatusFilter) => void;
   isFilterOpen: boolean;
   onToggleFilterOpen: () => void;
   onCloseFilter: () => void;
   showingCount: number;
   totalCount: number;
+  onlineCount: number;
 }
+
+const STATUS_OPTIONS: { value: FleetStatusFilter; label: string }[] = [
+  { value: 'all', label: 'All states' },
+  { value: 'online', label: 'Online only' },
+  { value: 'offline', label: 'Offline only' },
+  { value: 'down', label: 'Tilted hazards' }
+];
 
 export const FleetFilterBar: React.FC<FleetFilterBarProps> = ({
   searchQuery,
@@ -22,221 +32,87 @@ export const FleetFilterBar: React.FC<FleetFilterBarProps> = ({
   onToggleFilterOpen,
   onCloseFilter,
   showingCount,
-  totalCount
+  totalCount,
+  onlineCount
 }) => {
   const filterRef = useRef<HTMLDivElement>(null);
   const activeFiltersCount = statusFilter !== 'all' ? 1 : 0;
 
   useEffect(() => {
+    if (!isFilterOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
-        onCloseFilter();
-      }
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) onCloseFilter();
     };
-    if (isFilterOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseFilter();
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
     };
   }, [isFilterOpen, onCloseFilter]);
 
   return (
-    <div
-      style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid #e2e8f0',
-        borderRadius: '8px',
-        padding: '12px 18px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 300px', maxWidth: '640px' }}>
-        {/* Search Box */}
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#f8fafc',
-            border: '1px solid #cbd5e1',
-            borderRadius: '6px',
-            padding: '7px 12px'
-          }}
-        >
-          <Search style={{ width: '15px', height: '15px', color: '#94a3b8', flexShrink: 0 }} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search poles by ID, name, role or sensor..."
-            style={{
-              border: 'none',
-              outline: 'none',
-              fontSize: '13px',
-              color: '#0f172a',
-              width: '100%',
-              backgroundColor: 'transparent'
-            }}
-          />
-          {searchQuery && (
-            <button
-              onClick={() => onSearchChange('')}
-              style={{ border: 'none', background: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px' }}
-            >
-              <X style={{ width: '14px', height: '14px' }} />
-            </button>
-          )}
-        </div>
-
-        {/* Unified Filter Button & Popover */}
-        <div style={{ position: 'relative' }} ref={filterRef}>
-          <button
-            onClick={onToggleFilterOpen}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 14px',
-              borderRadius: '6px',
-              fontSize: '13px',
-              fontWeight: '600',
-              border: `1px solid ${activeFiltersCount > 0 ? '#93c5fd' : '#cbd5e1'}`,
-              backgroundColor: activeFiltersCount > 0 ? '#eff6ff' : '#ffffff',
-              color: activeFiltersCount > 0 ? '#2563eb' : '#334155',
-              cursor: 'pointer',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            <Filter style={{ width: '14px', height: '14px' }} />
-            <span>Filter</span>
-            {activeFiltersCount > 0 && (
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  borderRadius: '9999px',
-                  padding: '1px 6px',
-                  lineHeight: 1
-                }}
-              >
-                {activeFiltersCount}
-              </span>
-            )}
+    <div className="nk-fleet-toolbar">
+      <label className="nk-fleet-search">
+        <Search size={20} color="#334155" strokeWidth={2.2} />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search poles by ID, name, role or sensor..."
+          aria-label="Search poles"
+        />
+        {searchQuery && (
+          <button type="button" className="nk-fleet-search__clear" onClick={() => onSearchChange('')} aria-label="Clear search">
+            <X size={16} />
           </button>
+        )}
+      </label>
 
-          {isFilterOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                left: 0,
-                zIndex: 50,
-                backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05)',
-                width: '260px',
-                padding: '14px 16px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '12px'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Filter Nodes</span>
-                {statusFilter !== 'all' && (
-                  <button
-                    onClick={() => onStatusFilterChange('all')}
-                    style={{
-                      border: 'none',
-                      background: 'none',
-                      fontSize: '11px',
-                      color: '#2563eb',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      padding: 0
-                    }}
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
+      <div className="nk-fleet-filter" ref={filterRef}>
+        <button
+          type="button"
+          className={`nk-fleet-pill-btn${activeFiltersCount > 0 ? ' is-active' : ''}`}
+          onClick={onToggleFilterOpen}
+          aria-haspopup="dialog"
+          aria-expanded={isFilterOpen}
+        >
+          <Filter size={18} strokeWidth={2.2} />
+          Filter
+          {activeFiltersCount > 0 && <span className="nk-fleet-pill-btn__count">{activeFiltersCount}</span>}
+        </button>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>
-                  Node Health State:
-                </label>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => onStatusFilterChange(e.target.value as any)}
-                  style={{
-                    padding: '7px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    fontSize: '12px',
-                    fontWeight: '500',
-                    color: '#334155',
-                    backgroundColor: '#ffffff',
-                    outline: 'none',
-                    cursor: 'pointer',
-                    width: '100%'
-                  }}
-                >
-                  <option value="all">All States</option>
-                  <option value="online">Online Only</option>
-                  <option value="down">Tilted Hazards Only</option>
-                  <option value="offline">Offline Only</option>
-                </select>
-              </div>
-
-              <div style={{ paddingTop: '8px', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  onClick={onCloseFilter}
-                  style={{
-                    backgroundColor: '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '5px 12px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Apply Filter
+        {isFilterOpen && (
+          <div className="nk-fleet-popover" role="dialog" aria-label="Filter nodes">
+            <div className="nk-fleet-popover__head">
+              <span>Filter Nodes</span>
+              {statusFilter !== 'all' && (
+                <button type="button" className="nk-fleet-popover__reset" onClick={() => onStatusFilterChange('all')}>
+                  Reset
                 </button>
-              </div>
+              )}
             </div>
-          )}
-        </div>
+            <span className="nk-fleet-popover__label" id="nk-fleet-status-label">
+              Node health state
+            </span>
+            <div className="nk-fleet-chips" role="group" aria-labelledby="nk-fleet-status-label">
+              {STATUS_OPTIONS.map((opt) => (
+                <button key={opt.value} type="button" aria-pressed={statusFilter === opt.value} onClick={() => onStatusFilterChange(opt.value)}>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '6px 14px',
-          borderRadius: '6px',
-          backgroundColor: '#eff6ff',
-          color: '#1d4ed8',
-          border: '1px solid #bfdbfe',
-          fontSize: '12px',
-          fontWeight: '600'
-        }}
-      >
-        <Layers style={{ width: '15px', height: '15px' }} />
+      <div className="nk-fleet-count" role="status" aria-live="polite">
+        <Layers size={20} color="#1d4ed8" strokeWidth={2.2} />
         Showing {showingCount} of {totalCount} Nodes
+        <i className={onlineCount > 0 ? 'is-live' : undefined} title={`${onlineCount} of ${totalCount} online`} />
       </div>
     </div>
   );
