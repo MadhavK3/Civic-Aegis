@@ -12,6 +12,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { SimulationBanner } from './components/layout/SimulationBanner';
 import { VoltageEmergencyModal } from './components/modals/VoltageEmergencyModal';
+import { PoleDownBanner } from './components/alerts/PoleDownBanner';
 import { nodeLabel, useNodes } from './state/nodes';
 import { fromWireList } from './utils/wire';
 import { apiFetch } from './api/client';
@@ -171,10 +172,15 @@ export default function App() {
   if (activeView === null) return <Navigate to="/" replace />;
 
   const fullWindow = activeView === 'map' || activeView === 'setup';
-  const silentBanner = silentEmergencies.length > 0 && (
-    <div role="alert" className="nk-callout nk-callout--critical" style={{ marginBottom: fullWindow ? 0 : '16px' }}>
-      {silentEmergencies.map((e) => `${nodeLabel(e.poleId)}: ${e.kind} hazard, then signal lost`).join('; ')}. Treat as still live.
-    </div>
+  const silentBanner = (
+    <>
+      <PoleDownBanner latestByNode={latestByNode} onOpenPole={(poleId) => go('map', poleId)} />
+      {silentEmergencies.length > 0 && (
+        <div role="alert" className="nk-callout nk-callout--critical" style={{ marginBottom: fullWindow ? 0 : '16px' }}>
+          {silentEmergencies.map((e) => `${nodeLabel(e.poleId)}: ${e.kind} hazard, then signal lost`).join('; ')}. Treat as still live.
+        </div>
+      )}
+    </>
   );
 
   const page = (() => {
@@ -316,6 +322,8 @@ export default function App() {
         onAcknowledge={acknowledge}
         audioMuted={audioMuted}
         onToggleMute={() => setAudioMuted(!audioMuted)}
+        packets={latestByNode}
+        waterLimits={thresholds}
         onNavigateToLocation={(poleId) => {
           go('map', poleId);
           acknowledge();
