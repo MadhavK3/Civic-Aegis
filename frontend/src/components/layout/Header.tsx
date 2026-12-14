@@ -29,7 +29,7 @@ export interface HeaderProps {
 }
 
 const VIEW_TITLE: Record<ActiveView, string> = {
-  dashboard: 'CIVIC-AEGIS Dashboard',
+  dashboard: 'Dashboard',
   map: 'Live Sensor Map',
   fleet: 'Fleet Nodes',
   compare: 'Node Comparison',
