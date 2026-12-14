@@ -24,17 +24,17 @@
 
 | Dashboard | Live map |
 | :---: | :---: |
-| ![Dashboard with three nodes, live water levels and the sensor map](docs/screenshots/dashboard.png) | ![Live map with mesh links, coverage and node telemetry](docs/screenshots/map.png) |
+| ![Dashboard with three nodes, live water levels and the sensor map](docs/screenshots/dashboard.webp) | ![Live map with mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
 | **Voltage emergency (critical SOS)** | **Alerts** |
-| ![Critical SOS dialog with the voltage, tilt and water readings of the pole](docs/screenshots/voltage-emergency.png) | ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.png) |
+| ![Critical SOS dialog with the voltage, tilt and water readings of the pole](docs/screenshots/voltage-emergency.webp) | ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) |
 | **3D pole inspection** | **Sensor box opened** |
-| ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.png) | ![The NIRIKSHA box with its cover off: the zero PCB with the ESP32 and sensors](docs/screenshots/inspection-3d-open.png) |
+| ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.webp) | ![The NIRIKSHA box with its cover off: the zero PCB with the ESP32 and sensors](docs/screenshots/inspection-3d-open.webp) |
 | **Fleet nodes** | **Node comparison** |
-| ![Fleet nodes with each sensor's status](docs/screenshots/fleet.png) | ![Two nodes compared side by side](docs/screenshots/compare.png) |
+| ![Fleet nodes with each sensor's status](docs/screenshots/fleet.webp) | ![Two nodes compared side by side](docs/screenshots/compare.webp) |
 | **Telemetry history** | **Reports** |
-| ![Telemetry history with search, sort and date range](docs/screenshots/history.png) | ![Reports with alert counts and CSV export](docs/screenshots/reports.png) |
+| ![Telemetry history with search, sort and date range](docs/screenshots/history.webp) | ![Reports with alert counts and CSV export](docs/screenshots/reports.webp) |
 | **Site setup: poles along a road** | **Settings** |
-| ![Three nodes placed 130 m apart on the poles along a road in Site Setup](docs/screenshots/site-setup.png) | ![Stream, thresholds and connection settings](docs/screenshots/settings.png) |
+| ![Three nodes placed 130 m apart on the poles along a road in Site Setup](docs/screenshots/site-setup.webp) | ![Stream, thresholds and connection settings](docs/screenshots/settings.webp) |
 
 The readings come from the fake boards used by the browser tests. To regenerate the images, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone).
 
