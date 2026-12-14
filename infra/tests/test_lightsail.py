@@ -8,7 +8,7 @@ from aegis_infra.config import AegisConfig
 
 
 def _synth_template() -> Template:
-    app = cdk.App(context={"account": "742435394268", "region": "ap-south-1", "domain_name": "aegis.example.com"})
+    app = cdk.App(context={"account": "111111111111", "region": "us-east-1"})
     stack = build(app, AegisConfig.from_node(app.node))
     return Template.from_stack(stack)
 
@@ -41,3 +41,19 @@ def test_no_expensive_legacy_resources():
         "AWS::Kinesis::Stream",
     ):
         template.resource_count_is(resource_type, 0)
+
+
+def test_cognito_hardened_mfa_and_password_policy():
+    template = _synth_template()
+    template.has_resource_properties("AWS::Cognito::UserPool", {
+        "MfaConfiguration": "ON",
+        "Policies": {
+            "PasswordPolicy": {
+                "MinimumLength": 12,
+                "RequireLowercase": True,
+                "RequireUppercase": True,
+                "RequireNumbers": True,
+                "RequireSymbols": True,
+            }
+        },
+    })

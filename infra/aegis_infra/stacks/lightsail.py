@@ -30,12 +30,19 @@ class LightsailAegisStack(Stack):
             "fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile",
             "echo '/swapfile none swap sw 0 0' >> /etc/fstab",
             "apt-get update -y",
-            "apt-get install -y ca-certificates curl git",
+            "apt-get install -y ca-certificates curl git ufw fail2ban",
+            "ufw default deny incoming",
+            "ufw default allow outgoing",
+            "ufw allow 22/tcp",
+            "ufw allow 80/tcp",
+            "ufw allow 443/tcp",
+            "ufw --force enable",
+            "systemctl enable --now fail2ban",
+            "sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config && systemctl restart ssh || true",
             "curl -fsSL https://get.docker.com | sh",
             "mkdir -p /opt/civic-aegis",
             f"git clone {cfg.repo_url} /opt/civic-aegis || true",
             "cd /opt/civic-aegis",
-            f"echo 'DOMAIN_NAME={cfg.domain_name}' > .env",
             "docker compose -f docker-compose.lightsail.yml up -d || true",
         ])
 
@@ -70,13 +77,24 @@ class LightsailAegisStack(Stack):
             user_pool_name=f"{cfg.prefix}-users",
             self_sign_up_enabled=False,
             sign_in_aliases=cognito.SignInAliases(email=True),
+            mfa=cognito.Mfa.REQUIRED,
+            mfa_second_factor=cognito.MfaSecondFactor(sms=False, otp=True),
+            password_policy=cognito.PasswordPolicy(
+                min_length=12,
+                require_lowercase=True,
+                require_uppercase=True,
+                require_digits=True,
+                require_symbols=True,
+            ),
             removal_policy=RemovalPolicy.RETAIN,
         )
 
         self.user_pool_client = self.user_pool.add_client(
             "AegisWebClient",
-            auth_flows=cognito.AuthFlow(user_srp=True, user_password=True),
+            auth_flows=cognito.AuthFlow(user_srp=True),
             generate_secret=False,
+            enable_token_revocation=True,
+            prevent_user_existence_errors=True,
         )
 
         self.iot_rule = iot.CfnTopicRule(
@@ -89,7 +107,7 @@ class LightsailAegisStack(Stack):
                 actions=[
                     iot.CfnTopicRule.ActionProperty(
                         http=iot.CfnTopicRule.HttpActionProperty(
-                            url=f"https://{cfg.domain_name}/api/ingest/iot",
+                            url=f"https://{self.static_ip.attr_ip_address}/api/ingest/iot",
                         )
                     )
                 ],

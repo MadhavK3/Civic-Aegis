@@ -1,11 +1,5 @@
 version: 0.2
 
-env:
-  variables:
-    AWS_DEFAULT_REGION: ap-south-1
-    CDK_DEFAULT_ACCOUNT: "742435394268"
-    CDK_DEFAULT_REGION: ap-south-1
-
 phases:
   install:
     runtime-versions:
@@ -17,7 +11,4 @@ phases:
     commands:
       - cd "$CODEBUILD_SRC_DIR/infra"
       - eval $(aws configure export-credentials --format env)
-      - |
-        npx cdk deploy --all --require-approval never \
-          -c region=ap-south-1 \
-          -c bundle_id=nano_3_0
+      - npx cdk deploy --all --require-approval never -c bundle_id=nano_3_0
