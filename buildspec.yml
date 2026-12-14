@@ -2,7 +2,6 @@ version: 0.2
 
 env:
   variables:
-    CDK_PROFILE: lean
     AWS_DEFAULT_REGION: ap-south-1
     CDK_DEFAULT_ACCOUNT: "742435394268"
     CDK_DEFAULT_REGION: ap-south-1
@@ -14,34 +13,11 @@ phases:
       nodejs: 22
     commands:
       - cd infra && npm ci && pip install -r requirements.txt
-  pre_build:
-    commands:
-      - cd "$CODEBUILD_SRC_DIR/backend"
-      - |
-        for d in call_dispatcher call_events auth_define_challenge auth_create_challenge auth_verify_challenge ingest_worker; do
-          mkdir -p "lambdas/$d"
-          cp -r app "lambdas/$d/" || true
-        done
   build:
     commands:
       - cd "$CODEBUILD_SRC_DIR/infra"
-      - |
-        eval $(python3 -c '
-        import os, json, urllib.request
-        uri = os.environ.get("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "")
-        if uri:
-            data = json.loads(urllib.request.urlopen("http://169.254.170.2" + uri).read())
-            print(f"export AWS_ACCESS_KEY_ID={data[\"AccessKeyId\"]}")
-            print(f"export AWS_SECRET_ACCESS_KEY={data[\"SecretAccessKey\"]}")
-            print(f"export AWS_SESSION_TOKEN={data[\"Token\"]}")
-        ')
+      - eval $(aws configure export-credentials --format env)
       - |
         npx cdk deploy --all --require-approval never \
-          -c profile=${CDK_PROFILE} \
-          -c alb_certificate_arn=arn:aws:acm:ap-south-1:742435394268:certificate/d7e928ea-d1f2-4ea7-ad55-1054bd1394ec \
-          -c cognito_domain_prefix=civic-aegis-742435394268 \
-          -c image_tag=${CODEBUILD_RESOLVED_SOURCE_VERSION:-latest} \
-          -c vpn_server_certificate_arn=arn:aws:acm:ap-south-1:742435394268:certificate/5d347d8e-ff44-428d-bf43-79d4554ab9f9 \
-          -c vpn_client_root_certificate_arn=arn:aws:acm:ap-south-1:742435394268:certificate/bbf4ee07-c8b9-4890-9b32-19ee55ff6853 \
-          -c vpn_saml_provider_arn="" \
-          -c vpn_authorized_group_id=91e31d2a-b031-7076-3513-1e10fcb40fbf
+          -c region=ap-south-1 \
+          -c bundle_id=nano_3_0
