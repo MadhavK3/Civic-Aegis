@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { HardwareModule, ModuleState } from './poleHardware';
 import { MODULE_STATE_LABEL } from './poleHardware';
+import { bolts, contactShadow, crossarm, grainTexture, shadowed } from './poleParts';
+import { arc, buildNetwork, nodePosition, tag, type SceneLink, type SceneNode } from './networkLayer';
 
 /*
  * Procedural model of a deployed NIRIKSHA pole. Units are metres, +y is up,
@@ -33,7 +36,8 @@ export interface PoleSceneState {
   isRoot: boolean;
   online: boolean;
   modules: SceneModule[];
-  neighbours: SceneNeighbour[];
+  nodes: SceneNode[];
+  links: SceneLink[];
   pitchDeg: number | null;
   rollDeg: number | null;
   tiltedBySwitch: boolean;
@@ -71,6 +75,9 @@ const ENCLOSURE_Y = 3.0;
 const ARM_Y = 1.9;
 const ARM_LENGTH = 0.62;
 const INTRO_SECONDS = 2.1;
+const NODE_CAMERA = new THREE.Vector3(4.5, 3.9, 5.9);
+const NODE_TARGET = new THREE.Vector3(0, 2.5, 0);
+const OVERHEAD = new THREE.Vector3(1.5, 46, 6);
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -92,6 +99,9 @@ export class PoleScene {
   private readonly linkGroup = new THREE.Group();
   private readonly fxGroup = new THREE.Group();
   private water: THREE.Mesh | null = null;
+  private readonly concreteGrain = grainTexture(64, 190, 255, 3);
+  private readonly groundGrain = grainTexture(128, 225, 255, 40);
+  private readonly zincGrain = grainTexture(32, 150, 255, 4);
   private statusLed: THREE.Mesh | null = null;
   private signature = '';
   private state: PoleSceneState | null = null;
@@ -100,15 +110,20 @@ export class PoleScene {
   private pings: Ping[] = [];
   private glows: { mat: THREE.MeshStandardMaterial; base: number; t: number }[] = [];
   private anchors = new Map<string, THREE.Vector3>();
-  private neighbourAnchors = new Map<number, THREE.Vector3>();
+  private nodeAnchors = new Map<number, THREE.Vector3>();
+  private beacons = new Map<number, THREE.Mesh>();
+  private view: 'network' | 'node' = 'network';
+  private radius = 0;
+  private ground!: THREE.Mesh;
+  private grid!: THREE.GridHelper;
   private usbPath: THREE.CatmullRomCurve3 | null = null;
 
   private introT = 1;
   private introStartedAt = 0;
-  private readonly introFrom = new THREE.Vector3(1.5, 46, 6);
-  private readonly introTo = new THREE.Vector3(4.5, 3.9, 5.9);
+  private readonly introFrom = new THREE.Vector3();
+  private readonly introTo = new THREE.Vector3();
   private readonly targetFrom = new THREE.Vector3(0, 0, 0);
-  private readonly targetTo = new THREE.Vector3(0, 2.5, 0);
+  private readonly targetTo = new THREE.Vector3();
   private frame = 0;
   private slowFrames = 0;
   private sampledFrames = 0;
@@ -126,6 +141,9 @@ export class PoleScene {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Every shadow caster is static between rebuilds, so the map is redrawn only when one happens
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.domElement.style.display = 'block';
     host.appendChild(this.renderer.domElement);
 
@@ -156,7 +174,11 @@ export class PoleScene {
   }
 
   /** Camera travels from a map-like overhead view down to the pole. */
-  playIntro() {
+  playIntro(fromHere = false) {
+    const goal = this.view === 'network' && this.state?.nodes.length ? this.overview() : null;
+    this.introTo.copy(goal?.position ?? NODE_CAMERA);
+    this.targetTo.copy(goal?.target ?? NODE_TARGET);
+    this.labelRenderer.domElement.classList.toggle('nk-pole3d-overview', Boolean(goal));
     if (this.reducedMotion) {
       this.introT = 1;
       this.camera.position.copy(this.introTo);
@@ -165,8 +187,15 @@ export class PoleScene {
     }
     this.introT = 0;
     this.introStartedAt = performance.now();
-    this.camera.position.copy(this.introFrom);
-    this.controls.target.copy(this.targetFrom);
+    if (fromHere) {
+      this.introFrom.copy(this.camera.position);
+      this.targetFrom.copy(this.controls.target);
+    } else {
+      this.introFrom.copy(this.targetTo).add(OVERHEAD);
+      this.targetFrom.set(this.targetTo.x, 0, this.targetTo.z);
+      this.camera.position.copy(this.introFrom);
+      this.controls.target.copy(this.targetFrom);
+    }
     this.controls.enabled = false;
   }
 
@@ -182,7 +211,8 @@ export class PoleScene {
       next.online,
       next.showLabels,
       next.modules.map((m) => [m.spec.id, m.state, m.reading]),
-      next.neighbours.map((n) => [n.id, n.online, Math.round(n.distanceM)]),
+      next.nodes.map((n) => [n.id, n.label, n.online, n.hazard, Math.round(n.distanceM), Math.round(n.bearingDeg)]),
+      next.links.map((l) => [l.from, l.to]),
       next.pitchDeg === null ? null : Math.round(next.pitchDeg),
       next.rollDeg === null ? null : Math.round(next.rollDeg),
       next.tiltedBySwitch,
@@ -208,25 +238,22 @@ export class PoleScene {
         if (m.spec.kind === 'ultrasonic') this.spawnPing();
         this.flashModule(m.spec.id);
       }
-      const enclosure = this.anchors.get('esp32');
-      if (!enclosure) return;
-      if (st.isRoot) {
-        this.sendDownUsb();
-      } else {
-        // The packet reached the dashboard, so it physically crossed the mesh to the root hub.
-        const root = st.neighbours.find((n) => n.isRoot);
-        const target = root && this.neighbourAnchors.get(root.id);
-        if (target) this.spawnPulse(this.arc(enclosure, target), COLOURS.link);
-      }
-      return;
     }
+    this.relayPacket(fromPoleId, new Set());
+  }
 
-    // Root hub view: a relay's packet travels in over the mesh, then down the USB bridge.
-    if (st.isRoot) {
-      const from = this.neighbourAnchors.get(fromPoleId);
-      const enclosure = this.anchors.get('esp32');
-      if (!from || !enclosure) return;
-      this.spawnPulse(this.arc(from, enclosure), COLOURS.link, () => this.sendDownUsb());
+  /** The packet reached the dashboard, so it crossed the mesh: show it hop by hop to its gateway. */
+  private relayPacket(id: number, visited: Set<number>) {
+    const st = this.state;
+    if (!st || this.disposed) return;
+    visited.add(id);
+    const link = st.links.find((l) => l.from === id);
+    const from = this.nodeAnchors.get(id);
+    const to = link && this.nodeAnchors.get(link.to);
+    if (link && from && to && !visited.has(link.to)) {
+      this.spawnPulse(arc(from, to), link.colour, () => this.relayPacket(link.to, visited));
+    } else if (id === st.poleId && st.isRoot) {
+      this.sendDownUsb();
     }
   }
 
@@ -246,6 +273,7 @@ export class PoleScene {
       else mat?.dispose();
     });
     this.scene.environment?.dispose();
+    for (const t of [this.concreteGrain, this.groundGrain, this.zincGrain]) t.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.labelRenderer.domElement.remove();
@@ -272,24 +300,30 @@ export class PoleScene {
     sun.shadow.camera.top = 11;
     sun.shadow.camera.bottom = -4;
     sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
     this.scene.add(sun);
 
     const ground = new THREE.Mesh(
       new THREE.CircleGeometry(40, 72),
-      new THREE.MeshStandardMaterial({ color: '#cdd8e4', roughness: 0.96 })
+      new THREE.MeshStandardMaterial({ color: '#cdd8e4', map: this.groundGrain, roughness: 0.96 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
+    this.ground = ground;
 
     const pad = new THREE.Mesh(
       new THREE.CircleGeometry(1.6, 48),
-      new THREE.MeshStandardMaterial({ color: '#b3bdc9', roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ color: '#b3bdc9', map: this.concreteGrain, roughness: 0.9 })
     );
     pad.rotation.x = -Math.PI / 2;
     pad.position.y = 0.004;
     pad.receiveShadow = true;
     this.scene.add(pad);
+
+    const contact = contactShadow(0.95, 0.45);
+    contact.position.y = 0.008;
+    this.scene.add(contact);
 
     const grid = new THREE.GridHelper(60, 60, '#b2c2d4', '#c7d3e1');
     grid.position.y = 0.006;
@@ -297,6 +331,7 @@ export class PoleScene {
     gm.transparent = true;
     gm.opacity = 0.55;
     this.scene.add(grid);
+    this.grid = grid;
   }
 
   private rebuild() {
@@ -305,7 +340,8 @@ export class PoleScene {
     this.clearGroup(this.tiltGroup);
     this.clearGroup(this.linkGroup);
     this.anchors.clear();
-    this.neighbourAnchors.clear();
+    this.nodeAnchors.clear();
+    this.beacons.clear();
     this.glows = [];
     this.statusLed = null;
     this.usbPath = null;
@@ -332,7 +368,8 @@ export class PoleScene {
       this.buildModule(m, labelSlots);
     }
 
-    this.buildNeighbours(st);
+    this.buildNetwork(st);
+    this.renderer.shadowMap.needsUpdate = true;
 
     if (st.waterDepthCm !== null && st.waterDepthCm > 0) {
       const depth = Math.min(st.waterDepthCm / 100, 1.6);
@@ -349,35 +386,45 @@ export class PoleScene {
   }
 
   private buildPoleStructure() {
-    const concrete = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.92 });
-    const steel = new THREE.MeshStandardMaterial({ color: COLOURS.steel, metalness: 0.85, roughness: 0.34 });
+    const concrete = new THREE.MeshStandardMaterial({ color: '#948e88', map: this.concreteGrain, bumpMap: this.concreteGrain, bumpScale: 0.6, roughness: 0.92 });
+    const steel = new THREE.MeshStandardMaterial({ color: COLOURS.steel, metalness: 0.85, roughness: 0.55, roughnessMap: this.zincGrain });
     const darkSteel = new THREE.MeshStandardMaterial({ color: '#6b7684', metalness: 0.8, roughness: 0.4 });
 
-    const foundation = this.mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.25, 32), concrete);
+    const foundation = this.mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.25, 48), concrete);
     foundation.position.y = 0.125;
     this.poleRoot.add(foundation);
 
-    const plate = this.mesh(new THREE.BoxGeometry(0.46, 0.035, 0.46), darkSteel);
+    const plate = this.mesh(new RoundedBoxGeometry(0.46, 0.035, 0.46, 2, 0.01), darkSteel);
     plate.position.y = 0.268;
     this.tiltGroup.add(plate);
-    for (const [x, z] of [[0.17, 0.17], [-0.17, 0.17], [0.17, -0.17], [-0.17, -0.17]]) {
-      const bolt = this.mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.06, 10), darkSteel);
-      bolt.position.set(x, 0.3, z);
-      this.tiltGroup.add(bolt);
+    this.tiltGroup.add(bolts([[0.17, 0.3, 0.17], [-0.17, 0.3, 0.17], [0.17, 0.3, -0.17], [-0.17, 0.3, -0.17]], darkSteel));
+
+    // Triangular stiffeners welded between the shaft and the base plate
+    const profile = new THREE.Shape().moveTo(0, 0).lineTo(0.09, 0).lineTo(0, 0.2);
+    const gusset = new THREE.ExtrudeGeometry(profile, { depth: 0.014, bevelEnabled: false }).translate(radiusAt(BASE_Y) - 0.004, 0, -0.007);
+    for (let i = 0; i < 4; i++) {
+      const fin = this.mesh(gusset, darkSteel);
+      fin.position.y = BASE_Y - 0.004;
+      fin.rotation.y = (i * Math.PI) / 2;
+      this.tiltGroup.add(fin);
     }
 
-    const shaft = this.mesh(new THREE.CylinderGeometry(radiusAt(BASE_Y + POLE_HEIGHT), radiusAt(BASE_Y), POLE_HEIGHT, 12), steel);
+    const shaft = this.mesh(new THREE.CylinderGeometry(radiusAt(BASE_Y + POLE_HEIGHT), radiusAt(BASE_Y), POLE_HEIGHT, 24), steel);
     shaft.position.y = BASE_Y + POLE_HEIGHT / 2;
     this.tiltGroup.add(shaft);
 
-    const cap = this.mesh(new THREE.SphereGeometry(radiusAt(BASE_Y + POLE_HEIGHT) * 1.05, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkSteel);
+    const cap = this.mesh(new THREE.SphereGeometry(radiusAt(BASE_Y + POLE_HEIGHT) * 1.05, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkSteel);
     cap.position.y = BASE_Y + POLE_HEIGHT;
     this.tiltGroup.add(cap);
 
+    const armY = BASE_Y + POLE_HEIGHT - 0.3;
+    this.tiltGroup.add(crossarm(armY, radiusAt(armY), darkSteel));
+
     // Hand-hole door near the base, as on a real street pole
-    const door = this.mesh(new THREE.BoxGeometry(0.09, 0.26, 0.02), darkSteel);
+    const door = this.mesh(new RoundedBoxGeometry(0.09, 0.26, 0.02, 2, 0.008), darkSteel);
     door.position.set(0, 0.85, radiusAt(0.85) + 0.004);
     this.tiltGroup.add(door);
+    this.tiltGroup.add(bolts([[0, 0.95, radiusAt(0.85) + 0.008], [0, 0.75, radiusAt(0.85) + 0.008]], steel));
   }
 
   private buildEnclosure(st: PoleSceneState) {
@@ -387,13 +434,28 @@ export class PoleScene {
     const band = new THREE.MeshStandardMaterial({ color: '#4b5563', metalness: 0.7, roughness: 0.35 });
 
     const z = r + 0.1;
-    const box = this.mesh(new THREE.BoxGeometry(0.36, 0.46, 0.17), body);
+    const box = this.mesh(new RoundedBoxGeometry(0.36, 0.46, 0.17, 3, 0.025), body);
     box.position.set(0, ENCLOSURE_Y, z);
     this.tiltGroup.add(box);
 
-    const lid = this.mesh(new THREE.BoxGeometry(0.33, 0.43, 0.012), trim);
+    const lid = this.mesh(new RoundedBoxGeometry(0.33, 0.43, 0.012, 2, 0.005), trim);
     lid.position.set(0, ENCLOSURE_Y, z + 0.09);
     this.tiltGroup.add(lid);
+
+    const hood = this.mesh(new RoundedBoxGeometry(0.4, 0.022, 0.22, 2, 0.008), trim);
+    hood.position.set(0, ENCLOSURE_Y + 0.245, z + 0.012);
+    hood.rotation.x = 0.12;
+    this.tiltGroup.add(hood);
+
+    const antenna = this.mesh(new THREE.CapsuleGeometry(0.012, 0.18, 4, 12), band);
+    antenna.position.set(-0.205, ENCLOSURE_Y + 0.22, z);
+    this.tiltGroup.add(antenna);
+
+    for (const dy of [-0.12, 0.12]) {
+      const hinge = this.mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.06, 8), band);
+      hinge.position.set(-0.172, ENCLOSURE_Y + dy, z + 0.09);
+      this.tiltGroup.add(hinge);
+    }
 
     for (const dy of [-0.16, 0.16]) {
       const strap = this.mesh(new THREE.TorusGeometry(r + 0.006, 0.012, 8, 32), band);
@@ -447,7 +509,7 @@ export class PoleScene {
         clamp.position.y = ARM_Y;
         this.tiltGroup.add(clamp);
         const x = ARM_LENGTH + radiusAt(ARM_Y) * 0.6;
-        const hood = this.mesh(new THREE.BoxGeometry(0.13, 0.05, 0.08), grey);
+        const hood = this.mesh(new RoundedBoxGeometry(0.13, 0.05, 0.08, 2, 0.012), grey);
         hood.position.set(x, ARM_Y - 0.02, 0);
         this.tiltGroup.add(hood);
         const board = this.mesh(new THREE.BoxGeometry(0.115, 0.008, 0.05), pcbBlue);
@@ -457,6 +519,10 @@ export class PoleScene {
           const can = this.mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 16), metal);
           can.position.set(x + dx, ARM_Y - 0.07, 0);
           this.tiltGroup.add(can);
+          const rim = this.mesh(new THREE.TorusGeometry(0.017, 0.0035, 8, 24), dark);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.set(x + dx, ARM_Y - 0.086, 0);
+          this.tiltGroup.add(rim);
         }
         anchor = new THREE.Vector3(x, ARM_Y - 0.08, 0);
         this.anchors.set('ultrasonic', this.worldOf(anchor));
@@ -466,7 +532,7 @@ export class PoleScene {
       case 'voltage':
       case 'meter': {
         const isMeter = m.spec.kind === 'meter';
-        const box = this.mesh(new THREE.BoxGeometry(isMeter ? 0.17 : 0.12, isMeter ? 0.24 : 0.14, 0.08), isMeter ? dark : grey);
+        const box = this.mesh(new RoundedBoxGeometry(isMeter ? 0.17 : 0.12, isMeter ? 0.24 : 0.14, 0.08, 2, 0.012), isMeter ? dark : grey);
         const y = isMeter ? 2.3 : 2.4;
         box.position.set(-(r + 0.06), y, 0.04);
         this.tiltGroup.add(box);
@@ -510,16 +576,31 @@ export class PoleScene {
           new THREE.Vector3(0.1, ENCLOSURE_Y - 0.27, z),
           new THREE.Vector3(0.13, ENCLOSURE_Y - 0.6, radiusAt(2) + 0.02),
           new THREE.Vector3(0.12, 0.6, radiusAt(0.6) + 0.02),
-          new THREE.Vector3(0.4, 0.05, 0.7),
+          new THREE.Vector3(0.2, 0.1, 0.4),
+          new THREE.Vector3(0.6, 0.05, 0.85),
           new THREE.Vector3(1.55, 0.05, 1.45),
           new THREE.Vector3(1.75, 0.55, 1.6)
         ]);
         const cable = this.mesh(new THREE.TubeGeometry(path, 80, 0.012, 8, false), dark);
         this.tiltGroup.add(cable);
-        const cabinet = this.mesh(new THREE.BoxGeometry(0.62, 1.0, 0.42), new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.2 }));
+        const paint = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.2 });
+        const cabinet = this.mesh(new RoundedBoxGeometry(0.62, 1.0, 0.42, 3, 0.03), paint);
         cabinet.position.set(1.95, 0.5, 1.75);
         cabinet.rotation.y = -0.6;
+        const roof = this.mesh(new RoundedBoxGeometry(0.7, 0.05, 0.5, 2, 0.015), paint);
+        roof.position.y = 0.52;
+        const handle = this.mesh(new RoundedBoxGeometry(0.03, 0.16, 0.03, 2, 0.01), dark);
+        handle.position.set(0.2, 0.05, 0.22);
+        cabinet.add(roof, handle);
+        for (let i = 0; i < 4; i++) {
+          const vent = this.mesh(new THREE.BoxGeometry(0.3, 0.012, 0.006), dark);
+          vent.position.set(-0.08, -0.22 - i * 0.04, 0.212);
+          cabinet.add(vent);
+        }
         this.linkGroup.add(cabinet);
+        const footing = contactShadow(0.65, 0.4);
+        footing.position.set(1.95, 0.009, 1.75);
+        this.linkGroup.add(footing);
         this.usbPath = path;
         anchor = new THREE.Vector3(1.95, 1.0, 1.75);
         side = 'right';
@@ -539,68 +620,45 @@ export class PoleScene {
     this.addLeader(anchor, labelPos, m, m.spec.purpose);
   }
 
-  private buildNeighbours(st: PoleSceneState) {
+  private buildNetwork(st: PoleSceneState) {
     const enclosure = this.anchors.get('esp32');
     if (!enclosure) return;
-    for (const n of st.neighbours) {
-      const rad = THREE.MathUtils.degToRad(n.bearingDeg);
-      // The scene is not to scale; the label carries the true straight-line distance. Neighbours sit
-      // outside the camera's orbit so they read as background and never block the inspected pole.
-      const d = 15 + Math.min(n.distanceM, 800) / 100;
-      const pos = new THREE.Vector3(Math.sin(rad) * d, 0, -Math.cos(rad) * d);
-      const colour = !n.online ? COLOURS.offline : n.isRoot ? COLOURS.root : COLOURS.relay;
-
-      const ghostMat = new THREE.MeshStandardMaterial({ color: '#9aa5b1', metalness: 0.6, roughness: 0.45, transparent: true, opacity: 0.75 });
-      const shaft = this.mesh(new THREE.CylinderGeometry(0.06, 0.09, 5.5, 10), ghostMat);
-      shaft.position.set(pos.x, 2.75, pos.z);
-      this.linkGroup.add(shaft);
-      const beacon = this.mesh(
-        new THREE.SphereGeometry(0.16, 20, 16),
-        new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: n.online ? 1.2 : 0.35 })
-      );
-      beacon.position.set(pos.x, 5.7, pos.z);
-      this.linkGroup.add(beacon);
-
-      const top = new THREE.Vector3(pos.x, 5.55, pos.z);
-      this.neighbourAnchors.set(n.id, top);
-
-      const linkUp = n.online && st.online;
-      const curve = this.arc(enclosure, top);
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(curve.getPoints(64)),
-        new THREE.LineDashedMaterial({ color: linkUp ? COLOURS.link : COLOURS.linkDown, dashSize: 0.32, gapSize: 0.2, transparent: true, opacity: linkUp ? 0.95 : 0.6 })
-      );
-      line.computeLineDistances();
-      this.linkGroup.add(line);
-
-      const role = n.isRoot ? 'gateway' : 'relay';
-      const dist = n.distanceM >= 1000 ? `${(n.distanceM / 1000).toFixed(2)} km` : `${Math.round(n.distanceM)} m`;
-      const tag = document.createElement('div');
-      tag.className = `nk-pole3d-node nk-pole3d-node--${n.online ? (n.isRoot ? 'root' : 'relay') : 'offline'}`;
-      tag.innerHTML = `<b>Node ${n.label} (${role})</b><span>${dist}, ${n.online ? 'Online' : 'Offline'}</span>`;
-      const obj = new CSS2DObject(tag);
-      obj.position.set(pos.x, 6.25, pos.z);
-      this.linkGroup.add(obj);
-
-      if (!linkUp) {
-        const mid = curve.getPoint(0.4);
-        const down = document.createElement('div');
-        down.className = 'nk-pole3d-linkdown';
-        down.textContent = 'No live link';
-        const o = new CSS2DObject(down);
-        o.position.copy(mid);
-        this.linkGroup.add(o);
-      }
+    const built = buildNetwork(this.linkGroup, { id: st.poleId, online: st.online, anchor: enclosure }, st.nodes, st.links, st.showLabels);
+    this.nodeAnchors = built.anchors;
+    this.beacons = built.beacons;
+    this.radius = Math.max(0, ...st.nodes.map((n) => n.distanceM));
+    if (st.nodes.length) {
+      const self = tag('nk-pole3d-node nk-pole3d-node--self', '<b>This node</b>', new THREE.Vector3(0, 7.6, 0));
+      this.linkGroup.add(self);
     }
+    const spread = Math.max(1, this.radius / 25);
+    this.ground.scale.setScalar(spread);
+    this.grid.scale.setScalar(spread);
+    this.controls.maxDistance = Math.max(30, this.radius * 6);
+  }
+
+  /** Centre and size of the whole layout, for the overview camera. */
+  private overview() {
+    const box = new THREE.Box3().expandByPoint(new THREE.Vector3());
+    for (const n of this.state?.nodes ?? []) box.expandByPoint(nodePosition(n));
+    const centre = box.getCenter(new THREE.Vector3()).setY(3);
+    const size = box.getSize(new THREE.Vector3());
+    const reach = Math.max(10, Math.hypot(size.x, size.z) / 2);
+    const distance = (reach * 2.5) / Math.min(1, this.camera.aspect);
+    const position = new THREE.Vector3(0.25, 0.6, 0.76).normalize().multiplyScalar(distance).add(centre);
+    return { position, target: centre };
+  }
+
+  /** Switches between the whole mesh and the inspected node's hardware. */
+  setView(view: 'network' | 'node') {
+    this.view = view;
+    this.playIntro(true);
   }
 
   // ---------------------------------------------------------------- helpers
 
   private mesh(geo: THREE.BufferGeometry, mat: THREE.Material) {
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    return m;
+    return shadowed(new THREE.Mesh(geo, mat));
   }
 
   private worldOf(local: THREE.Vector3) {
@@ -636,12 +694,6 @@ export class PoleScene {
     const obj = new CSS2DObject(el);
     obj.position.copy(pos);
     parent.add(obj);
-  }
-
-  private arc(a: THREE.Vector3, b: THREE.Vector3) {
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    mid.y += 1.4 + a.distanceTo(b) * 0.12;
-    return new THREE.QuadraticBezierCurve3(a.clone(), mid, b.clone());
   }
 
   private spawnPulse(curve: THREE.Curve<THREE.Vector3>, colour: string, onDone?: () => void) {
@@ -700,8 +752,11 @@ export class PoleScene {
   private disposeObject(obj: THREE.Object3D) {
     obj.traverse((o) => {
       const mesh = o as THREE.Mesh;
+      if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
       if (mesh.geometry) mesh.geometry.dispose();
       const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      // Textures made for one object go with it; the shared grain maps are released in dispose()
+      if (mat instanceof THREE.MeshBasicMaterial) mat.map?.dispose();
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
       else mat?.dispose();
     });
@@ -721,6 +776,20 @@ export class PoleScene {
     this.renderer.domElement.style.height = '100%';
     this.labelRenderer.setSize(w, h);
     this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Haze and clipping planes follow the camera, so a mesh hundreds of metres wide stays readable. */
+  private fitDepthRange() {
+    const distance = this.camera.position.distanceTo(this.controls.target);
+    const fog = this.scene.fog as THREE.Fog;
+    fog.near = distance + this.radius * 1.5 + 23;
+    fog.far = fog.near * 2 + 16;
+    const near = THREE.MathUtils.clamp(distance * 0.02, 0.1, 5);
+    const far = fog.far + distance;
+    if (Math.abs(near - this.camera.near) < near * 0.2 && Math.abs(far - this.camera.far) < far * 0.2) return;
+    this.camera.near = near;
+    this.camera.far = far;
     this.camera.updateProjectionMatrix();
   }
 
@@ -761,6 +830,10 @@ export class PoleScene {
       if (this.introT >= 1) this.controls.enabled = true;
     }
     this.controls.update(dt);
+    this.fitDepthRange();
+    for (const beacon of this.beacons.values()) {
+      beacon.scale.setScalar(Math.max(1, this.camera.position.distanceTo(beacon.position) / 25));
+    }
 
     if (this.statusLed && this.state?.online) {
       const mat = this.statusLed.material as THREE.MeshStandardMaterial;
@@ -788,6 +861,7 @@ export class PoleScene {
         continue;
       }
       p.mesh.position.copy(p.curve.getPoint(p.t));
+      p.mesh.scale.setScalar(Math.max(1, this.camera.position.distanceTo(p.mesh.position) / 18));
     }
 
     for (let i = this.pings.length - 1; i >= 0; i--) {

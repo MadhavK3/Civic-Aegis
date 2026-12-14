@@ -78,16 +78,15 @@ interface KpiCardProps {
   label: string;
   value: React.ReactNode;
   unit?: string;
-  icon: React.ReactNode;
-  iconBg: string;
   delta?: { value: number; format?: (v: number) => string; goodWhenUp?: boolean; title?: string } | null;
   note?: React.ReactNode;
   spark: number[];
   sparkColor: string;
-  tint?: string;
+  /** Colours the figure when it needs attention */
+  alarm?: boolean;
 }
 
-export const KpiCard: React.FC<KpiCardProps> = ({ label, value, unit, icon, iconBg, delta, note, spark, sparkColor, tint }) => {
+export const KpiCard: React.FC<KpiCardProps> = ({ label, value, unit, delta, note, spark, sparkColor, alarm }) => {
   let deltaNode: React.ReactNode = null;
   if (delta) {
     const up = delta.value > 0;
@@ -104,36 +103,19 @@ export const KpiCard: React.FC<KpiCardProps> = ({ label, value, unit, icon, icon
     );
   }
   return (
-    <div
-      className="nk-card"
-      style={{
-        position: 'relative',
-        overflow: 'hidden',
-        padding: '22px 20px',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '18px',
-        minHeight: '110px',
-        background: tint ? `linear-gradient(100deg, #ffffff 0%, #ffffff 45%, ${tint} 100%)` : '#ffffff'
-      }}
-    >
-      <div style={{ width: '64px', height: '64px', borderRadius: '14px', backgroundColor: iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        {icon}
-      </div>
-      <div style={{ minWidth: 0, zIndex: 1 }}>
-        <div style={{ fontSize: '15px', color: colors.text, fontWeight: 500 }}>{label}</div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '30px', fontWeight: 800, color: colors.ink, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-            {value}
-            {unit && <span style={{ fontSize: '20px', fontWeight: 700, marginLeft: '4px' }}>{unit}</span>}
-          </span>
-          {deltaNode}
-          {note && <span style={{ fontSize: '12.5px', fontWeight: 600, color: colors.textMuted }}>{note}</span>}
-        </div>
+    <div className="nk-kpi">
+      <div className="nk-kpi__label">{label}</div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
+        <span className="nk-kpi__value" style={alarm ? { color: colors.critical } : undefined}>
+          {value}
+          {unit && <span style={{ fontSize: '20px', marginLeft: '3px' }}>{unit}</span>}
+        </span>
+        {deltaNode}
+        {note && <span style={{ fontSize: '12.5px', color: colors.textMuted }}>{note}</span>}
       </div>
       {/* Sits behind the text so a trend never squeezes the label and figure */}
-      <div style={{ position: 'absolute', right: '12px', bottom: '8px', opacity: 0.55, pointerEvents: 'none' }}>
-        <Sparkline values={spark} color={sparkColor} />
+      <div style={{ position: 'absolute', right: '10px', bottom: '6px', opacity: 0.45, pointerEvents: 'none' }}>
+        <Sparkline values={spark} color={sparkColor} width={96} height={36} />
       </div>
     </div>
   );
@@ -202,7 +184,7 @@ export const ConditionPill: React.FC<{ condition: PoleCondition; label?: string 
 /* ------------------------------------------------------------ Empty state */
 
 export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; detail?: string; minHeight?: number }> = ({ icon, title, detail, minHeight = 140 }) => (
-  <div style={{ minHeight, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: '6px', padding: '12px', borderRadius: '12px', backgroundColor: colors.surfaceAlt, color: colors.textMuted }}>
+  <div style={{ minHeight, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', gap: '6px', padding: '12px', borderRadius: '8px', backgroundColor: colors.surfaceAlt, color: colors.textMuted }}>
     {icon}
     <div style={{ fontSize: '13.5px', fontWeight: 600, color: colors.text }}>{title}</div>
     {detail && <div style={{ fontSize: '12px', maxWidth: '320px' }}>{detail}</div>}

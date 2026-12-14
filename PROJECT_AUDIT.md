@@ -57,7 +57,7 @@ The firmware items need your explicit go-ahead, since AGENTS.md makes the sketch
 - [x] Reports: the compliance index shows 100% with no data and can never drop below 88% ([ReportsView.tsx](frontend/src/components/views/ReportsView.tsx)). **Done:** removed.
 - [ ] With the database down, the header still says "Live System" ([Header.tsx](frontend/src/components/Header.tsx)) and the alerts table says "All incidents have been resolved" ([AlertsTable.tsx](frontend/src/components/alerts/AlertsTable.tsx)). Only the Overview's System Status card checks the database (`useDatabaseConnected`). Show a clear "database offline" state everywhere.
 - [x] The emergency popup says "Automated grid lockout required". Nothing performs a lockout. **Done:** removed.
-- [ ] The header shows an operator name from `VITE_OPERATOR_NAME` ([operator.ts](frontend/src/constants/operator.ts)) and says "Signed in as operator", but there is no login. Replace it with the signed-in user once authentication exists (section 6).
+- [x] The header shows an operator name from `VITE_OPERATOR_NAME` ([operator.ts](frontend/src/constants/operator.ts)) and says "Signed in as operator", but there is no login. Replace it with the signed-in user once authentication exists (section 6). **Done:** the header shows the signed-in person and offers Sign out; `VITE_OPERATOR_NAME` is gone.
 - [x] Current is shown in amperes under a field called `current_ma`. The PZEM sends amperes, the simulator sends milliamps, so the screen reads "430 A". Rename to `current_a` and fix the simulator. **Done:** the field is `current_a` everywhere; [schema.py](backend/app/db/schema.py) renames the old column, and the simulator is gone.
 - [x] Coordinates and addresses are hardcoded in two places. Move pole metadata to the backend. **Done:** positions come from the node registry, set on Site Setup and stored in the database; addresses come from [geocoder.py](backend/app/nodes/geocoder.py).
 
@@ -101,7 +101,7 @@ The firmware items need your explicit go-ahead, since AGENTS.md makes the sketch
 
 ## 6. Security (P1; P0 before any non-local use)
 
-- [ ] No authentication on anything.
+- [x] No authentication on anything. **Done:** `AUTH_MODE=local` (default) has register, sign in and password reset with emailed codes; every account has full access.
 - [ ] CORS allows every origin (`allow_origins=["*"]` in [main.py](backend/main.py)), so any web page open in your browser can call the API, including wiping data and changing database, MQTT and Ollama settings. Restrict origins and protect the destructive routes.
 - [ ] The database settings route writes values into `.env` unescaped (`_persist_env_credentials` in [connection.py](backend/app/db/connection.py)).
 - [ ] The mesh password is hardcoded in all three sketches. Change it if the repository is public. (firmware change; needs the owner's approval)

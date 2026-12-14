@@ -262,7 +262,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
           key={`code-in-${keyIndex++}`}
           style={{
             backgroundColor: '#f1f5f9',
-            border: '1px solid #e6edf5',
+            border: '1px solid #e2e8f0',
             color: '#dc2626',
             padding: '1px 5px',
             borderRadius: '4px',

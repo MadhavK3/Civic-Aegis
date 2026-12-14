@@ -11,15 +11,15 @@ interface MapNodeDetailsProps {
   onSelectPole: (poleId: PoleId) => void;
 }
 
-const NAVY = '#0f1f3a';
-const MUTED = '#5b6b82';
+const NAVY = '#0f172a';
+const MUTED = '#475569';
 const GREEN = '#16a34a';
 const RED = '#dc2626';
 
 const card: React.CSSProperties = {
   backgroundColor: '#ffffff',
-  border: '1px solid #e6edf5',
-  borderRadius: '14px',
+  border: '1px solid #e2e8f0',
+  borderRadius: '8px',
   boxShadow: '0 6px 20px rgba(15, 45, 90, 0.07)',
   padding: '14px 16px'
 };
@@ -85,7 +85,7 @@ export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, se
       {/* Navy identity header */}
       <div
         style={{
-          borderRadius: '14px',
+          borderRadius: '8px',
           padding: '18px 18px',
           background: 'linear-gradient(135deg, #0b1d3d 0%, #10294f 60%, #14315d 100%)',
           color: '#ffffff',
@@ -223,7 +223,7 @@ export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, se
           justifyContent: 'center',
           gap: '10px',
           padding: '14px',
-          borderRadius: '14px',
+          borderRadius: '8px',
           border: 'none',
           background: 'linear-gradient(135deg, #0b1d3d, #14315d)',
           color: '#ffffff',

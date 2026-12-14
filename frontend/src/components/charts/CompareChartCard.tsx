@@ -31,7 +31,7 @@ export const CompareChartCard: React.FC<CompareChartCardProps> = ({ title, unit,
               <CartesianGrid stroke="#e2e8f0" vertical={false} />
               <XAxis dataKey="timeLabel" tick={{ fontSize: 11, fill: colors.textMuted }} tickLine={false} axisLine={{ stroke: '#e2e8f0' }} minTickGap={45} />
               <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: colors.textMuted }} tickLine={false} axisLine={false} />
-              <Tooltip contentStyle={{ borderRadius: '10px', border: `1px solid ${colors.border}`, fontSize: '12px' }} />
+              <Tooltip contentStyle={{ borderRadius: '6px', border: `1px solid ${colors.border}`, fontSize: '12px' }} />
               <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Line name={nameA} dataKey="valA" stroke={colors.blue} strokeWidth={2.4} dot={false} isAnimationActive={false} />
               <Line name={nameB} dataKey="valB" stroke="#ea580c" strokeWidth={2.4} strokeDasharray="5 3" dot={false} isAnimationActive={false} />

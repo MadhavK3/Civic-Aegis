@@ -28,7 +28,7 @@ const toolButton: React.CSSProperties = {
   justifyContent: 'center',
   cursor: 'pointer',
   color: colors.ink,
-  borderRadius: '10px',
+  borderRadius: '6px',
   border: `1px solid ${colors.border}`,
   backgroundColor: '#ffffff'
 };

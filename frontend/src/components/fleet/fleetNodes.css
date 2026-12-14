@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 22px;
   font-family: 'Inter', system-ui, sans-serif;
-  color: #0f1f3a;
+  color: #0f172a;
 }
 
 .nk-fleet button {
@@ -27,10 +27,9 @@
   gap: 14px;
   flex-wrap: wrap;
   padding: 14px 16px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(240, 246, 255, 0.75));
-  border: 1px solid #e3ecf7;
-  box-shadow: 0 8px 26px rgba(15, 45, 90, 0.05);
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
 }
 
 .nk-fleet-search {
@@ -39,18 +38,16 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 46px;
+  height: 38px;
   padding: 0 18px;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: #ffffff;
-  border: 1px solid #dfe8f3;
-  box-shadow: 0 4px 14px rgba(15, 45, 90, 0.06);
+  border: 1px solid #e2e8f0;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .nk-fleet-search:focus-within {
   border-color: #93c5fd;
-  box-shadow: 0 4px 18px rgba(37, 99, 235, 0.14);
 }
 
 .nk-fleet-search input {
@@ -60,7 +57,7 @@
   outline: none;
   background: transparent;
   font-size: 15px;
-  color: #0f1f3a;
+  color: #0f172a;
 }
 
 .nk-fleet-search input::placeholder {
@@ -89,16 +86,15 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  height: 46px;
+  height: 38px;
   padding: 0 22px;
-  border-radius: 9999px;
-  border: 1px solid #dfe8f3;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
   background: #ffffff;
-  color: #0f1f3a;
+  color: #0f172a;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(15, 45, 90, 0.06);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -117,7 +113,7 @@
   min-width: 20px;
   padding: 2px 6px;
   border-radius: 9999px;
-  background: #0f2c4f;
+  background: #2563eb;
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
@@ -131,9 +127,9 @@
   z-index: 60;
   width: 280px;
   padding: 16px;
-  border-radius: 16px;
+  border-radius: 8px;
   background: #ffffff;
-  border: 1px solid #dfe8f3;
+  border: 1px solid #e2e8f0;
   box-shadow: 0 18px 40px rgba(15, 45, 90, 0.16);
   display: flex;
   flex-direction: column;
@@ -161,7 +157,7 @@
 .nk-fleet-popover__label {
   font-size: 12px;
   font-weight: 600;
-  color: #5b6b82;
+  color: #475569;
 }
 
 .nk-fleet-chips {
@@ -173,7 +169,7 @@
 .nk-fleet-chips button {
   padding: 6px 12px;
   border-radius: 9999px;
-  border: 1px solid #dfe8f3;
+  border: 1px solid #e2e8f0;
   background: #f8fbff;
   color: #334155;
   font-size: 12.5px;
@@ -182,8 +178,8 @@
 }
 
 .nk-fleet-chips button[aria-pressed='true'] {
-  border-color: #1d5fe0;
-  background: #1d5fe0;
+  border-color: #2563eb;
+  background: #2563eb;
   color: #ffffff;
 }
 
@@ -192,15 +188,14 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  height: 46px;
+  height: 38px;
   padding: 0 20px;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: #eef5ff;
   border: 1px solid #cfe0f7;
   color: #1e3a6e;
   font-size: 14.5px;
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08);
   white-space: nowrap;
 }
 
@@ -228,51 +223,29 @@
   grid-column: 1 / -1;
   padding: 44px;
   text-align: center;
-  border-radius: 20px;
+  border-radius: 8px;
   background: #ffffff;
-  border: 1px solid #e3ecf7;
-  color: #5b6b82;
+  border: 1px solid #e2e8f0;
+  color: #475569;
   font-size: 14px;
 }
 
 .nk-fleet-card {
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.14);
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px 20px 22px;
-  border-radius: 20px;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 8px;
   background: #ffffff;
-  border: 1.5px solid var(--accent);
-  box-shadow: 0 12px 30px var(--accent-soft), 0 2px 6px rgba(15, 45, 90, 0.05);
-  overflow: hidden;
+  border: 1px solid #e2e8f0;
   min-width: 0;
 }
 
 .nk-fleet-card.is-hazard {
-  --accent: #dc2626;
-  --accent-soft: rgba(220, 38, 38, 0.16);
-  border-width: 2px;
+  border: 2px solid #b91c1c;
 }
 
-.nk-fleet-card__wave {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 96px;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.nk-fleet-card > *:not(.nk-fleet-card__wave) {
-  position: relative;
-  z-index: 1;
-}
-
-.nk-fleet-card > .nk-fleet-card__head {
+.nk-fleet-card__head {
   z-index: 3;
 }
 
@@ -280,20 +253,6 @@
   display: flex;
   align-items: center;
   gap: 14px;
-}
-
-.nk-fleet-card__avatar {
-  width: 58px;
-  height: 58px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #1d4ed8;
-  background: radial-gradient(circle at 35% 30%, #ffffff, #dbe8fb 70%);
-  border: 1px solid #d6e4f7;
-  box-shadow: inset 0 -3px 8px rgba(37, 99, 235, 0.12);
 }
 
 .nk-fleet-card__title {
@@ -310,16 +269,17 @@
 
 .nk-fleet-card__title h3 {
   margin: 0;
+  font-family: var(--nk-display);
   font-size: 20px;
   font-weight: 700;
   line-height: 1.25;
-  color: #0f1f3a;
+  color: #0f172a;
 }
 
 .nk-fleet-card__title p {
   margin: 5px 0 0;
   font-size: 13.5px;
-  color: #5b6b82;
+  color: #475569;
 }
 
 .nk-fleet-badge {
@@ -376,7 +336,7 @@
 
 .nk-fleet-menu__btn:hover,
 .nk-fleet-menu__btn[aria-expanded='true'] {
-  border-color: #dfe8f3;
+  border-color: #e2e8f0;
   background: #eaf1fa;
 }
 
@@ -387,9 +347,9 @@
   z-index: 40;
   min-width: 220px;
   padding: 6px;
-  border-radius: 14px;
+  border-radius: 8px;
   background: #ffffff;
-  border: 1px solid #dfe8f3;
+  border: 1px solid #e2e8f0;
   box-shadow: 0 18px 40px rgba(15, 45, 90, 0.16);
 }
 
@@ -400,9 +360,9 @@
   gap: 10px;
   padding: 9px 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: 6px;
   background: none;
-  color: #0f1f3a;
+  color: #0f172a;
   font-size: 13.5px;
   font-weight: 500;
   text-align: left;
@@ -422,7 +382,7 @@
   /* keep Leaflet's pane z-indexes inside the thumbnail so card menus can sit above it */
   isolation: isolate;
   height: 132px;
-  border-radius: 14px;
+  border-radius: 8px;
   overflow: hidden;
   background: #c9d6e3;
   border: 1px solid #dbe6f3;
@@ -450,7 +410,7 @@
   z-index: 500;
   width: 38px;
   height: 38px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: none;
   background: rgba(15, 23, 42, 0.62);
   color: #ffffff;
@@ -474,14 +434,14 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  background: linear-gradient(135deg, #dbe5f0, #c9d6e3);
+  background: #ffffff;
   color: #475569;
   font-size: 12px;
   text-align: center;
 }
 
 .nk-fleet-thumb__note b {
-  color: #0f1f3a;
+  color: #0f172a;
   font-size: 12.5px;
 }
 
@@ -567,10 +527,10 @@
 
 .nk-fleet-meta {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-radius: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-radius: 8px;
   background: #f3f7fc;
-  border: 1px solid #e6edf5;
+  border: 1px solid #e2e8f0;
 }
 
 .nk-fleet-meta > div {
@@ -586,7 +546,7 @@
 }
 
 .nk-fleet-meta > div + div {
-  border-left: 1px solid #e3eaf3;
+  border-left: 1px solid #e2e8f0;
 }
 
 .nk-fleet-meta svg {
@@ -598,7 +558,7 @@
 .nk-fleet-meta span {
   display: block;
   font-size: 12.5px;
-  color: #5b6b82;
+  color: #475569;
 }
 
 .nk-fleet-meta span {
@@ -611,7 +571,7 @@
   font-size: 15px;
   font-weight: 700;
   line-height: 1.3;
-  color: #0f1f3a;
+  color: #0f172a;
   overflow-wrap: anywhere;
 }
 
@@ -623,7 +583,7 @@
   justify-content: space-between;
   gap: 10px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e6edf5;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .nk-fleet-sensors__head h4 {
@@ -695,7 +655,7 @@
 
 .nk-fleet-sensors__value {
   font-weight: 600;
-  color: #0f1f3a;
+  color: #0f172a;
   white-space: nowrap;
 }
 
@@ -774,8 +734,8 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 50px;
-  border-radius: 9999px;
+  height: 38px;
+  border-radius: 6px;
   font-size: 15.5px;
   font-weight: 600;
   cursor: pointer;
@@ -783,7 +743,7 @@
 }
 
 .nk-fleet-action:hover {
-  transform: translateY(-1px);
+  border-color: #2563eb;
 }
 
 .nk-fleet-action:disabled {
@@ -792,24 +752,21 @@
 }
 
 .nk-fleet-action.is-soft {
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(234, 242, 253, 0.9));
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
   color: #1d4ed8;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.14);
 }
 
 .nk-fleet-action.is-outline {
-  border: 1.5px solid #dfe8f3;
+  border: 1.5px solid #e2e8f0;
   background: #ffffff;
   color: #1e3a6e;
-  box-shadow: 0 6px 16px rgba(15, 45, 90, 0.08);
 }
 
 .nk-fleet-action.is-navy {
   border: none;
-  background: linear-gradient(135deg, #0b1d3d, #14315d);
+  background: #2563eb;
   color: #ffffff;
-  box-shadow: 0 10px 22px rgba(10, 31, 58, 0.3);
 }
 
 .nk-fleet-spin {
@@ -827,9 +784,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.94);
-  border: 1px solid #e3eaf3;
+  border: 1px solid #e2e8f0;
   font-size: 12.5px;
   color: #334155;
 }
@@ -884,7 +841,7 @@
   height: min(720px, 100%);
   display: flex;
   flex-direction: column;
-  border-radius: 20px;
+  border-radius: 8px;
   overflow: hidden;
   background: #ffffff;
   box-shadow: 0 30px 80px rgba(10, 25, 50, 0.35);
@@ -896,28 +853,28 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 18px;
-  border-bottom: 1px solid #e6edf5;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .nk-fleet-modal__head h3 {
   margin: 0;
   font-size: 17px;
-  color: #0f1f3a;
+  color: #0f172a;
 }
 
 .nk-fleet-modal__head p {
   margin: 2px 0 0;
   font-size: 12.5px;
-  color: #5b6b82;
+  color: #475569;
 }
 
 .nk-fleet-modal__close {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1px solid #dfe8f3;
+  border: 1px solid #e2e8f0;
   background: #f4f7fb;
-  color: #0f1f3a;
+  color: #0f172a;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -941,7 +898,7 @@
 
   .nk-fleet-meta > div + div {
     border-left: none;
-    border-top: 1px solid #e3eaf3;
+    border-top: 1px solid #e2e8f0;
   }
 
   .nk-fleet-modal {
@@ -955,7 +912,4 @@
     animation: none;
   }
 
-  .nk-fleet-action:hover {
-    transform: none;
-  }
 }

@@ -99,6 +99,8 @@ describe('3D node inspection', () => {
     view.rerender(element(3));
     act(() => void vi.advanceTimersByTime(4000));
     expect(gpu.frames).toBeGreaterThan(10);
+    fireEvent.click(screen.getByTitle('Show every node, or zoom in on this one'));
+    fireEvent.click(screen.getByTitle('Show every node, or zoom in on this one'));
     fireEvent.click(screen.getByTitle('Component labels'));
     fireEvent.click(screen.getByTitle('Replay camera approach'));
     fireEvent.click(screen.getAllByRole('tab')[1]);

@@ -4,6 +4,7 @@ import os
 # Set before the app is imported: tests never touch the operator's database, ports or broker.
 os.environ["DB_NAME"] = os.environ.get("TEST_DB_NAME", "civic_aegis_test")
 os.environ["MQTT_ENABLED"] = "false"
+os.environ["AUTH_MODE"] = "off"
 os.environ["SAVE_AI_MARKDOWN"] = "false"
 os.environ["SERIAL_PORT"] = ""
 os.environ["OLLAMA_HOST"] = "http://127.0.0.1:1"

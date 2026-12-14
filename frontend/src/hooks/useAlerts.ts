@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { AlertWorkflowStatus, PersistentAlert, PoleId } from '../types/telemetry';
 import { apiFetch } from '../api/client';
-import { OPERATOR } from '../constants/operator';
+import { operatorName as signedInName } from '../state/session';
 
 /** The alert events the backend pushes over the WebSocket. */
 export interface AlertSocketEvent {
@@ -64,7 +64,7 @@ export function useAlerts() {
     []
   );
 
-  const resolveAlert = useCallback(async (alertId: number, operatorName: string = OPERATOR.name) => {
+  const resolveAlert = useCallback(async (alertId: number, operatorName: string = signedInName()) => {
     try {
       const res = await apiFetch(`/api/alerts/${alertId}/resolve`, {
         method: 'POST',
@@ -80,7 +80,7 @@ export function useAlerts() {
     }
   }, []);
 
-  const resolveSelectedAlerts = useCallback(async (alertIds: number[], operatorName: string = OPERATOR.name) => {
+  const resolveSelectedAlerts = useCallback(async (alertIds: number[], operatorName: string = signedInName()) => {
     if (!alertIds || alertIds.length === 0) return;
     try {
       const res = await apiFetch(`/api/alerts/resolve-multiple`, {
@@ -103,7 +103,7 @@ export function useAlerts() {
     }
   }, []);
 
-  const resolveAllAlerts = useCallback(async (poleId?: PoleId, operatorName: string = OPERATOR.name) => {
+  const resolveAllAlerts = useCallback(async (poleId?: PoleId, operatorName: string = signedInName()) => {
     try {
       const res = await apiFetch('/api/alerts/resolve-all', {
         method: 'POST',
@@ -156,7 +156,7 @@ export function useAlerts() {
       setAlerts((prev) =>
         prev.map((a) => {
           if (targetPole && a.pole_id !== targetPole) return a;
-          return { ...a, status: 'RESOLVED', resolved_at: nowIso, resolved_by: OPERATOR.name };
+          return { ...a, status: 'RESOLVED', resolved_at: nowIso, resolved_by: signedInName() };
         })
       );
     } else if (eventData.type === 'ALERTS_CLEARED' || eventData.type === 'TELEMETRY_RESET') {

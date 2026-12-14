@@ -108,7 +108,7 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
               <Tooltip
                 formatter={(v, name) => [`${Number(v).toFixed(1)} cm`, name === 'forecast' ? 'Forecast' : 'Observed']}
                 labelFormatter={(t) => fmtTick(Number(t))}
-                contentStyle={{ borderRadius: '10px', border: `1px solid ${colors.border}`, fontSize: '12px' }}
+                contentStyle={{ borderRadius: '6px', border: `1px solid ${colors.border}`, fontSize: '12px' }}
               />
               <Area dataKey="observed" stroke="none" fill="url(#nk-wl-fill)" connectNulls isAnimationActive={false} />
               <Line dataKey="observed" stroke={colors.blue} strokeWidth={2.5} dot={{ r: 2.5, fill: colors.blue }} connectNulls isAnimationActive={false} />

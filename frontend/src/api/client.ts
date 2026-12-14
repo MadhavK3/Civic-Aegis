@@ -58,8 +58,10 @@ export function apiFetch(path: string, { query, json, ...init }: RequestOptions 
   if (import.meta.env.VITE_SIMULATION_MODE === 'true') {
     return handleSimulatedApi(path);
   }
-  if (json === undefined) return fetch(apiUrl(path, query), init);
+  // The session cookie has to travel to the backend, which may be on another port
+  if (json === undefined) return fetch(apiUrl(path, query), { credentials: 'include', ...init });
   return fetch(apiUrl(path, query), {
+    credentials: 'include',
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init.headers as Record<string, string> | undefined) },
     body: JSON.stringify(json)

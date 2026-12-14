@@ -54,8 +54,8 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
   return (
     <section style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e6edf5',
-      borderRadius: '14px',
+      border: '1px solid #e2e8f0',
+      borderRadius: '8px',
       padding: '20px',
       display: 'flex',
       flexDirection: 'column',
@@ -96,9 +96,9 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                 fontWeight: '600',
                 cursor: 'pointer',
                 border: '1px solid',
-                backgroundColor: activeInputMode === 'serial' ? '#0f2c4f' : '#ffffff',
+                backgroundColor: activeInputMode === 'serial' ? '#2563eb' : '#ffffff',
                 color: activeInputMode === 'serial' ? '#ffffff' : '#475569',
-                borderColor: activeInputMode === 'serial' ? '#2563eb' : '#d5dfeb',
+                borderColor: activeInputMode === 'serial' ? '#2563eb' : '#cbd5e1',
                 textAlign: 'center',
                 transition: 'all 0.15s ease'
               }}
@@ -117,7 +117,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                 border: '1px solid',
                 backgroundColor: activeInputMode === 'mqtt' ? '#0f766e' : '#ffffff',
                 color: activeInputMode === 'mqtt' ? '#ffffff' : '#475569',
-                borderColor: activeInputMode === 'mqtt' ? '#0f766e' : '#d5dfeb',
+                borderColor: activeInputMode === 'mqtt' ? '#0f766e' : '#cbd5e1',
                 textAlign: 'center',
                 transition: 'all 0.15s ease'
               }}
@@ -148,7 +148,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                     padding: '7px 10px',
                     borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     backgroundColor: '#ffffff'
                   }}
                   placeholder="Broker address"
@@ -168,7 +168,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                     padding: '7px 10px',
                     borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     backgroundColor: '#ffffff'
                   }}
                   required
@@ -190,7 +190,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                     padding: '7px 10px',
                     borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     backgroundColor: '#ffffff'
                   }}
                   placeholder="optional"
@@ -209,7 +209,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                     padding: '7px 10px',
                     borderRadius: '8px',
                     fontSize: '12px',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     backgroundColor: '#ffffff'
                   }}
                   placeholder="optional"
@@ -230,7 +230,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   padding: '7px 10px',
                   borderRadius: '8px',
                   fontSize: '12px',
-                  border: '1px solid #d5dfeb',
+                  border: '1px solid #cbd5e1',
                   backgroundColor: '#ffffff'
                 }}
                 placeholder="Topic filter"
@@ -305,7 +305,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   padding: '8px 12px',
                   borderRadius: '8px',
                   fontSize: '13px',
-                  border: '1px solid #d5dfeb',
+                  border: '1px solid #cbd5e1',
                   backgroundColor: '#ffffff',
                   color: '#0f172a',
                   cursor: 'pointer'
@@ -340,7 +340,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
                   padding: '8px 12px',
                   borderRadius: '8px',
                   fontSize: '13px',
-                  border: '1px solid #d5dfeb',
+                  border: '1px solid #cbd5e1',
                   backgroundColor: '#ffffff',
                   color: '#0f172a',
                   cursor: 'pointer'

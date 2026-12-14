@@ -74,8 +74,16 @@ class Settings:
     # ollama (local) or bedrock (AWS, placeholders only); the rule engine stays the fallback
     AI_PROVIDER: str = os.getenv("AI_PROVIDER", "ollama").strip().lower()
 
-    # Access control: off for local development, alb behind the internal load balancer
-    AUTH_MODE: str = os.getenv("AUTH_MODE", "off").strip().lower()
+    # Access control: local accounts (default), alb behind the internal load balancer, off for development
+    AUTH_MODE: str = os.getenv("AUTH_MODE", "local").strip().lower()
+    # Signs session cookies; empty creates data/auth_secret on first use
+    AUTH_SECRET: str = os.getenv("AUTH_SECRET", "").strip()
+    # Sends sign-up and password reset codes; without a host they are written to the server log
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "").strip()
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USER: str = os.getenv("SMTP_USER", "").strip()
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+    SMTP_FROM: str = os.getenv("SMTP_FROM", "").strip()
     CORS_ORIGINS: list = [
         o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()
     ]

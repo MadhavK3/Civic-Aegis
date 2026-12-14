@@ -10,13 +10,12 @@ import {
   Map,
   Wrench,
   ChevronsLeft,
-  ChevronsRight,
-  Heart
+  ChevronsRight
 } from 'lucide-react';
 import { Link } from 'react-router';
 import type { PoleId } from '../types/telemetry';
 import { VIEW_PATH, type ActiveView } from '../routes';
-import { NirikshaShield, CampusArt } from './brand/BrandArt';
+import { NirikshaShield } from './brand/BrandArt';
 import { OPERATOR } from '../constants/operator';
 
 export type { ActiveView };
@@ -81,10 +80,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <NirikshaShield size={collapsed ? 34 : 36} />
           {!collapsed && (
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '16px', fontWeight: 800, letterSpacing: '0.02em', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
+              <div style={{ fontFamily: 'var(--nk-display)', fontSize: '19px', fontWeight: 700, lineHeight: 1.15, whiteSpace: 'nowrap' }}>
                 CIVIC-AEGIS
               </div>
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#7dd3fc', marginTop: '2px', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: '#475569', marginTop: '2px', whiteSpace: 'nowrap' }}>
                 Niriksha Prototype
               </div>
             </div>
@@ -101,15 +100,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             width: collapsed ? '32px' : '26px',
             height: '24px',
             borderRadius: '8px',
-            color: 'rgba(226,236,248,0.75)',
-            background: 'rgba(255,255,255,0.06)'
+            color: '#475569',
+            background: '#f1f5f9'
           }}
         >
           {collapsed ? <ChevronsRight size={15} /> : <ChevronsLeft size={15} />}
         </button>}
       </div>
 
-      <div style={{ height: '1px', margin: '0 14px 10px', background: 'linear-gradient(90deg, transparent, rgba(56,189,248,0.35), transparent)' }} />
+      <div style={{ height: '1px', margin: '0 14px 10px', background: '#e2e8f0' }} />
 
       {/* Navigation */}
       <nav style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
@@ -157,30 +156,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      {/* Team card */}
-      {!collapsed && (
-        <div style={{ padding: '16px 14px 14px' }}>
-          {(OPERATOR.team || OPERATOR.institute) && (
-            <div
-              style={{
-                borderRadius: '12px',
-                overflow: 'hidden',
-                background: 'linear-gradient(160deg, #1a3c63 0%, #12304f 100%)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                boxShadow: '0 8px 20px rgba(0,0,0,0.25)'
-              }}
-            >
-              <div style={{ padding: '14px 16px 4px' }}>
-                <div style={{ fontSize: '15px', fontWeight: 700 }}>{OPERATOR.team}</div>
-                <div style={{ fontSize: '12px', color: 'rgba(226,236,248,0.8)', marginTop: '2px' }}>{OPERATOR.institute}</div>
-              </div>
-              <CampusArt />
-            </div>
-          )}
-          <div style={{ marginTop: '14px', fontSize: '12px', color: 'rgba(226,236,248,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-            Built for a Safer Tomorrow
-            <Heart size={13} fill="#3b82f6" color="#3b82f6" />
-          </div>
+      {!collapsed && (OPERATOR.team || OPERATOR.institute) && (
+        <div style={{ padding: '12px 20px 16px', borderTop: '1px solid #e2e8f0', fontSize: '12px', color: '#475569' }}>
+          <div style={{ fontWeight: 600, color: '#0f172a' }}>{OPERATOR.team}</div>
+          <div>{OPERATOR.institute}</div>
         </div>
       )}
     </aside>

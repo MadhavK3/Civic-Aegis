@@ -1,6 +1,22 @@
+{
+    default_sni localhost
+}
+
 :443 {
-    tls internal
-    reverse_proxy backend:8000
+    tls internal {
+        on_demand
+    }
+    handle /api/* {
+        reverse_proxy backend:8000
+    }
+    handle /ws/* {
+        reverse_proxy backend:8000
+    }
+    handle {
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
 
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains"

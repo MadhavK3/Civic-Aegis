@@ -205,6 +205,14 @@ flowchart TB
 3. **Batch buffer:** readings queue in memory and are written with `executemany` every 250 to 300 ms, or at 50 records.
 4. **WebSocket fan out:** every connected browser gets each message without waiting for the database.
 
+## Sign-in
+
+`AUTH_MODE=local` is the default: `app/auth/local.py` and `app/routers/auth.py`. Register and password reset are confirmed by an emailed six digit code. The session is a signed cookie; a password reset revokes older ones. Registration is open and every account is an admin. `alb` keeps the Cognito path for the load-balanced deployment, and `off` is for development and tests.
+
 ## 5. GitHub Pages Simulated Deployment
 
 For public, backend-free demos, `.github/workflows/deploy-gh-pages.yml` builds the frontend with `VITE_SIMULATION_MODE=true` and publishes `frontend/dist` to the `gh-pages` branch whenever code changes land on `main` (ignoring `docs/**`, `**/*.md`, `LICENSE`, and `.gitignore`). In simulation mode, `frontend/src/simulation/simEngine.ts` intercepts API calls and emits in-browser telemetry controlled by `SimulationBanner.tsx` (branch indicator, scenario selector, and Start/Pause/Reset controls).
+
+## Dashboard look
+
+Light only. Colour means action (cobalt) or pole state (red, amber, green). Titles, pole numbers and readings use bundled Barlow Semi Condensed, text uses Inter. The pole line (`frontend/src/components/dashboard/overview/PoleLine.tsx`) leans a pole only from the measured tilt angle, never from the tilt switch.

@@ -53,7 +53,7 @@ describe('header', () => {
   it('claims no signed-in person until there is a login', () => {
     render(<Header {...base} openAlerts={[]} />);
     fireEvent.click(screen.getByRole('button', { name: / menu$/ }));
-    expect(screen.getByText('No sign-in yet')).toBeTruthy();
+    expect(screen.getByText('Sign-in is off')).toBeTruthy();
   });
 
   it('reports the link state, runs the actions', async () => {

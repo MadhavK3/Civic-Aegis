@@ -37,8 +37,8 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
   return (
     <section style={{
       backgroundColor: '#ffffff',
-      border: '1px solid #e6edf5',
-      borderRadius: '14px',
+      border: '1px solid #e2e8f0',
+      borderRadius: '8px',
       padding: '20px',
       display: 'flex',
       flexDirection: 'column',
@@ -74,7 +74,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 padding: '7px 10px',
                 borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #d5dfeb',
+                border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff'
               }}
               placeholder="Database host"
@@ -94,7 +94,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 padding: '7px 10px',
                 borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #d5dfeb',
+                border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff'
               }}
               required
@@ -116,7 +116,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 padding: '7px 10px',
                 borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #d5dfeb',
+                border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff'
               }}
               required
@@ -135,7 +135,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 padding: '7px 10px',
                 borderRadius: '8px',
                 fontSize: '12px',
-                border: '1px solid #d5dfeb',
+                border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff'
               }}
               placeholder="Leave blank to keep the current one"
@@ -156,7 +156,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
               padding: '7px 10px',
               borderRadius: '8px',
               fontSize: '12px',
-              border: '1px solid #d5dfeb',
+              border: '1px solid #cbd5e1',
               backgroundColor: '#ffffff'
             }}
             required
@@ -184,7 +184,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
             marginTop: '4px',
             padding: '9px 14px',
             borderRadius: '8px',
-            backgroundColor: isUpdatingDb ? '#94a3b8' : '#0f2c4f',
+            backgroundColor: isUpdatingDb ? '#94a3b8' : '#2563eb',
             color: '#ffffff',
             border: 'none',
             fontWeight: '600',

@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings } from 'lucide-react';
+import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings, LogOut } from 'lucide-react';
 import type { PersistentAlert } from '../types/telemetry';
 import { nodeLabel, useNodes } from '../state/nodes';
 import type { ActiveView } from '../routes';
 import { LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL } from '../hooks/liveHazards';
-import { BannerMark, SkylineArt } from './brand/BrandArt';
 import { colors } from '../theme/tokens';
-import { OPERATOR } from '../constants/operator';
+import { logout } from '../api/auth';
+import { initials, operatorName, useSession } from '../state/session';
 
 export interface HeaderProps {
   activeView?: ActiveView;
@@ -27,16 +27,16 @@ export interface HeaderProps {
   onOpenAi?: () => void;
 }
 
-const VIEW_METADATA: Record<ActiveView, { title: string; subtitle: string[] }> = {
-  dashboard: { title: 'CIVIC-AEGIS Dashboard', subtitle: ['Niriksha Prototype', 'Real-Time Monitoring', 'Predictive Insights'] },
-  map: { title: 'Live Sensor Map', subtitle: ['Spatial Topology', 'Mesh Links', 'Field Coordinates'] },
-  fleet: { title: 'Fleet Nodes', subtitle: ['Field Hardware', 'Sensor Arrays', 'Live Diagnostics'] },
-  compare: { title: 'Node Comparison', subtitle: ['Side-by-Side Telemetry', 'Synchronized Curves', 'Differential Analysis'] },
-  alerts: { title: 'Alerts & Hazards', subtitle: ['Incident Log', 'Assign, track and resolve', 'Siren Controls'] },
-  history: { title: 'Telemetry History', subtitle: ['PostgreSQL Time-Series', 'Packet Audit', 'CSV Export'] },
-  reports: { title: 'Reports & Audits', subtitle: ['Statistical Summaries', 'Incident Reports', 'Printable Audits'] },
-  setup: { title: 'Site Setup', subtitle: ['Networks', 'Node Placement', 'Fitted Sensors'] },
-  settings: { title: 'Settings', subtitle: ['Serial & MQTT Sources', 'Database', 'Calibration Thresholds'] }
+const VIEW_TITLE: Record<ActiveView, string> = {
+  dashboard: 'CIVIC-AEGIS Dashboard',
+  map: 'Live Sensor Map',
+  fleet: 'Fleet Nodes',
+  compare: 'Node Comparison',
+  alerts: 'Alerts & Hazards',
+  history: 'Telemetry History',
+  reports: 'Reports & Audits',
+  setup: 'Site Setup',
+  settings: 'Settings'
 };
 
 const formatUpdated = (epochSeconds: number): string => {
@@ -61,13 +61,15 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
   const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
+  const { mode, user } = useSession();
+  const name = operatorName();
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const alertsRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
   useNodes(); // alert rows are labelled by node number
   const newestFirst = [...openAlerts].sort((a, b) => Date.parse(b.triggered_at) - Date.parse(a.triggered_at));
-  const currentMeta = VIEW_METADATA[activeView] || VIEW_METADATA.dashboard;
+  const title = VIEW_TITLE[activeView] || VIEW_TITLE.dashboard;
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -106,21 +108,18 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="nk-topbar" style={{ position: 'relative', marginBottom: '18px' }}>
-      <SkylineArt />
+    <header className="nk-topbar">
+      <h1>{title}</h1>
 
-      {/* Top bar */}
-      <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '16px 28px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '18px', minWidth: 0 }}>
+      <div className="nk-topbar__actions">
           <span
             role="status"
             title={live.title}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 16px', borderRadius: '9999px', backgroundColor: live.bg, color: live.fg, fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 12px', borderRadius: '6px', backgroundColor: live.bg, color: live.fg, fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap' }}
           >
             <span aria-hidden="true" style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: live.dot, boxShadow: `0 0 0 3px ${live.dot}33` }} />
             {live.label}
           </span>
-          <span className="nk-topbar-meta" style={{ width: '1px', height: '22px', backgroundColor: colors.borderStrong }} />
           <span className="nk-topbar-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: colors.text, whiteSpace: 'nowrap' }}>
             <span>
               <strong style={{ fontWeight: 600 }}>Last Updated:</strong>{' '}
@@ -132,17 +131,14 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
           </span>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           {onOpenAi && (
             <button
               type="button"
-              className="nk-icon-btn"
+              className="nk-icon-btn nk-round-btn"
               onClick={onOpenAi}
               title="Open the assistant"
               aria-label="Open the assistant"
-              style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.blue }}
             >
               <Sparkles size={19} />
             </button>
@@ -151,13 +147,12 @@ export const Header: React.FC<HeaderProps> = ({
           <div ref={alertsRef} style={{ position: 'relative' }}>
             <button
               type="button"
-              className="nk-icon-btn"
+              className="nk-icon-btn nk-round-btn"
               onClick={() => setDropdownOpen(!dropdownOpen)}
               title={`${LOGGED_ALERTS_LABEL}: ${openAlerts.length}. ${LIVE_HAZARDS_LABEL}: ${liveHazardCount}`}
               aria-label={`${LOGGED_ALERTS_LABEL} (${openAlerts.length})`}
               aria-expanded={dropdownOpen}
               aria-haspopup="true"
-              style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.textMuted, position: 'relative' }}
             >
               <Bell size={19} />
               {openAlerts.length > 0 && (
@@ -236,19 +231,19 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               aria-expanded={userMenuOpen}
               aria-haspopup="true"
-              aria-label={`${OPERATOR.name} menu`}
-              style={{ gap: '10px', padding: '4px 12px 4px 4px', borderRadius: '9999px', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.ink }}
+              aria-label={`${name} menu`}
+              style={{ gap: '10px', padding: '3px 10px 3px 3px', borderRadius: '6px', border: '1px solid #e2e8f0', backgroundColor: '#ffffff', color: colors.ink }}
             >
-              <span style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: colors.primary, color: '#ffffff', fontSize: '14px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                {OPERATOR.initials}
+              <span style={{ width: '28px', height: '28px', borderRadius: '4px', backgroundColor: colors.ink, color: '#ffffff', fontSize: '14px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                {initials(name)}
               </span>
-              <span className="nk-topbar-meta" style={{ fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap' }}>{OPERATOR.name}</span>
+              <span className="nk-topbar-meta" style={{ fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap' }}>{name}</span>
               <ChevronDown size={16} color={colors.textMuted} />
             </button>
             {userMenuOpen && (
               <div className="nk-card" style={{ position: 'absolute', right: 0, top: 'calc(100% + 10px)', width: '200px', padding: '6px', zIndex: 100, boxShadow: '0 12px 32px rgba(15,45,90,0.14)' }}>
                 <div style={{ padding: '8px 10px', fontSize: '12px', color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>
-                  No sign-in yet
+                  {user?.email || 'Sign-in is off'}
                 </div>
                 {onNavigateSettings && (
                   <button
@@ -263,28 +258,19 @@ export const Header: React.FC<HeaderProps> = ({
                     <Settings size={15} /> Settings
                   </button>
                 )}
+                {mode === 'local' && (
+                  <button
+                    type="button"
+                    className="nk-icon-btn"
+                    onClick={() => void logout()}
+                    style={{ width: '100%', justifyContent: 'flex-start', gap: '8px', padding: '9px 10px', fontSize: '13px', color: colors.text, borderRadius: '8px' }}
+                  >
+                    <LogOut size={15} /> Sign out
+                  </button>
+                )}
               </div>
             )}
           </div>
-        </div>
-      </div>
-
-      {/* Page title banner */}
-      <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'center', gap: '18px', padding: '26px 28px 34px' }}>
-        <BannerMark size={86} />
-        <div>
-          <h1 style={{ fontSize: '30px', fontWeight: 800, color: colors.ink, letterSpacing: '-0.02em', lineHeight: 1.15, margin: 0 }}>
-            {currentMeta.title}
-          </h1>
-          <p style={{ fontSize: '15px', color: colors.text, margin: '6px 0 0', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-            {currentMeta.subtitle.map((part, idx) => (
-              <React.Fragment key={part}>
-                {idx > 0 && <span aria-hidden="true" style={{ width: '4px', height: '4px', borderRadius: '50%', alignSelf: 'center', backgroundColor: colors.textFaint }} />}
-                <span>{part}</span>
-              </React.Fragment>
-            ))}
-          </p>
-        </div>
       </div>
     </header>
   );

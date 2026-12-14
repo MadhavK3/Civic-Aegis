@@ -145,7 +145,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
             width: '100%',
             minWidth: '260px',
             backgroundColor: '#ffffff',
-            border: '1px solid #d5dfeb',
+            border: '1px solid #cbd5e1',
             borderRadius: '8px',
             boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.06)',
             zIndex: 250,
@@ -156,8 +156,8 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
         >
           {/* Search Input Box */}
           {showSearch && (
-            <div style={{ padding: '8px 10px', borderBottom: '1px solid #f1f5f9', backgroundColor: '#f5f8fc' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#ffffff', border: '1px solid #e6edf5', borderRadius: '8px', padding: '4px 8px' }}>
+            <div style={{ padding: '8px 10px', borderBottom: '1px solid #f1f5f9', backgroundColor: '#f8fafc' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '4px 8px' }}>
                 <Search style={{ width: '13px', height: '13px', color: '#64748b' }} />
                 <input
                   ref={searchInputRef}
@@ -199,7 +199,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
                   transition: 'background-color 0.15s ease'
                 }}
                 onMouseEnter={(e) => {
-                  if (!isAllSelected) e.currentTarget.style.backgroundColor = '#f5f8fc';
+                  if (!isAllSelected) e.currentTarget.style.backgroundColor = '#f8fafc';
                 }}
                 onMouseLeave={(e) => {
                   if (!isAllSelected) e.currentTarget.style.backgroundColor = 'transparent';
@@ -267,7 +267,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
                       transition: 'background-color 0.15s ease'
                     }}
                     onMouseEnter={(e) => {
-                      if (!isSelected) e.currentTarget.style.backgroundColor = '#f5f8fc';
+                      if (!isSelected) e.currentTarget.style.backgroundColor = '#f8fafc';
                     }}
                     onMouseLeave={(e) => {
                       if (!isSelected) e.currentTarget.style.backgroundColor = 'transparent';

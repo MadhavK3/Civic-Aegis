@@ -63,7 +63,7 @@ export const AnomalyScoreCard: React.FC<AnomalyScoreCardProps> = ({ poleId, live
               <Tooltip
                 formatter={(v) => [Number(v).toFixed(2), 'Score']}
                 labelFormatter={(t) => fmtTick(Number(t))}
-                contentStyle={{ borderRadius: '10px', border: `1px solid ${colors.border}`, fontSize: '12px' }}
+                contentStyle={{ borderRadius: '6px', border: `1px solid ${colors.border}`, fontSize: '12px' }}
               />
               <Line
                 dataKey="score"

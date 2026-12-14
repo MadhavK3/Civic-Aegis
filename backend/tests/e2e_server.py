@@ -11,6 +11,7 @@ from pathlib import Path
 
 os.environ["DB_NAME"] = os.environ.get("E2E_DB_NAME", "civic_aegis_e2e")
 os.environ["MQTT_ENABLED"] = "false"
+os.environ["AUTH_MODE"] = "off"
 os.environ["SAVE_AI_MARKDOWN"] = "false"
 os.environ["SERIAL_PORT"] = ""
 os.environ["GEOCODER_URL"] = ""

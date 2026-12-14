@@ -33,7 +33,7 @@ class AegisConfig:
             account=node.try_get_context("account") or os.environ.get("CDK_DEFAULT_ACCOUNT"),
             region=region,
             prefix=prefix,
-            bundle_id=str(node.try_get_context("bundle_id") or "nano_3_0"),
+            bundle_id=str(node.try_get_context("bundle_id") or "nano_3_1"),
             blueprint_id=str(node.try_get_context("blueprint_id") or "ubuntu_24_04"),
             availability_zone=str(node.try_get_context("availability_zone") or f"{region}a"),
             bedrock_model_id=str(

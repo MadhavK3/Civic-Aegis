@@ -26,6 +26,7 @@ from app.db import (
 )
 from app.ai.tools import AssistantToolbox
 from app.auth import enforce_route_policy
+from app.routers.auth import create_auth_router
 from app.notify import cancel_local_dispatch, enqueue_critical_alert
 from app.core.wire import hazard_status, to_wire
 from app.ai.ollama import restore_ollama_config
@@ -337,6 +338,7 @@ app.include_router(create_ai_assistant_router(AssistantToolbox(node_registry, fl
 app.include_router(create_forecast_router(floodcast_service))
 app.include_router(create_nodes_router(node_registry, publish_layout, address_book))
 app.include_router(create_users_router())
+app.include_router(create_auth_router())
 app.include_router(create_call_contacts_router())
 
 

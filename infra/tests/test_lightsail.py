@@ -25,7 +25,7 @@ def test_lightsail_resources_present():
 def test_lightsail_bundle_is_nano_5_dollar():
     template = _synth_template()
     template.has_resource_properties("AWS::Lightsail::Instance", {
-        "BundleId": "nano_3_0",
+        "BundleId": "nano_3_1",
         "BlueprintId": "ubuntu_24_04",
     })
 

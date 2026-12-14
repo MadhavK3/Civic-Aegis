@@ -1,10 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import {
-  RadioTower,
   MoreVertical,
   Clock,
   Network,
-  Share2,
   Activity,
   Zap,
   Droplet,
@@ -22,12 +20,6 @@ import type { NodeInfo, SensorKind } from '../../state/nodes';
 import { FleetMapThumb } from './FleetMapThumb';
 import { useConnectionCheck } from './useConnectionCheck';
 
-export interface FleetAccent {
-  border: string;
-  soft: string;
-  wave: [string, string];
-}
-
 interface FleetNodeCardProps {
   node: NodeInfo;
   name: string;
@@ -35,7 +27,6 @@ interface FleetNodeCardProps {
   packet: TelemetryPacket | null;
   state?: PoleState;
   isRoot: boolean;
-  accent: FleetAccent;
   site: { lat: number; lng: number } | null;
   onSelectPole: (id: PoleId) => void;
   onExpandMap: (id: PoleId) => void;
@@ -93,7 +84,6 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
   packet,
   state,
   isRoot,
-  accent,
   site,
   onSelectPole,
   onExpandMap
@@ -108,7 +98,6 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const gradientId = useId();
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -158,24 +147,11 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
       ? { cls: 'is-navy', label: 'View Live Data', icon: <BarChart3 size={18} />, onClick: () => onSelectPole(id) }
       : { cls: 'is-soft', label: 'View Detailed Analytics', icon: <BarChart3 size={18} />, onClick: () => onSelectPole(id) };
 
-  const style = { '--accent': accent.border, '--accent-soft': accent.soft } as React.CSSProperties;
-
   return (
-    <article className={`nk-fleet-card${isDown && packet ? ' is-hazard' : ''}`} style={style} aria-label={`${name}, ${badge.text.toLowerCase()}`}>
-      <svg className="nk-fleet-card__wave" viewBox="0 0 400 96" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor={accent.wave[0]} stopOpacity="0.05" />
-            <stop offset="1" stopColor={accent.wave[1]} stopOpacity="0.5" />
-          </linearGradient>
-        </defs>
-        <path d="M0 52 C 70 24, 150 70, 230 44 S 350 18, 400 40 L 400 96 L 0 96 Z" fill={`url(#${gradientId})`} />
-        <path d="M0 70 C 90 50, 170 88, 260 64 S 360 56, 400 66 L 400 96 L 0 96 Z" fill={accent.wave[1]} fillOpacity="0.22" />
-      </svg>
-
+    <article className={`nk-fleet-card${isDown && packet ? ' is-hazard' : ''}`} aria-label={`${name}, ${badge.text.toLowerCase()}`}>
       <header className="nk-fleet-card__head">
-        <span className="nk-fleet-card__avatar">
-          <RadioTower size={28} strokeWidth={2.2} />
+        <span className={`nk-pole-tag${isDown && packet ? ' nk-pole-tag--critical' : ''}`} aria-hidden="true">
+          {node.number}
         </span>
         <div className="nk-fleet-card__title">
           <div className="nk-fleet-card__title-row">
@@ -246,13 +222,6 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
           <div>
             <span>Last Seen</span>
             <strong>{lastSeen}</strong>
-          </div>
-        </div>
-        <div>
-          <Share2 size={18} />
-          <div>
-            <span>Node number</span>
-            <strong>{node.number}</strong>
           </div>
         </div>
         <div title={packet ? 'Hardware ID reported by the board' : 'Reported with the first packet'}>

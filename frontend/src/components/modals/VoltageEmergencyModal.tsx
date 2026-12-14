@@ -22,7 +22,7 @@ const buttonStyle: React.CSSProperties = {
   borderRadius: '8px',
   fontSize: '13px',
   fontWeight: 700,
-  border: '1px solid #d5dfeb',
+  border: '1px solid #cbd5e1',
   backgroundColor: '#ffffff',
   color: '#334155',
   cursor: 'pointer'
@@ -49,7 +49,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
         aria-modal="true"
         tabIndex={-1}
         aria-labelledby="emergency-title"
-        style={{ width: '100%', maxWidth: '520px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', border: '2px solid #dc2626', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(127, 29, 29, 0.45)' }}
+        style={{ width: '100%', maxWidth: '520px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', border: '2px solid #dc2626', borderRadius: '8px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(127, 29, 29, 0.45)' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '14px 18px', backgroundColor: '#dc2626', color: '#ffffff' }}>
           <h3 id="emergency-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0, fontSize: '17px', fontWeight: 800 }}>
@@ -85,7 +85,7 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
           })}
         </ul>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '12px 18px', borderTop: '1px solid #e6edf5', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '12px 18px', borderTop: '1px solid #e2e8f0', flexWrap: 'wrap' }}>
           <button type="button" onClick={onToggleMute} style={buttonStyle}>
             {audioMuted ? <VolumeX size={15} color="#dc2626" /> : <Volume2 size={15} color="#2563eb" />}
             {audioMuted ? 'Unmute siren' : 'Mute siren'}

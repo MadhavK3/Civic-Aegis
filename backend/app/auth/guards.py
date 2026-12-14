@@ -16,7 +16,9 @@ from starlette.requests import HTTPConnection
 from app.core.config import settings
 
 from .alb import AlbIdentityVerifier, AuthError
+from .local import SESSION_COOKIE, session_principal
 from .principal import ADMIN, LOCAL_PRINCIPAL, OPERATOR, VIEWER, Principal
+from .repo import DatabaseUnavailable
 
 logger = logging.getLogger("auth")
 
@@ -28,6 +30,7 @@ PUBLIC = "public"
 ROUTE_POLICY: Tuple[Tuple[str, re.Pattern, str], ...] = tuple(
     (methods, re.compile(pattern), role) for methods, pattern, role in (
         ("GET", r"^/api/health$", PUBLIC),
+        ("*", r"^/api/auth/", PUBLIC),
         ("*", r"^/api/users/me(/.*)?$", VIEWER),
         ("*", r"^/api/(users|call-contacts)(/.*)?$", ADMIN),
         ("POST", r"^/api/alerts/reset$", ADMIN),
@@ -48,8 +51,8 @@ class AuthState:
         self._disabled_cache: Dict[str, Tuple[float, bool]] = {}
 
     def configure(self, mode: str, verifier: Optional[AlbIdentityVerifier] = None):
-        if mode not in ("off", "alb"):
-            raise ValueError(f"AUTH_MODE must be 'off' or 'alb', not '{mode}'.")
+        if mode not in ("off", "local", "alb"):
+            raise ValueError(f"AUTH_MODE must be 'off', 'local' or 'alb', not '{mode}'.")
         self.mode = mode
         self._verifier = verifier
         self._disabled_cache.clear()
@@ -100,6 +103,13 @@ async def current_principal(conn: HTTPConnection) -> Principal:
         return cached
     if auth_state.mode == "off":
         principal = LOCAL_PRINCIPAL
+    elif auth_state.mode == "local":
+        try:
+            principal = await session_principal(conn.cookies.get(SESSION_COOKIE))
+        except DatabaseUnavailable as exc:
+            _deny(conn, status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+        if principal is None:
+            _deny(conn, status.HTTP_401_UNAUTHORIZED, "Sign in required.")
     else:
         try:
             principal = await auth_state.verifier.principal(

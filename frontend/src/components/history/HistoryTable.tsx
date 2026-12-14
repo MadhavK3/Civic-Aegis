@@ -58,7 +58,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
         <thead>
-          <tr style={{ backgroundColor: '#f5f8fc', borderBottom: '1px solid #f1f5f9' }}>
+          <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
             {renderSortHeader('Seq / Timestamp', 'seq')}
             {renderSortHeader('Node', 'node')}
             <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 600 }}>Tilt switch</th>
@@ -168,7 +168,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                       style={{
                         padding: '4px 8px',
                         borderRadius: '4px',
-                        border: '1px solid #d5dfeb',
+                        border: '1px solid #cbd5e1',
                         backgroundColor: '#ffffff',
                         color: '#334155',
                         fontSize: '11px',

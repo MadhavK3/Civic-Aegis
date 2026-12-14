@@ -44,7 +44,6 @@ Copy `.env.example` to `.env.local`. All keys are optional.
 | Key | Purpose |
 | :--- | :--- |
 | `VITE_API_URL` | Backend address. Blank means port 8000 on the machine serving the dashboard |
-| `VITE_OPERATOR_NAME` | Shown in the header and recorded on alerts you resolve |
 | `VITE_TEAM_NAME`, `VITE_INSTITUTE_NAME` | Team card in the sidebar |
 
 ## Commands

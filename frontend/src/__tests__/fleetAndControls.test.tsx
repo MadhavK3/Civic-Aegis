@@ -164,7 +164,7 @@ describe('shared controls', () => {
   it('draws trends and tabs', () => {
     expect(render(<Sparkline values={[1]} color="#000" />).container.innerHTML).toBe('');
     for (const delta of [{ value: 0 }, { value: 2 }, { value: -2, goodWhenUp: false, format: (v: number) => `${v} cm` }]) {
-      render(<KpiCard label="Depth" value="4" unit="cm" icon={null} iconBg="#fff" delta={delta} note="note" spark={[3, 3]} sparkColor="#000" />);
+      render(<KpiCard label="Depth" value="4" unit="cm" delta={delta} note="note" spark={[3, 3]} sparkColor="#000" />);
     }
     expect(screen.getByText('-2 cm')).toBeTruthy();
     const onChange = vi.fn();

@@ -1,7 +1,7 @@
 import React from 'react';
-import { Waves, TriangleAlert, Droplet, ShieldCheck } from 'lucide-react';
 import type { PersistentAlert, PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../../../types/telemetry';
 import { KpiCard } from '../../ui/primitives';
+import { PoleLine } from './PoleLine';
 import { colors } from '../../../theme/tokens';
 import { hasDepthSensor, useRollingSample } from '../../../hooks/useNirikshaStatus';
 import { countLiveHazards, LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL, type LiveHazard } from '../../../hooks/liveHazards';
@@ -104,12 +104,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       {/* Anything that needs action comes before the summary figures */}
       <LiveIncidentsCard hazards={hazards} onSelectPole={onSelectPole} />
 
+      {total > 0 && <PoleLine uids={uids} conditions={conditions} latestByNode={latestByNode} thresholds={thresholds} selectedPoleId={shownId} onSelectPole={onSelectPole} />}
+
       <div className="nk-kpi-row">
         <KpiCard
           label="Monitored Nodes"
           value={total}
-          icon={<Waves size={30} color={colors.blue} />}
-          iconBg={colors.blueSoft}
           delta={delta(onlineSamples)}
           note={`${online} online`}
           spark={onlineSamples}
@@ -117,21 +117,17 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         />
         <KpiCard
           label={LOGGED_ALERTS_LABEL}
+          alarm={databaseOk !== false && unresolvedCount > 0}
           value={databaseOk === false ? 'Unavailable' : unresolvedCount}
           note={databaseOk === false ? 'Database offline' : `${LIVE_HAZARDS_LABEL.toLowerCase()}: ${liveCount}`}
-          icon={<TriangleAlert size={30} color={colors.critical} />}
-          iconBg={colors.criticalSoft}
           delta={delta(alertSamples, { goodWhenUp: false })}
           spark={alertSamples}
           sparkColor={colors.critical}
-          tint="#fff0f3"
         />
         <KpiCard
           label="Avg Water Depth"
           value={avgDepth === null ? 'No data' : avgDepth.toFixed(1)}
           unit={avgDepth === null ? undefined : 'cm'}
-          icon={<Droplet size={30} color={colors.teal} />}
-          iconBg="#e0f7f4"
           delta={avgDepth === null ? null : delta(depthSamples, { goodWhenUp: false, format: (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}` })}
           note={avgDepth === null ? 'No depth readings' : undefined}
           spark={depthSamples}
@@ -140,13 +136,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         <KpiCard
           label="System Health"
           value={`${healthPct}%`}
-          icon={<ShieldCheck size={30} color={colors.normal} />}
-          iconBg={colors.normalSoft}
           delta={delta(healthSamples, { format: (v) => `${v > 0 ? '+' : ''}${Math.round(v)}%` })}
           note={`${normal} of ${total} normal`}
           spark={healthSamples}
           sparkColor={colors.normal}
-          tint="#ecfaef"
         />
       </div>
 

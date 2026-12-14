@@ -62,8 +62,8 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
           className="print-avoid-break"
           style={{
             backgroundColor: '#ffffff',
-            border: '1px solid #e6edf5',
-            borderRadius: '14px',
+            border: '1px solid #e2e8f0',
+            borderRadius: '8px',
             padding: '18px 20px',
             display: 'flex',
             flexDirection: 'column',
@@ -113,7 +113,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     borderRadius: '8px',
                     fontSize: '12px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)'
@@ -136,8 +136,8 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
           className="print-avoid-break"
           style={{
             backgroundColor: '#ffffff',
-            border: '1px solid #e6edf5',
-            borderRadius: '14px',
+            border: '1px solid #e2e8f0',
+            borderRadius: '8px',
             padding: '18px 20px',
             display: 'flex',
             flexDirection: 'column',
@@ -168,7 +168,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#ffffff',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     borderRadius: '8px',
                     fontSize: '12px'
                   }}
@@ -188,8 +188,8 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
         className="print-avoid-break"
         style={{
           backgroundColor: '#ffffff',
-          border: '1px solid #e6edf5',
-          borderRadius: '14px',
+          border: '1px solid #e2e8f0',
+          borderRadius: '8px',
           padding: '18px 20px',
           display: 'flex',
           flexDirection: 'column',
@@ -217,7 +217,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
               <Tooltip
                 contentStyle={{
                   backgroundColor: '#ffffff',
-                  border: '1px solid #d5dfeb',
+                  border: '1px solid #cbd5e1',
                   borderRadius: '8px',
                   fontSize: '12px'
                 }}

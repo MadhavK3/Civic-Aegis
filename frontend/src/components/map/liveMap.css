@@ -4,7 +4,7 @@
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 14px;
+  border-radius: 8px;
   overflow: hidden;
   background: #dfe7ef;
   font-family: 'Inter', system-ui, sans-serif;
@@ -80,7 +80,7 @@
   margin-top: 3px;
   padding: 1px 8px;
   border-radius: 8px;
-  background: #0f2c4f;
+  background: #2563eb;
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
@@ -120,7 +120,7 @@
   display: flex;
   gap: 2px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
 }
@@ -133,7 +133,7 @@
   font: inherit;
   font-size: 15px;
   font-weight: 600;
-  color: #0f1f3a;
+  color: #0f172a;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
@@ -143,7 +143,7 @@
 }
 
 .nk-livemap .nk-layer-tabs button[aria-pressed='true'] {
-  background: #1d5fe0;
+  background: #2563eb;
   color: #ffffff;
 }
 
@@ -158,7 +158,7 @@
 .nk-livemap .nk-zoom__group {
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
   background: #ffffff;
   box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
@@ -169,7 +169,7 @@
   height: 42px;
   border: none;
   background: #ffffff;
-  color: #0f1f3a;
+  color: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -186,7 +186,7 @@
 }
 
 .nk-livemap .nk-zoom__locate {
-  border-radius: 10px;
+  border-radius: 6px;
   box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
 }
 
@@ -198,12 +198,12 @@
   align-items: center;
   gap: 8px 22px;
   padding: 11px 18px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.97);
   box-shadow: 0 4px 14px rgba(6, 22, 48, 0.25);
   font-size: 14px;
   font-weight: 500;
-  color: #0f1f3a;
+  color: #0f172a;
   max-width: calc(100% - 28px);
 }
 
@@ -222,7 +222,7 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 14px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: rgba(255, 251, 235, 0.97);
   border: 1px solid #fcd34d;
   color: #92400e;
@@ -240,9 +240,9 @@
 
 .nk-livemap .leaflet-control-scale-line {
   background: rgba(255, 255, 255, 0.92);
-  border: 2px solid #0f1f3a;
+  border: 2px solid #0f172a;
   border-top: none;
-  color: #0f1f3a;
+  color: #0f172a;
   font-weight: 700;
   font-size: 13px;
   padding: 2px 8px;
@@ -254,7 +254,7 @@
 }
 
 .nk-livemap button:focus-visible {
-  outline: 2px solid #1d5fe0;
+  outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
 
@@ -304,9 +304,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 16px;
+  border-radius: 8px;
   background: rgba(238, 245, 255, 0.92);
-  color: #0f1f3a;
+  color: #0f172a;
   font: 600 15px 'Inter', system-ui, sans-serif;
 }
 
@@ -351,7 +351,7 @@
   align-items: flex-start;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid #e3e9f2;
   background: #ffffff;
   box-shadow: 0 4px 14px rgba(6, 22, 48, 0.2);
@@ -385,7 +385,7 @@
   gap: 8px;
   height: 40px;
   padding: 0 10px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   box-shadow: 0 4px 14px rgba(15, 45, 90, 0.12);
@@ -418,7 +418,7 @@
   list-style: none;
   max-height: 300px;
   overflow-y: auto;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   box-shadow: 0 10px 25px rgba(15, 45, 90, 0.14);

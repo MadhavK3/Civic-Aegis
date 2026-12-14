@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Box, Tag, RotateCcw, Wifi, WifiOff, MapPin, Zap, Droplet, Activity, Gauge, Network, Clock, Plug, Radio } from 'lucide-react';
 import type { PoleId, PoleState, TelemetryPacket } from '../../../types/telemetry';
-import { distanceMetres, meshRoutes, type PoleGeoConfig } from '../../../constants/mapConfig';
+import { distanceMetres, meshRoutes, networkColour, type PoleGeoConfig } from '../../../constants/mapConfig';
 import type { PoleMapStatus } from '../LeafletPoleMap';
 import { PoleScene, type PoleSceneState, type SceneNeighbour } from './PoleScene';
 import { getNode } from '../../../state/nodes';
@@ -70,6 +70,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   const [webglError, setWebglError] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
+  const [wholeNetwork, setWholeNetwork] = useState(true);
   const [reducedMotion] = useState(prefersReducedMotion);
 
   const pole = poles.find((p) => p.id === poleId) ?? poles[0];
@@ -100,6 +101,27 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
       bearingDeg: bearing(pole, p)
     }));
   }, [peers, statusByPole, pole]);
+
+  // Every placed node of every network, positioned relative to the inspected one
+  const sceneNodes = useMemo(
+    () =>
+      poles
+        .filter((p) => p.id !== pole.id)
+        .map((p) => ({
+          id: p.id,
+          label: String(p.number),
+          isRoot: p.isGateway,
+          online: Boolean(statusByPole[p.id]?.online),
+          hazard: statusByPole[p.id]?.hazard ?? null,
+          distanceM: distanceMetres(pole, p),
+          bearingDeg: bearing(pole, p)
+        })),
+    [poles, statusByPole, pole]
+  );
+  const sceneLinks = useMemo(
+    () => meshRoutes(poles).links.map((l) => ({ from: l.from.id, to: l.to.id, metres: l.metres, colour: networkColour(l.from.network) })),
+    [poles]
+  );
 
   const close = useCallback(() => {
     if (reducedMotion) onClose();
@@ -141,7 +163,8 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
       isRoot,
       online,
       modules,
-      neighbours,
+      nodes: sceneNodes,
+      links: sceneLinks,
       pitchDeg: tilt !== null ? pitch : null,
       rollDeg: tilt !== null ? roll : null,
       tiltedBySwitch: packet?.is_upright === false,
@@ -149,7 +172,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
       showLabels
     };
     sceneRef.current?.setState(state);
-  }, [pole.id, isRoot, online, modules, neighbours, packet, showLabels]);
+  }, [pole.id, isRoot, online, modules, sceneNodes, sceneLinks, packet, showLabels]);
 
   // Fire animations only when a genuinely new packet lands
   const packetKeys = poles.map((p) => {
@@ -268,6 +291,17 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
             })}
           </div>
           <div className="nk-pole3d__tools">
+            <button
+              type="button"
+              aria-pressed={wholeNetwork}
+              onClick={() => {
+                sceneRef.current?.setView(wholeNetwork ? 'node' : 'network');
+                setWholeNetwork(!wholeNetwork);
+              }}
+              title="Show every node, or zoom in on this one"
+            >
+              <Network size={15} /> All nodes
+            </button>
             <button type="button" aria-pressed={showLabels} onClick={() => setShowLabels((v) => !v)} title="Component labels">
               <Tag size={15} /> Labels
             </button>
@@ -278,7 +312,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
         </div>
 
         <div className="nk-pole3d__caption">
-          <span className="nk-pole3d__dot nk-pole3d__dot--pulse" /> Mesh pulse = a packet that actually arrived
+          <span className="nk-pole3d__dot nk-pole3d__dot--pulse" /> Pulse = a packet that arrived, routes estimated from node positions
           <span className="nk-pole3d__dot nk-pole3d__dot--ping" /> Ultrasonic ping on each water-depth reading
           <span className="nk-pole3d__hint">Drag to orbit, scroll to zoom</span>
         </div>

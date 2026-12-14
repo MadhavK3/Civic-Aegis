@@ -19,6 +19,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    environment:
+      # No load balancer here: people sign in with accounts kept in the database
+      AUTH_MODE: local
     depends_on:
       - db
       - redis
@@ -35,6 +38,7 @@ services:
       DOMAIN_NAME: ${DOMAIN_NAME:-aegis.example.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/dist:/srv:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

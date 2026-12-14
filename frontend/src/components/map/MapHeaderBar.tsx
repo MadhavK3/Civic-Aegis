@@ -47,8 +47,8 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
     <div
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
-        borderRadius: '16px',
+        border: '1px solid #e2e8f0', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
+        borderRadius: '8px',
         padding: '14px 20px',
         display: 'flex',
         alignItems: 'center',
@@ -64,7 +64,7 @@ export const MapHeaderBar: React.FC<MapHeaderBarProps> = ({
         </button>
         {selectedPoleId && onSelectPoleId ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '14px', fontWeight: '700', color: '#0f1f3a' }}>
+            <span style={{ fontSize: '14px', fontWeight: '700', color: '#0f172a' }}>
               Inspect node
             </span>
             <PoleSelectDropdown

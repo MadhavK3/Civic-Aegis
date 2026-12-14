@@ -1,10 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
 import { FleetFilterBar, type FleetStatusFilter } from '../fleet/FleetFilterBar';
-import { FleetNodeCard, type FleetAccent } from '../fleet/FleetNodeCard';
+import { FleetNodeCard } from '../fleet/FleetNodeCard';
 import { FleetMapDialog } from '../fleet/FleetMapDialog';
 import type { PoleMapStatus } from '../map/LeafletPoleMap';
-import { networkColour } from '../../constants/mapConfig';
 import { SENSOR_LABELS, isPlaced, nodeTitle, roleLabel, useNodes, type NodeInfo } from '../../state/nodes';
 import '../fleet/fleetNodes.css';
 
@@ -24,11 +23,6 @@ interface FleetPole {
   keywords: string;
   packet: TelemetryPacket | null;
 }
-
-const accentFor = (network: number): FleetAccent => {
-  const colour = networkColour(network);
-  return { border: colour, soft: `${colour}29`, wave: [`${colour}66`, colour] };
-};
 
 export const FleetNodesView: React.FC<FleetNodesViewProps> = ({
   latestByNode,
@@ -119,7 +113,6 @@ export const FleetNodesView: React.FC<FleetNodesViewProps> = ({
               packet={pole.packet}
               state={poleStateMap[pole.id]}
               isRoot={pole.isRoot}
-              accent={accentFor(pole.node.network)}
               site={isPlaced(pole.node) ? { lat: pole.node.lat, lng: pole.node.lng } : null}
               onSelectPole={onSelectPole}
               onExpandMap={setMapPoleId}

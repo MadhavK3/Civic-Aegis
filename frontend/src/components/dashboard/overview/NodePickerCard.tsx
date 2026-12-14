@@ -34,7 +34,7 @@ export const NodePickerCard: React.FC<NodePickerCardProps> = ({ nodes, condition
 
   return (
     <section className="nk-picker" aria-label="Select a node">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', border: `1px solid ${colors.border}`, borderRadius: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', border: `1px solid ${colors.border}`, borderRadius: '6px' }}>
         <Search size={15} color={colors.textMuted} />
         <input
           type="search"

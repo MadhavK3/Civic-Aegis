@@ -54,8 +54,8 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
       className="no-print"
       style={{
         backgroundColor: '#ffffff',
-        border: '1px solid #e6edf5',
-        borderRadius: '14px',
+        border: '1px solid #e2e8f0',
+        borderRadius: '8px',
         padding: '12px 18px',
         display: 'flex',
         alignItems: 'center',
@@ -78,7 +78,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
               borderRadius: '8px',
               fontSize: '13px',
               fontWeight: '600',
-              border: `1px solid ${activeFiltersCount > 0 ? '#bfdbfe' : '#d5dfeb'}`,
+              border: `1px solid ${activeFiltersCount > 0 ? '#bfdbfe' : '#cbd5e1'}`,
               backgroundColor: activeFiltersCount > 0 ? '#eff6ff' : '#ffffff',
               color: activeFiltersCount > 0 ? '#2563eb' : '#334155',
               cursor: 'pointer',
@@ -93,7 +93,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
                 style={{
                   fontSize: '11px',
                   fontWeight: '700',
-                  backgroundColor: '#0f2c4f',
+                  backgroundColor: '#2563eb',
                   color: '#ffffff',
                   borderRadius: '9999px',
                   padding: '1px 6px',
@@ -113,7 +113,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
                 left: 0,
                 zIndex: 50,
                 backgroundColor: '#ffffff',
-                border: '1px solid #d5dfeb',
+                border: '1px solid #cbd5e1',
                 borderRadius: '8px',
                 boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.05)',
                 width: '290px',
@@ -157,7 +157,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
                   style={{
                     padding: '7px 10px',
                     borderRadius: '8px',
-                    border: '1px solid #d5dfeb',
+                    border: '1px solid #cbd5e1',
                     fontSize: '12px',
                     fontWeight: '500',
                     color: '#334155',
@@ -193,7 +193,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
                 <button
                   onClick={onCloseFilter}
                   style={{
-                    backgroundColor: '#0f2c4f',
+                    backgroundColor: '#2563eb',
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '8px',
@@ -221,7 +221,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
             borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '600',
-            border: '1px solid #d5dfeb',
+            border: '1px solid #cbd5e1',
             backgroundColor: '#ffffff',
             color: '#334155',
             cursor: 'pointer'
@@ -243,7 +243,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
             borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '600',
-            border: '1px solid #d5dfeb',
+            border: '1px solid #cbd5e1',
             backgroundColor: '#ffffff',
             color: '#334155',
             cursor: 'pointer'
@@ -265,7 +265,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
             fontSize: '12px',
             fontWeight: '700',
             border: '1px solid #2563eb',
-            backgroundColor: '#0f2c4f',
+            backgroundColor: '#2563eb',
             color: '#ffffff',
             cursor: 'pointer',
             boxShadow: '0 1px 2px rgba(37, 99, 235, 0.2)'
@@ -286,7 +286,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
             borderRadius: '8px',
             fontSize: '12px',
             fontWeight: '600',
-            border: '1px solid #d5dfeb',
+            border: '1px solid #cbd5e1',
             backgroundColor: '#ffffff',
             color: '#334155',
             cursor: 'pointer'

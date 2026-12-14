@@ -39,7 +39,7 @@ export const ReportNodeStatsTable: React.FC<ReportNodeStatsTableProps> = ({
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', textAlign: 'left' }}>
           <thead>
-            <tr style={{ backgroundColor: '#f5f8fc', borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
+            <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #f1f5f9', color: '#475569' }}>
               <th style={{ padding: '10px 12px' }}>Node</th>
               <th style={{ padding: '10px 12px' }}>Samples</th>
               <th style={{ padding: '10px 12px' }}>Voltage (V) [Min / Avg / Max]</th>
