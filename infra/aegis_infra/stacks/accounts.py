@@ -20,11 +20,15 @@ class AccountsStack(Stack):
             user_pool_name=f"{cfg.prefix}-people",
             # Anyone with the dashboard's address can register; the email code proves the address
             self_sign_up_enabled=True,
-            sign_in_aliases=cognito.SignInAliases(email=True),
+            sign_in_aliases=cognito.SignInAliases(email=True, phone=True),
             sign_in_case_sensitive=False,
-            auto_verify=cognito.AutoVerifiedAttrs(email=True),
-            standard_attributes=cognito.StandardAttributes(email=required, fullname=required),
-            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
+            auto_verify=cognito.AutoVerifiedAttrs(email=True, phone=True),
+            standard_attributes=cognito.StandardAttributes(
+                email=required,
+                fullname=required,
+                phone_number=cognito.StandardAttribute(required=False, mutable=True),
+            ),
+            account_recovery=cognito.AccountRecovery.EMAIL_AND_PHONE_WITHOUT_MFA,
             # Cognito's own sender: no SES set-up, about 50 emails a day
             email=cognito.UserPoolEmail.with_cognito(),
             user_verification=cognito.UserVerificationConfig(
