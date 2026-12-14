@@ -36,7 +36,7 @@ class SerialGatewayPool:
 
         for network, port in wanted.items():
             if network not in self._readers:
-                reader = self.factory(port=port, broadcast_callback=self.callback)
+                reader = self.factory(port=port, baudrate=self.primary.baudrate, broadcast_callback=self.callback)
                 reader.network = network
                 self._readers[network] = (reader, asyncio.create_task(reader.run_loop()))
                 logger.info(f"Reading network {network} gateway on {port}.")
@@ -52,8 +52,12 @@ class SerialGatewayPool:
     def any_connected(self) -> bool:
         return self.primary.is_connected or any(r.is_connected for r, _ in self._readers.values())
 
-    def stop(self):
+    def stop(self) -> List[asyncio.Task]:
+        """Stops every reader. Returns their tasks so shutdown can wait for them to end."""
+        tasks = []
         for reader, task in self._readers.values():
             reader.stop()
             task.cancel()
+            tasks.append(task)
         self._readers.clear()
+        return tasks

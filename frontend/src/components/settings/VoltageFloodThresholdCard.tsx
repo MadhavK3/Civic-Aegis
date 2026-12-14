@@ -1,6 +1,8 @@
 import React from 'react';
 import { Sliders } from 'lucide-react';
 import { nodeTitle, type NodeInfo } from '../../state/nodes';
+import { Button } from '../ui/primitives';
+import { parseThreshold } from '../../utils/reporting';
 
 export interface VoltageFloodThresholdCardProps {
   /** Nodes that have a water-depth sensor */
@@ -11,90 +13,71 @@ export interface VoltageFloodThresholdCardProps {
   onAllChange: (value: string) => void;
   onChange: (uid: number, value: string) => void;
   onApply: () => void;
+  saving?: boolean;
 }
 
-export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps> = ({ nodes, values, allValue, onAllChange, onChange, onApply }) => {
+const isInvalid = (raw: string) => parseThreshold(raw) === 'invalid';
+
+interface LimitInputProps {
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+}
+
+// Plain text with a decimal keypad: a number input would quietly empty itself on a typo
+const LimitInput: React.FC<LimitInputProps> = ({ label, value, placeholder, onChange }) => {
+  const invalid = isInvalid(value);
   return (
-    <section style={{
-      backgroundColor: '#ffffff',
-      border: '1px solid #e6edf5',
-      borderRadius: '14px',
-      padding: '20px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '12px',
-      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
-        <div style={{ width: '28px', height: '28px', borderRadius: '8px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
-          <Sliders style={{ width: '16px', height: '16px' }} />
-        </div>
+    <label className="nk-field">
+      {label}
+      <input className="nk-input" type="text" inputMode="decimal" placeholder={placeholder} value={value} aria-invalid={invalid} onChange={(e) => onChange(e.target.value)} />
+      {invalid && <span className="nk-hazard-text" style={{ fontSize: '11.5px' }}>Enter a depth above 0 cm, or leave blank.</span>}
+    </label>
+  );
+};
+
+export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps> = ({ nodes, values, allValue, onAllChange, onChange, onApply, saving = false }) => {
+  const anyInvalid = isInvalid(allValue) || nodes.some((n) => isInvalid(values[n.uid] ?? ''));
+  return (
+    <section className="nk-card nk-section" style={{ padding: '20px' }} aria-label="Flood warning limits">
+      <div className="nk-section__head" style={{ justifyContent: 'flex-start', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+        <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
+          <Sliders size={16} />
+        </span>
         <div>
-          <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-            Flood warning limits
-          </h3>
-          <span style={{ fontSize: '11px', color: '#64748b' }}>
-            Water-depth warning limit for all nodes, or node by node (cm)
-          </span>
+          <h3 className="nk-section__title">Flood warning limits</h3>
+          <span className="nk-muted" style={{ fontSize: '11.5px' }}>Water-depth warning limit for all nodes, or node by node (cm)</span>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-        <div style={{ fontSize: '11.5px', color: '#475569', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px', padding: '8px 10px' }}>
-          <strong>Alarms:</strong> any node reading above 5 V raises a critical alarm. Water at the limit raises a side warning. A node&apos;s own limit wins over the limit for all nodes; with neither, it is 15 cm. A 0 V reading does not prove water is safe.
+      <div className="nk-stack" style={{ gap: '10px', flex: 1 }}>
+        <div className="nk-callout nk-callout--info" style={{ fontWeight: 500, fontSize: '11.5px' }}>
+          <span>
+            <strong>Alarms:</strong> any node reading above 5 V raises a critical alarm. Water at the limit raises a side warning. A node&apos;s own limit wins over the limit for all nodes; with neither, it is 15 cm. A 0 V reading does not prove water is safe.
+          </span>
         </div>
 
-        <label className="nk-field">
-          All nodes warning limit (cm)
-          <input
-            className="nk-input"
-            type="number"
-            min="1"
-            step="0.5"
-            placeholder="15 (default)"
-            value={allValue}
-            onChange={(e) => onAllChange(e.target.value)}
-          />
-        </label>
+        <LimitInput label="All nodes warning limit (cm)" placeholder="15 (default)" value={allValue} onChange={onAllChange} />
 
         {nodes.length === 0 && <div className="nk-muted" style={{ fontSize: '12px' }}>No node has a water-depth sensor.</div>}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '260px', overflowY: 'auto' }}>
+        <div className="nk-stack" style={{ gap: '10px', maxHeight: '260px', overflowY: 'auto' }}>
           {nodes.map((node) => (
-            <label key={node.uid} className="nk-field">
-              {nodeTitle(node)} warning limit (cm)
-              <input
-                className="nk-input"
-                type="number"
-                min="1"
-                step="0.5"
-                placeholder={allValue ? `${allValue} (all nodes)` : '15 (default)'}
-                value={values[node.uid] ?? ''}
-                onChange={(e) => onChange(node.uid, e.target.value)}
-              />
-            </label>
+            <LimitInput
+              key={node.uid}
+              label={`${nodeTitle(node)} warning limit (cm)`}
+              placeholder={allValue ? `${allValue} (all nodes)` : '15 (default)'}
+              value={values[node.uid] ?? ''}
+              onChange={(value) => onChange(node.uid, value)}
+            />
           ))}
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onApply}
-        style={{
-          marginTop: 'auto',
-          padding: '8px 12px',
-          borderRadius: '8px',
-          backgroundColor: '#0f2c4f',
-          color: '#ffffff',
-          border: 'none',
-          fontWeight: '600',
-          fontSize: '12px',
-          cursor: 'pointer',
-          transition: 'all 0.15s ease'
-        }}
-      >
-        Save warning limits
-      </button>
+      <Button variant="primary" onClick={onApply} disabled={saving || anyInvalid} style={{ marginTop: 'auto' }}>
+        {saving ? 'Saving...' : 'Save warning limits'}
+      </Button>
     </section>
   );
 };

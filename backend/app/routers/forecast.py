@@ -4,12 +4,13 @@ API Router for NIRIKSHA FloodCast predictive water-level forecasting.
 
 import json
 from typing import Optional
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.db.forecasts_repo import get_recent_forecasts
 from app.forecasting.model_loader import DEFAULT_MODEL_DIR
+from app.nodes import node_registry
 
 AUDIT_REPORT_PATH = DEFAULT_MODEL_DIR / "audit_report.json"
 
@@ -26,7 +27,7 @@ def create_forecast_router(floodcast_service):
     @router.get("/status")
     async def get_forecast_status():
         """Returns FloodCast model status, provenance metadata, domain bounds, and per-pole statuses."""
-        return floodcast_service.get_system_status()
+        return floodcast_service.get_system_status(node.uid for node in node_registry.nodes())
 
     @router.get("/thresholds")
     async def get_site_thresholds():
@@ -97,7 +98,7 @@ def create_forecast_router(floodcast_service):
         return JSONResponse(content=resp.model_dump(by_alias=True))
 
     @router.get("/{pole_id}/history")
-    async def get_pole_forecast_history(pole_id: int, limit: int = 50):
+    async def get_pole_forecast_history(pole_id: int, limit: int = Query(50, ge=1, le=500)):
         """Returns recent 5-minute aggregated observations and generated forecasts for a pole."""
         if pole_id < 1:
             raise HTTPException(status_code=400, detail="pole_id must be >= 1")

@@ -4,14 +4,15 @@ import type { AlertWorkflowStatus, PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
 
 export type AlertStatusFilter = 'all' | AlertWorkflowStatus;
+export type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';
 
 export interface AlertsFilterBarProps {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   selectedPoleFilter: PoleId | 'all';
   setSelectedPoleFilter: (p: PoleId | 'all') => void;
-  selectedSeverityFilter: 'all' | 'critical' | 'warning' | 'info';
-  setSelectedSeverityFilter: (s: 'all' | 'critical' | 'warning' | 'info') => void;
+  selectedSeverityFilter: SeverityFilter;
+  setSelectedSeverityFilter: (s: SeverityFilter) => void;
   selectedStatusFilter: AlertStatusFilter;
   setSelectedStatusFilter: (st: AlertStatusFilter) => void;
   activeTab: 'unresolved' | 'all';
@@ -80,7 +81,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
           borderRadius: '8px',
           padding: '7px 12px'
         }}>
-          <Search style={{ width: '15px', height: '15px', color: '#94a3b8', flexShrink: 0 }} />
+          <Search style={{ width: '15px', height: '15px', color: '#64748b', flexShrink: 0 }} />
           <input
             type="text"
             placeholder="Search alerts by title, description or sensor"
@@ -98,7 +99,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              style={{ border: 'none', background: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px' }}
+              style={{ border: 'none', background: 'none', color: '#64748b', cursor: 'pointer', padding: '2px' }}
             >
               <X style={{ width: '14px', height: '14px' }} />
             </button>
@@ -208,7 +209,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                 </label>
                 <select
                   value={selectedSeverityFilter}
-                  onChange={(e) => setSelectedSeverityFilter(e.target.value as any)}
+                  onChange={(e) => setSelectedSeverityFilter(e.target.value as SeverityFilter)}
                   style={{
                     fontSize: '12px',
                     fontWeight: '500',
@@ -237,7 +238,7 @@ export const AlertsFilterBar: React.FC<AlertsFilterBarProps> = ({
                   </label>
                   <select
                     value={selectedStatusFilter}
-                    onChange={(e) => setSelectedStatusFilter(e.target.value as any)}
+                    onChange={(e) => setSelectedStatusFilter(e.target.value as AlertStatusFilter)}
                     style={{
                       fontSize: '12px',
                       fontWeight: '500',

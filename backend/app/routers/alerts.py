@@ -1,8 +1,9 @@
 """
 API Router for Persistent PostgreSQL Alerts (Querying, Assigning, Tracking, Resolving).
 """
+import datetime
 from typing import Optional, List
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from app.db import (
     get_alerts,
@@ -12,6 +13,7 @@ from app.db import (
     resolve_multiple_alerts,
     resolve_all_alerts,
     clear_all_alerts,
+    get_alert_summary,
 )
 from app.connection_manager import ws_manager
 from app.protocols.stream_source import stream_selector
@@ -37,6 +39,19 @@ class UpdateAlertStatusRequest(BaseModel):
     notes: Optional[str] = None
 
 
+MAX_ALERT_ROWS = 1000
+
+
+def _utc(moment: Optional[datetime.datetime]) -> Optional[datetime.datetime]:
+    if moment is not None and moment.tzinfo is None:
+        return moment.replace(tzinfo=datetime.timezone.utc)
+    return moment
+
+
+def _node(node: Optional[int], pole_id: Optional[int]) -> Optional[int]:
+    return node if node is not None else pole_id
+
+
 def create_alerts_router():
     router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
@@ -45,13 +60,29 @@ def create_alerts_router():
         status: Optional[str] = None,
         pole_id: Optional[int] = None,
         severity: Optional[str] = None,
-        limit: int = 200
+        limit: int = Query(200, ge=1, le=MAX_ALERT_ROWS),
+        node: Optional[int] = Query(None, description="Node uid; same as pole_id"),
+        start: Optional[datetime.datetime] = None,
+        end: Optional[datetime.datetime] = None,
     ):
-        """Returns alerts stored in PostgreSQL with optional status/pole/severity filtering."""
+        """Returns alerts stored in PostgreSQL, filtered by status, node, severity and time."""
         data = await get_alerts(
-            status=status, pole_id=pole_id, severity=severity, limit=limit, stream=stream_selector.active
+            status=status, pole_id=_node(node, pole_id), severity=severity, limit=limit,
+            stream=stream_selector.active, start=_utc(start), end=_utc(end),
         )
         return {"alerts": data}
+
+    @router.get("/summary")
+    async def summarise_alerts(
+        node: Optional[int] = Query(None, description="Node uid"),
+        pole_id: Optional[int] = None,
+        start: Optional[datetime.datetime] = None,
+        end: Optional[datetime.datetime] = None,
+    ):
+        """Alert counts by severity, status and type for a time window and node."""
+        return await get_alert_summary(
+            start=_utc(start), end=_utc(end), pole_id=_node(node, pole_id), stream=stream_selector.active,
+        )
 
     @router.post("/{alert_id}/assign")
     async def assign_single_alert(alert_id: int, req: AssignAlertRequest):

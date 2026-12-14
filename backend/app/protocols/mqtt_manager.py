@@ -4,6 +4,7 @@ import logging
 from typing import Callable, Optional, Dict, Any
 import aiomqtt
 from app.core.config import settings
+from app.core.runtime_settings import runtime_settings
 from app.protocols.normalizer import normalize_mesh_packet
 
 logger = logging.getLogger("protocols.mqtt")
@@ -31,6 +32,33 @@ class MqttManager:
         self.seq = 1
         self.client: Optional[aiomqtt.Client] = None
         self._session_task: Optional[asyncio.Task] = None
+
+    def save_config(self) -> bool:
+        """Keeps the broker settings chosen in Settings for the next start."""
+        return runtime_settings.save("mqtt", {
+            "enabled": self.is_enabled,
+            "host": self.host,
+            "port": self.port,
+            "topic": self.topic,
+            "username": self.username,
+            "password": self.password,
+        })
+
+    def restore_config(self):
+        """Puts back the broker settings last saved in Settings, over the .env defaults."""
+        saved = runtime_settings.load("mqtt")
+        if not saved:
+            return
+        for key in ("host", "topic"):
+            if isinstance(saved.get(key), str) and saved[key].strip():
+                setattr(self, key, saved[key].strip())
+        if isinstance(saved.get("port"), int) and 0 < saved["port"] < 65536:
+            self.port = saved["port"]
+        for key in ("username", "password"):
+            if key in saved and (saved[key] is None or isinstance(saved[key], str)):
+                setattr(self, key, saved[key] or None)
+        if isinstance(saved.get("enabled"), bool):
+            self.is_enabled = saved["enabled"]
 
     def get_status(self) -> Dict[str, Any]:
         """Returns current operational status of the MQTT client."""
@@ -85,6 +113,11 @@ class MqttManager:
             except asyncio.CancelledError:
                 self.is_connected = False
                 self.client = None
+                # Only a cancel of the session itself means "reconnect". A cancel aimed at
+                # this loop (shutdown, test teardown) must propagate or the task never ends.
+                current = asyncio.current_task()
+                if current is not None and current.cancelling():
+                    raise
                 if not self.is_running:
                     break
                 logger.info("MQTT session reconnecting with updated configuration...")

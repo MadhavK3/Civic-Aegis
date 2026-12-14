@@ -4,12 +4,12 @@ import { Header } from '../components/Header';
 import { setLayout } from '../state/nodes';
 import { makeAlert, makeLayout } from './helpers';
 
-const bell = () => screen.getByRole('button', { name: /^Alerts \(/ });
+const bell = () => screen.getByRole('button', { name: /^Open logged alerts \(/ });
 
 describe('header', () => {
   beforeEach(() => setLayout(makeLayout()));
 
-  const base = { wsConnected: true, serialConnected: true, mqttConnected: false, selectedPort: 'COM7', packetRate: 1 };
+  const base = { wsConnected: true };
 
   it('lists the actual open alerts under the bell, newest first', () => {
     const onNavigateAlerts = vi.fn();
@@ -33,9 +33,27 @@ describe('header', () => {
   it('says when nothing is open and closes on an outside click', () => {
     render(<Header {...base} openAlerts={[]} />);
     fireEvent.click(bell());
-    expect(screen.getByText('No open alerts')).toBeTruthy();
+    expect(screen.getByText('No open logged alerts')).toBeTruthy();
     fireEvent.mouseDown(document.body);
-    expect(screen.queryByText('No open alerts')).toBeNull();
+    expect(screen.queryByText('No open logged alerts')).toBeNull();
+    fireEvent.click(bell());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('No open logged alerts')).toBeNull();
+  });
+
+  it('never shows a live system or an empty alert list while the database is down', () => {
+    render(<Header {...base} databaseOk={false} telemetryFlowing openAlerts={[]} liveHazardCount={2} />);
+    expect(screen.getByRole('status').textContent).toBe('Database Offline');
+    fireEvent.click(bell());
+    expect(screen.getByText(/the alert log cannot be read/)).toBeTruthy();
+    expect(screen.getByText('Live hazards: 2, see the dashboard')).toBeTruthy();
+    expect(screen.queryByText('No open logged alerts')).toBeNull();
+  });
+
+  it('claims no signed-in person until there is a login', () => {
+    render(<Header {...base} openAlerts={[]} />);
+    fireEvent.click(screen.getByRole('button', { name: / menu$/ }));
+    expect(screen.getByText('No sign-in yet')).toBeTruthy();
   });
 
   it('reports the link state, runs the actions', async () => {
@@ -53,7 +71,7 @@ describe('header', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Refresh data' }));
     });
     expect(onRefresh).toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole('button', { expanded: false }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: / menu$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(onNavigateSettings).toHaveBeenCalled();
   });

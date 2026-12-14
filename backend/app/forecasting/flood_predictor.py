@@ -15,7 +15,7 @@ import time
 from bisect import insort
 from collections import deque
 from pathlib import Path
-from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 
@@ -512,10 +512,11 @@ class FloodCastService:
             "forecasts": [item.model_dump() for item in hist],
         }
 
-    def get_system_status(self) -> ForecastSystemStatusResponse:
+    def get_system_status(self, pole_ids: Iterable[int] = ()) -> ForecastSystemStatusResponse:
+        """Model details and the forecast state of every node in the layout or with a forecast."""
         dataset_meta = self.metadata.get("dataset") or {}
         pole_statuses: Dict[int, ForecastStatus] = {}
-        for pid in sorted({1, 2, 3} | set(self._latest_forecast.keys())):
+        for pid in sorted(set(pole_ids) | set(self._latest_forecast.keys())):
             pole_statuses[pid] = self.get_pole_forecast(pid).forecast_status
 
         return ForecastSystemStatusResponse(

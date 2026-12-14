@@ -1,134 +1,62 @@
 import React from 'react';
-import { ExternalLink } from 'lucide-react';
+import { Activity, AlertTriangle, Droplets, ExternalLink, WifiOff, Zap } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import { nodeLabel } from '../../state/nodes';
+import { countLiveHazards, LIVE_HAZARDS_LABEL, type LiveHazard, type LiveHazardKind } from '../../hooks/liveHazards';
+import { Badge } from '../ui/primitives';
 
-export interface LiveIncidentItem {
-  id: string;
-  title: string;
-  severity: 'critical' | 'warning' | 'info';
-  description: string;
-  poles: PoleId[];
-  icon: React.ComponentType<{ style?: React.CSSProperties }>;
-}
+const ICONS: Record<LiveHazardKind, React.ComponentType<{ size?: number }>> = {
+  voltage: Zap,
+  down: AlertTriangle,
+  flood: Droplets,
+  ml_anomaly: Activity,
+  offline: WifiOff
+};
 
 export interface LiveIncidentsCardProps {
-  incidents: LiveIncidentItem[];
+  hazards: LiveHazard[];
   onSelectPole: (poleId: PoleId) => void;
 }
 
-export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
-  incidents,
-  onSelectPole
-}) => {
-  if (incidents.length === 0) return null;
+/** What the sensors report right now. Shown on the dashboard and the alerts page. */
+export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({ hazards, onSelectPole }) => {
+  if (hazards.length === 0) return null;
+  const count = countLiveHazards(hazards);
 
   return (
-    <div style={{
-      backgroundColor: '#ffffff',
-      border: '1px solid #e6edf5', boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
-      borderRadius: '14px',
-      padding: '20px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '16px'
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{
-            width: '8px',
-            height: '8px',
-            borderRadius: '50%',
-            backgroundColor: '#ef4444',
-            boxShadow: '0 0 0 3px rgba(239,68,68,0.14)'
-          }} />
-          <h3 style={{ fontSize: '15px', fontWeight: '700', color: '#0f172a', margin: 0 }}>
-            Real-Time Hardware Sensor State (Current Scan)
-          </h3>
-        </div>
-        <span style={{ fontSize: '12px', color: '#64748b' }}>
-          {`${incidents.length} active physical hazards`}
+    <section className="nk-card nk-section" aria-label={LIVE_HAZARDS_LABEL}>
+      <div className="nk-section__head">
+        <h2 className="nk-section__title">
+          <span className="nk-live-dot" aria-hidden="true" />
+          {LIVE_HAZARDS_LABEL}
+        </h2>
+        <span className="nk-muted" style={{ fontSize: '12px' }}>
+          {count} {count === 1 ? 'hazard' : 'hazards'} from the latest readings
         </span>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {incidents.map((incident) => {
-          const Icon = incident.icon;
-          const isCrit = incident.severity === 'critical';
+      <div className="nk-stack nk-stack--sm">
+        {hazards.map((hazard) => {
+          const Icon = ICONS[hazard.id];
           return (
-            <div
-              key={incident.id}
-              style={{
-                backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
-                border: isCrit ? '1px solid #fca5a5' : '1px solid #fde68a',
-                borderLeft: `4px solid ${isCrit ? '#dc2626' : '#d97706'}`,
-                borderRadius: '8px',
-                padding: '12px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '12px',
-                flexWrap: 'wrap'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '8px',
-                  backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: isCrit ? '#dc2626' : '#b45309',
-                  flexShrink: 0
-                }}>
-                  <Icon style={{ width: '18px', height: '18px' }} />
-                </div>
+            <div key={hazard.id} className={`nk-hazard nk-hazard--${hazard.severity}`}>
+              <div className="nk-hazard__main">
+                <span className="nk-hazard__icon" aria-hidden="true">
+                  <Icon size={18} />
+                </span>
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
-                      {incident.title}
-                    </span>
-                    <span style={{
-                      fontSize: '10px',
-                      fontWeight: '700',
-                      textTransform: 'uppercase',
-                      padding: '1px 6px',
-                      borderRadius: '4px',
-                      backgroundColor: isCrit ? '#fef2f2' : '#fffbeb',
-                      color: isCrit ? '#dc2626' : '#b45309'
-                    }}>
-                      LIVE
-                    </span>
+                  <div className="nk-hazard__title">
+                    {hazard.title}
+                    <Badge tone={hazard.severity}>{hazard.severity === 'critical' ? 'Critical' : 'Warning'}</Badge>
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                    {incident.description}
-                  </div>
+                  <div className="nk-hazard__detail">{hazard.description}</div>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {incident.poles.map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => onSelectPole(p)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '5px 10px',
-                      borderRadius: '8px',
-                      border: '1px solid #d5dfeb',
-                      backgroundColor: '#ffffff',
-                      color: '#0f172a',
-                      fontSize: '11px',
-                      fontWeight: '600',
-                      cursor: 'pointer'
-                    }}
-                  >
+              <div className="nk-hazard__poles">
+                {hazard.poles.map((p) => (
+                  <button key={p} type="button" className="nk-chip-btn" onClick={() => onSelectPole(p)} title={`Open ${nodeLabel(p)}`}>
                     <span>{nodeLabel(p)}</span>
-                    <ExternalLink style={{ width: '11px', height: '11px' }} />
+                    <ExternalLink size={11} aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -136,6 +64,6 @@ export const LiveIncidentsCard: React.FC<LiveIncidentsCardProps> = ({
           );
         })}
       </div>
-    </div>
+    </section>
   );
 };

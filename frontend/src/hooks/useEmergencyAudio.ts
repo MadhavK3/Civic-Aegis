@@ -9,14 +9,14 @@ import { useRef, useCallback } from 'react';
 export function useEmergencyAudio(audioMuted: boolean) {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const isPlayingRef = useRef<boolean>(false);
-  const cycleTimeoutRef = useRef<any>(null);
+  const cycleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const playSirenCycle = useCallback(function cycle() {
     if (audioMuted || !isPlayingRef.current) return;
 
     try {
       if (!audioCtxRef.current) {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (AudioCtx) audioCtxRef.current = new AudioCtx();
       }
       if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {

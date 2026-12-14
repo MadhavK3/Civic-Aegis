@@ -23,7 +23,8 @@ const test = base.extend<{ errors: string[] }>({
   ]
 });
 
-const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+const navLink = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true });
+const nav = (page: Page, name: string) => navLink(page, name).click();
 
 /** What the fake boards report. The route exists only on the test server. */
 const scenario = async (page: Page, name: string) => {
@@ -94,14 +95,43 @@ test('a new site is sized and placed on the map by hand', async ({ page, context
   await expect.poll(async () => (await layout(page)).nodes.length).toBe(3);
 });
 
+/** Every page by its own address. The fixture above fails the run on any console or page error. */
+const PAGES: { path: string; ready: (page: Page) => ReturnType<Page['getByRole']> }[] = [
+  { path: '/', ready: (page) => page.getByRole('heading', { level: 1, name: 'CIVIC-AEGIS Dashboard' }) },
+  { path: '/fleet', ready: (page) => page.getByRole('heading', { level: 1, name: 'Fleet Nodes' }) },
+  { path: '/map', ready: (page) => page.getByRole('button', { name: 'Back to Dashboard' }) },
+  { path: '/compare', ready: (page) => page.getByRole('heading', { level: 1, name: 'Node Comparison' }) },
+  { path: '/alerts', ready: (page) => page.getByRole('heading', { level: 1, name: 'Alerts & Hazards' }) },
+  { path: '/history', ready: (page) => page.getByRole('heading', { level: 1, name: 'Telemetry History' }) },
+  { path: '/reports', ready: (page) => page.getByRole('heading', { level: 1, name: 'Reports & Audits' }) },
+  { path: '/setup', ready: (page) => page.getByRole('button', { name: 'Back to Settings' }) },
+  { path: '/settings', ready: (page) => page.getByRole('heading', { level: 1, name: 'Settings' }) }
+];
+
+test('smoke: every page opens by its address and survives a reload', async ({ page }) => {
+  await openLiveDashboard(page);
+  for (const { path, ready } of PAGES) {
+    await page.goto(path);
+    await expect(ready(page)).toBeVisible();
+    await page.reload();
+    await expect(ready(page)).toBeVisible();
+  }
+  await page.goto('/no-such-page');
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('every page opens with live readings', async ({ page }) => {
   await openLiveDashboard(page);
 
   const pages = ['Fleet Nodes', 'Node Comparison', 'Alerts', 'Telemetry History', 'Reports', 'Settings', 'Dashboard'];
   for (const name of pages) {
     await nav(page, name);
-    await expect(page.getByRole('navigation').getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+    await expect(navLink(page, name)).toHaveAttribute('aria-current', 'page');
   }
+  await page.goBack();
+  await expect(navLink(page, 'Settings')).toHaveAttribute('aria-current', 'page');
+  await page.goForward();
+  await expect(navLink(page, 'Dashboard')).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('button', { name: 'Open the full map' }).click();
   await expect(page.getByRole('navigation')).toBeHidden();
@@ -119,13 +149,13 @@ test('a hazard raises an alert that an operator resolves', async ({ page }) => {
   await expect.poll(async () => (await openAlerts(page)).length).toBeGreaterThanOrEqual(2);
   await silenceAlarm(page);
 
-  await page.getByRole('button', { name: /^Alerts \(/ }).click();
+  await page.getByRole('button', { name: /^Open logged alerts \(/ }).click();
   await page.getByRole('button', { name: 'View all alerts' }).click();
   await scenario(page, 'normal');
   // Resolving while the hazard is still being read would rightly raise it again
   await expect.poll(() => calm(page), { timeout: 45_000 }).toBe(true);
   await page.getByTitle('Select all open alerts on this page').check();
-  await page.getByRole('button', { name: /Resolve Selected/ }).click();
+  await page.getByRole('button', { name: /Resolve selected/ }).click();
   await expect.poll(async () => (await openAlerts(page)).length).toBe(0);
 });
 

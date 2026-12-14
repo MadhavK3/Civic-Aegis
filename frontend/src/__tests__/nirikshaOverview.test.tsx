@@ -75,6 +75,9 @@ describe('DashboardOverview without telemetry', () => {
         telemetryHistory={[]}
         alerts={[]}
         unresolvedCount={0}
+        hazards={[]}
+        thresholds={{}}
+        databaseOk={null}
         selectedPoleId={2}
         onSelectPole={() => {}}
         wsConnected={false}

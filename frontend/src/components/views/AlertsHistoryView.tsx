@@ -1,27 +1,23 @@
 import React, { useState, useMemo } from 'react';
-import {
-  AlertTriangle,
-  Zap,
-  Activity,
-  CheckCheck,
-  Download
-} from 'lucide-react';
-import type { AlertWorkflowStatus, PoleId, PoleState, PersistentAlert } from '../../types/telemetry';
+import { CheckCheck, Download } from 'lucide-react';
+import type { AlertWorkflowStatus, PoleId, PersistentAlert } from '../../types/telemetry';
 import { nodeLabel } from '../../state/nodes';
+import { countLiveHazards, type LiveHazard } from '../../hooks/liveHazards';
 import { AlertsStatusHeader } from '../alerts/AlertsStatusHeader';
 import { AlertsKpiStrip } from '../alerts/AlertsKpiStrip';
-import { LiveIncidentsCard, type LiveIncidentItem } from '../alerts/LiveIncidentsCard';
+import { LiveIncidentsCard } from '../alerts/LiveIncidentsCard';
 import { AlertsFilterBar, type AlertStatusFilter } from '../alerts/AlertsFilterBar';
 import { AlertsTable } from '../alerts/AlertsTable';
 import { AlertsPagination } from '../alerts/AlertsPagination';
+import { Button, Callout } from '../ui/primitives';
+
+type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';
 
 interface AlertsHistoryViewProps {
-  downPoles: PoleId[];
-  offlinePoles: PoleId[];
-  poleStateMap: Record<PoleId, PoleState>;
-  voltageHazardPoles?: PoleId[];
-  mlAnomalyPoles?: PoleId[];
-  isVoltageEmergency: boolean;
+  /** The live hazard list shared with the dashboard and header */
+  hazards: LiveHazard[];
+  /** PostgreSQL status: false means the incident log cannot be read */
+  databaseOk?: boolean | null;
   audioMuted: boolean;
   onToggleMute: () => void;
   onSelectPole: (poleId: PoleId) => void;
@@ -31,17 +27,13 @@ interface AlertsHistoryViewProps {
   onUpdateAlertStatus?: (id: number, status: AlertWorkflowStatus, operator?: string, notes?: string) => void;
   onResolveAlert: (id: number) => void;
   onResolveSelected?: (ids: number[]) => void;
-  onResolveAll?: (poleId?: PoleId) => void;
-  onRefreshAlerts?: () => void;
-  isLoadingAlerts?: boolean;
 }
 
+const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+
 export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
-  downPoles,
-  offlinePoles,
-  voltageHazardPoles = [],
-  mlAnomalyPoles = [],
-  isVoltageEmergency,
+  hazards,
+  databaseOk = true,
   audioMuted,
   onToggleMute,
   onSelectPole,
@@ -54,7 +46,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedPoleFilter, setSelectedPoleFilter] = useState<PoleId | 'all'>('all');
-  const [selectedSeverityFilter, setSelectedSeverityFilter] = useState<'all' | 'critical' | 'warning' | 'info'>('all');
+  const [selectedSeverityFilter, setSelectedSeverityFilter] = useState<SeverityFilter>('all');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<AlertStatusFilter>('all');
   const [activeTab, setActiveTab] = useState<'unresolved' | 'all'>('unresolved');
 
@@ -65,47 +57,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // Real-time calculated incidents (from live telemetry states)
-  const realTimeIncidents: LiveIncidentItem[] = useMemo(() => [
-    ...(isVoltageEmergency && voltageHazardPoles.length > 0 ? [{
-      id: 'voltage',
-      title: 'Voltage Hazard (>5 V)',
-      severity: 'critical' as const,
-      description: 'Voltage detected at the node. Keep clear and isolate power.',
-      poles: voltageHazardPoles,
-      icon: Zap
-    }] : []),
-    ...(downPoles.length > 0 ? [{
-      id: 'down',
-      title: 'Node tilted or fallen',
-      severity: 'critical' as const,
-      description: 'The tilt switch or tilt angle shows the pole is no longer upright.',
-      poles: downPoles,
-      icon: AlertTriangle
-    }] : []),
-    ...(mlAnomalyPoles.length > 0 ? [{
-      id: 'ml_anomaly',
-      title: 'Unusual sensor pattern',
-      severity: 'warning' as const,
-      description: 'The anomaly model flagged readings that do not match normal behaviour.',
-      poles: mlAnomalyPoles,
-      icon: Activity
-    }] : []),
-    ...(offlinePoles.length > 0 ? [{
-      id: 'offline',
-      title: 'Node not reporting',
-      severity: 'warning' as const,
-      description: 'No data for more than 7 seconds. Check power and radio range.',
-      poles: offlinePoles,
-      icon: AlertTriangle
-    }] : [])
-  ], [
-    isVoltageEmergency,
-    voltageHazardPoles,
-    downPoles,
-    mlAnomalyPoles,
-    offlinePoles
-  ]);
+  const liveCount = countLiveHazards(hazards);
 
   const filteredAlerts = useMemo(() => {
     return persistentAlerts.filter((item) => {
@@ -204,7 +156,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
     setSelectedAlertIds(new Set());
   };
 
-  // Export alerts to CSV
+  // Export the filtered alerts to CSV
   const handleExportCSV = () => {
     if (filteredAlerts.length === 0) return;
 
@@ -214,26 +166,27 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
       nodeLabel(a.pole_id),
       a.severity.toUpperCase(),
       a.status,
-      a.assigned_to || '',
-      `"${(a.notes || '').replace(/"/g, '""')}"`,
+      a.assigned_to,
+      a.notes,
       a.alert_type,
-      `"${(a.title || '').replace(/"/g, '""')}"`,
-      `"${(a.description || '').replace(/"/g, '""')}"`,
-      a.trigger_value !== null ? a.trigger_value : '',
-      a.unit || '',
-      a.triggered_at || '',
-      a.resolved_at || '',
-      a.resolved_by || ''
-    ]);
+      a.title,
+      a.description,
+      a.trigger_value,
+      a.unit,
+      a.triggered_at,
+      a.resolved_at,
+      a.resolved_by
+    ].map(csvCell));
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const blob = new Blob([[headers.join(','), ...rows.map((r) => r.join(','))].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const href = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `civic-aegis_alerts_history_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = href;
+    link.download = `civic-aegis_alerts_history_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(href);
   };
 
   const criticalCount = persistentAlerts.filter(a => a.severity === 'critical' && a.status !== 'RESOLVED').length;
@@ -244,162 +197,65 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
   const isAllPageSelected = unresolvedOnCurrentPageCount > 0 && paginatedAlerts.filter(a => a.status !== 'RESOLVED').every(a => selectedAlertIds.has(a.id));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Incident Status & Audio Siren Controls */}
+    <div className="nk-stack">
       <AlertsStatusHeader
         unresolvedAlerts={unresolvedAlerts}
-        liveHazardsCount={realTimeIncidents.length}
+        liveHazardsCount={liveCount}
         audioMuted={audioMuted}
         onToggleMute={onToggleMute}
+        databaseOk={databaseOk}
       />
 
-      {/* KPI Metric Strip */}
       <AlertsKpiStrip
         criticalCount={criticalCount}
         warningCount={warningCount}
-        liveCount={realTimeIncidents.length}
+        liveCount={liveCount}
         resolvedCount={resolvedCount}
+        databaseOk={databaseOk}
       />
 
-      {/* Real-Time Active Critical Conditions (Only shown when active incidents exist) */}
-      <LiveIncidentsCard
-        incidents={realTimeIncidents}
-        onSelectPole={onSelectPole}
-      />
+      <LiveIncidentsCard hazards={hazards} onSelectPole={onSelectPole} />
 
-      {/* SECTION 2: Persistent Alerts History & Resolution Center */}
-      <div style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid #e6edf5',
-        borderRadius: '14px',
-        padding: '20px 24px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '16px',
-        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
-      }}>
-        {/* Navigation & Controls Bar */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '14px',
-          borderBottom: '1px solid #f1f5f9',
-          paddingBottom: '16px'
-        }}>
-          {/* Tab Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#f5f8fc', padding: '4px', borderRadius: '8px', border: '1px solid #e6edf5' }}>
+      {databaseOk === false && (
+        <Callout tone="warning" role="alert">
+          The database is offline. Live hazards above still come from the sensors, but the incident log below cannot be read or updated until PostgreSQL is back.
+        </Callout>
+      )}
+
+      <section className="nk-card nk-section" aria-label="Logged alerts" style={{ padding: '20px 24px', gap: '16px' }}>
+        <div className="nk-section__head" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '16px', gap: '14px' }}>
+          <div role="tablist" aria-label="Logged alerts" className="nk-tabs">
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'unresolved'}
+              className={activeTab === 'unresolved' ? 'nk-tab nk-tab--active' : 'nk-tab'}
               onClick={() => setActiveTab('unresolved')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: '600',
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: activeTab === 'unresolved' ? '#ffffff' : 'transparent',
-                color: activeTab === 'unresolved' ? '#0f172a' : '#64748b',
-                boxShadow: activeTab === 'unresolved' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
             >
-              <span>Unresolved Action Items</span>
-              <span style={{
-                fontSize: '11px',
-                padding: '1px 6px',
-                borderRadius: '9999px',
-                backgroundColor: unresolvedAlerts.length > 0 ? '#fef2f2' : '#f1f5f9',
-                color: unresolvedAlerts.length > 0 ? '#dc2626' : '#64748b',
-                fontWeight: '700'
-              }}>
-                {unresolvedAlerts.length}
-              </span>
+              <span>Open logged alerts</span>
+              <span className={unresolvedAlerts.length > 0 ? 'nk-badge nk-badge--critical' : 'nk-badge nk-badge--neutral'}>{unresolvedAlerts.length}</span>
             </button>
-
             <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'all'}
+              className={activeTab === 'all' ? 'nk-tab nk-tab--active' : 'nk-tab'}
               onClick={() => setActiveTab('all')}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: '600',
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: activeTab === 'all' ? '#ffffff' : 'transparent',
-                color: activeTab === 'all' ? '#0f172a' : '#64748b',
-                boxShadow: activeTab === 'all' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
             >
-              <span>Full Historical Audit Log</span>
-              <span style={{
-                fontSize: '11px',
-                padding: '1px 6px',
-                borderRadius: '9999px',
-                backgroundColor: '#f1f5f9',
-                color: '#64748b',
-                fontWeight: '700'
-              }}>
-                {persistentAlerts.length}
-              </span>
+              <span>Full alert log</span>
+              <span className={'nk-badge nk-badge--neutral'}>{persistentAlerts.length}</span>
             </button>
           </div>
 
-          {/* Action buttons (Multi-select resolve & Export CSV) */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {selectedAlertIds.size > 0 && (
-              <button
-                onClick={handleResolveSelected}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '7px 14px',
-                  borderRadius: '8px',
-                  border: '1px solid #10b981',
-                  backgroundColor: '#ecfdf5',
-                  color: '#059669',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <CheckCheck style={{ width: '15px', height: '15px' }} />
-                Resolve Selected ({selectedAlertIds.size})
-              </button>
+              <Button variant="success" onClick={handleResolveSelected} icon={<CheckCheck size={15} aria-hidden="true" />}>
+                Resolve selected ({selectedAlertIds.size})
+              </Button>
             )}
-
-            <button
-              onClick={handleExportCSV}
-              disabled={filteredAlerts.length === 0}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 12px',
-                borderRadius: '8px',
-                border: '1px solid #d5dfeb',
-                backgroundColor: '#ffffff',
-                color: '#334155',
-                fontSize: '12px',
-                fontWeight: '600',
-                cursor: filteredAlerts.length === 0 ? 'not-allowed' : 'pointer',
-                opacity: filteredAlerts.length === 0 ? 0.5 : 1
-              }}
-            >
-              <Download style={{ width: '13px', height: '13px' }} />
+            <Button onClick={handleExportCSV} disabled={filteredAlerts.length === 0} icon={<Download size={13} aria-hidden="true" />}>
               Export CSV ({filteredAlerts.length})
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -431,6 +287,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
           onUpdateAlertStatus={onUpdateAlertStatus}
           onResolveAlert={onResolveAlert}
           activeTab={activeTab}
+          databaseOk={databaseOk}
         />
 
         {/* Pagination & Count Navigation Bar */}
@@ -441,7 +298,7 @@ export const AlertsHistoryView: React.FC<AlertsHistoryViewProps> = ({
           onPageChange={setCurrentPage}
         />
 
-      </div>
+      </section>
     </div>
   );
 };

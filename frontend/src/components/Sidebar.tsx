@@ -13,21 +13,20 @@ import {
   ChevronsRight,
   Heart
 } from 'lucide-react';
+import { Link } from 'react-router';
 import type { PoleId } from '../types/telemetry';
+import { VIEW_PATH, type ActiveView } from '../routes';
 import { NirikshaShield, CampusArt } from './brand/BrandArt';
 import { OPERATOR } from '../constants/operator';
 
-export type ActiveView = 'dashboard' | 'compare' | 'fleet' | 'map' | 'history' | 'reports' | 'setup' | 'alerts' | 'settings';
+export type { ActiveView };
 
 interface SidebarProps {
   activeView: ActiveView;
-  setActiveView: (view: ActiveView) => void;
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
   offlinePoles: PoleId[];
-  wsConnected: boolean;
-  selectedPort: string;
-  packetRate: number;
+  /** Open logged alerts, the same figure as the header bell */
   unresolvedAlertsCount?: number;
 }
 
@@ -55,7 +54,6 @@ const isNarrow = () => window.matchMedia?.(NARROW_QUERY).matches ?? false;
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
-  setActiveView,
   collapsed: userCollapsed,
   setCollapsed,
   offlinePoles,
@@ -120,19 +118,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
           const badge = id === 'alerts' ? alertCount : id === 'fleet' ? offlineCount : 0;
           const badgeColor = id === 'alerts' ? '#ef4444' : '#f59e0b';
           return (
-            <button
+            <Link
               key={id}
-              type="button"
+              to={VIEW_PATH[id]}
               className={`nk-nav-item${isActive ? ' nk-nav-item--active' : ''}`}
-              onClick={() => setActiveView(id)}
               title={collapsed ? label : undefined}
+              aria-label={collapsed ? label : undefined}
               aria-current={isActive ? 'page' : undefined}
             >
               <Icon size={21} strokeWidth={isActive ? 2.2 : 1.9} />
               {!collapsed && <span style={{ flex: 1, whiteSpace: 'nowrap' }}>{label}</span>}
               {badge > 0 && (
                 <span
-                  aria-label={id === 'alerts' ? `${badge} active alerts` : `${badge} nodes offline`}
+                  aria-label={id === 'alerts' ? `${badge} open logged alerts` : `${badge} nodes offline`}
                   title={id === 'fleet' ? `${badge} node(s) offline` : undefined}
                   style={{
                     position: collapsed ? 'absolute' : 'static',
@@ -154,7 +152,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {badge}
                 </span>
               )}
-            </button>
+            </Link>
           );
         })}
       </nav>

@@ -1,6 +1,6 @@
 """Serial and MQTT telemetry must never leak into one another."""
 import asyncio
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, patch, Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,8 +25,8 @@ def pipeline():
     with (
         patch("main.buffer_insert_telemetry", new=AsyncMock()) as store,
         patch("main.ws_manager.broadcast", new=AsyncMock()) as broadcast,
-        patch("main.record_alert_if_new", new=AsyncMock(return_value={"id": 1})) as alert,
-        patch("main.record_forecast", new=AsyncMock()) as forecast,
+        patch("main.store_alert", new=AsyncMock(return_value=("new", {"id": 1, "pole_id": 1}))) as alert,
+        patch("main.buffer_forecast", new=Mock()) as forecast,
         patch("main.mqtt_mgr.publish_alert", new=AsyncMock()) as publish,
         patch("main.get_recent_telemetry", new=AsyncMock(return_value=[])),
     ):
@@ -51,7 +51,7 @@ def test_only_the_selected_stream_is_ingested(pipeline, isolated_stream_selectio
         if stream != selected:
             asyncio.run(main.ingest_packet(_packet(source, voltage=230.0)))
     for recorder in pipeline.values():
-        recorder.assert_not_awaited()
+        recorder.assert_not_called()
 
     asyncio.run(main.ingest_packet(_packet(SOURCES[selected])))
     pipeline["store"].assert_awaited_once()

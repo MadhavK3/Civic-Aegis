@@ -158,7 +158,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
           {showSearch && (
             <div style={{ padding: '8px 10px', borderBottom: '1px solid #f1f5f9', backgroundColor: '#f5f8fc' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', backgroundColor: '#ffffff', border: '1px solid #e6edf5', borderRadius: '8px', padding: '4px 8px' }}>
-                <Search style={{ width: '13px', height: '13px', color: '#94a3b8' }} />
+                <Search style={{ width: '13px', height: '13px', color: '#64748b' }} />
                 <input
                   ref={searchInputRef}
                   type="text"
@@ -221,7 +221,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
             )}
 
             {filteredPoles.length === 0 ? (
-              <div style={{ padding: '12px', textAlign: 'center', fontSize: '12px', color: '#94a3b8' }}>
+              <div style={{ padding: '12px', textAlign: 'center', fontSize: '12px', color: '#64748b' }}>
                 No nodes match "{searchQuery}"
               </div>
             ) : (

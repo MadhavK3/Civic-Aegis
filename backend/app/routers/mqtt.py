@@ -1,13 +1,16 @@
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 from typing import Optional
+
+from app.core.config import DEFAULT_MQTT_TOPIC
 
 
 class MqttConfigRequest(BaseModel):
     host: str
-    port: int = 1883
-    topic: str = "civic-aegis/poles/+/telemetry"
+    port: int = Field(1883, ge=1, le=65535)
+    topic: str = DEFAULT_MQTT_TOPIC
     username: Optional[str] = None
+    # Left out keeps the saved password; an empty string removes it
     password: Optional[str] = None
 
 
@@ -21,14 +24,23 @@ def create_mqtt_router(mqtt_mgr):
 
     @router.post("/config")
     async def configure_mqtt(config: MqttConfigRequest):
-        """Updates MQTT client configuration and triggers immediate reconnection."""
-        mqtt_mgr.host = config.host
+        """Updates the broker settings, keeps them for the next start and reconnects."""
+        host, topic = config.host.strip(), config.topic.strip()
+        if not host or not topic:
+            raise HTTPException(status_code=400, detail="Broker host and topic cannot be blank.")
+        mqtt_mgr.host = host
         mqtt_mgr.port = config.port
-        mqtt_mgr.topic = config.topic
-        mqtt_mgr.username = config.username
-        mqtt_mgr.password = config.password
+        mqtt_mgr.topic = topic
+        mqtt_mgr.username = (config.username or "").strip() or None
+        if config.password is not None:
+            mqtt_mgr.password = config.password or None
         mqtt_mgr.is_enabled = True
+        persisted = mqtt_mgr.save_config()
         mqtt_mgr.trigger_reconnect()
-        return {"status": "success", "message": f"MQTT target set to {config.host}:{config.port}"}
+        return {
+            "status": "success",
+            "message": f"MQTT target set to {host}:{config.port}",
+            "persisted": persisted,
+        }
 
     return router

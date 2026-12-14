@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { API_BASE } from '../constants/api';
+import { apiFetch } from '../api/client';
 import type { NodeInfo } from '../state/nodes';
 
 const POLL_MS = 3000;
@@ -15,7 +15,7 @@ export function useNodeAddresses(nodes: NodeInfo[]): Record<number, string> {
     let cancelled = false;
     const load = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/nodes/addresses`);
+        const res = await apiFetch(`/api/nodes/addresses`);
         if (!res.ok) return;
         const json = await res.json();
         if (cancelled) return;

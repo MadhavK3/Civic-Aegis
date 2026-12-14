@@ -3,12 +3,15 @@ import type { TelemetryPacket, PortInfo, PoleId, WebSocketFloodForecast } from '
 import { trimPerPole } from '../utils/telemetrySeries';
 import { fromWire, fromWireList, isTelemetry } from '../utils/wire';
 import { fetchLayout, setLayout } from '../state/nodes';
-import { API_BASE, WS_URL } from '../constants/api';
+import { apiFetch, WS_URL } from '../api/client';
 import type { LatestByNode } from './useHazardDetection';
+import type { AlertSocketEvent } from './useAlerts';
 
 const HISTORY_PER_POLE = 90;
+/** The gateway firmware's serial speed. */
+export const DEFAULT_BAUD = 115200;
 
-export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
+export function useWebSocketTelemetry(onWsMessage?: (data: AlertSocketEvent) => void) {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPacket[]>([]);
   const [latestByNode, setLatestByNode] = useState<LatestByNode>({});
   const [latestAny, setLatestAny] = useState<TelemetryPacket | null>(null);
@@ -33,7 +36,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const scanPorts = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/ports`);
+      const res = await apiFetch(`/api/ports`);
       const json = await res.json();
       setPorts(json.ports || []);
       setSerialConnected(Boolean(json.is_connected));
@@ -43,7 +46,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
         setSelectedPort(json.ports[0].device);
       }
 
-      const mqttRes = await fetch(`${API_BASE}/api/mqtt`);
+      const mqttRes = await apiFetch(`/api/mqtt`);
       const mqttJson = await mqttRes.json();
       setMqttConnected(Boolean(mqttJson.connected));
     } catch (err) {
@@ -53,7 +56,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const hydrateRecent = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/telemetry/recent?limit=300`);
+      const res = await apiFetch(`/api/telemetry/recent?limit=300`);
       const json = await res.json();
       const rows = fromWireList(json.data);
       if (rows.length > 0) {
@@ -91,12 +94,11 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
     }
   }, [clearLiveState, hydrateRecent]);
 
-  const handleConfigUpdate = useCallback(async (portName: string) => {
+  const handleConfigUpdate = useCallback(async (portName: string, baudRate = DEFAULT_BAUD) => {
     try {
-      await fetch(`${API_BASE}/api/ports/config`, {
+      await apiFetch('/api/ports/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ port: portName, baudrate: 115200 })
+        json: { port: portName, baudrate: baudRate }
       });
       setSelectedPort(portName);
       scanPorts();
@@ -107,7 +109,7 @@ export function useWebSocketTelemetry(onWsMessage?: (data: any) => void) {
 
   const handleResetData = useCallback(async () => {
     try {
-      await fetch(`${API_BASE}/api/telemetry/reset`, { method: 'POST' });
+      await apiFetch(`/api/telemetry/reset`, { method: 'POST' });
       clearLiveState();
     } catch (err) {
       console.error('Telemetry reset failed', err);

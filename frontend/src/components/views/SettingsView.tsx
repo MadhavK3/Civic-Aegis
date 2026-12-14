@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { API_BASE } from '../../constants/api';
+import { apiFetch, apiJson } from '../../api/client';
+import { DEFAULT_BAUD } from '../../hooks/useWebSocketTelemetry';
 import { useNodes } from '../../state/nodes';
-import { CheckCircle2, Network } from 'lucide-react';
+import { CheckCircle2, Network, TriangleAlert } from 'lucide-react';
+import { Button, Callout } from '../ui/primitives';
+import { parseThreshold } from '../../utils/reporting';
 import type { PortInfo } from '../../types/telemetry';
 import { TelemetrySourceCard } from '../settings/TelemetrySourceCard';
 import { VoltageFloodThresholdCard } from '../settings/VoltageFloodThresholdCard';
@@ -11,7 +14,7 @@ import { DatabaseMaintenanceCard } from '../settings/DatabaseMaintenanceCard';
 interface SettingsViewProps {
   selectedPort: string;
   ports: PortInfo[];
-  onConfigUpdate: (portName: string) => void;
+  onConfigUpdate: (portName: string, baudRate: number) => void;
   onScanPorts: () => void;
   onResetData: () => void;
   onOpenSiteSetup: () => void;
@@ -30,8 +33,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const depthNodes = useNodes().filter((n) => n.sensors.includes('water_depth'));
   const [siteThresholds, setSiteThresholds] = useState<Record<number, string>>({});
   const [allThreshold, setAllThreshold] = useState<string>('');
-  const [baudRate, setBaudRate] = useState<string>('115200');
-  const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
+  const [baudRate, setBaudRate] = useState<string>(String(DEFAULT_BAUD));
+  const [thresholdMsg, setThresholdMsg] = useState<{ text: string; isError: boolean } | null>(null);
+  const [isSavingThresholds, setIsSavingThresholds] = useState<boolean>(false);
 
   // Database credential settings state
   const [dbHost, setDbHost] = useState<string>('');
@@ -64,21 +68,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsConnectingMqtt(true);
     setMqttStatusMsg(null);
     try {
-      const res = await fetch(`${API_BASE}/api/mqtt/config`, {
+      const data = await apiJson<{ message?: string }>('/api/mqtt/config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        json: {
           host: mqttHost.trim(),
           port: Number(mqttPort),
           topic: mqttTopic.trim(),
           username: mqttUser.trim() || null,
           password: mqttPassword.trim() || null
-        })
+        }
       });
-      const data = await res.json();
       setMqttStatusMsg({ text: data.message || `Connected to MQTT Broker [${mqttHost}:${mqttPort}]`, isError: false });
-    } catch {
-      setMqttStatusMsg({ text: 'Failed to configure MQTT broker', isError: true });
+    } catch (err) {
+      setMqttStatusMsg({ text: err instanceof Error ? err.message : 'Failed to configure MQTT broker', isError: true });
     } finally {
       setIsConnectingMqtt(false);
       setTimeout(() => setMqttStatusMsg(null), 4000);
@@ -88,7 +90,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleModeChange = async (mode: 'serial' | 'mqtt') => {
     setStreamError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/stream`, {
+      const res = await apiFetch(`/api/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ stream: mode })
@@ -102,7 +104,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   // Fetch initial db configuration, Ollama, and MQTT configuration from backend
   useEffect(() => {
-    fetch(`${API_BASE}/api/telemetry/db-config`)
+    apiFetch(`/api/telemetry/db-config`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.host) setDbHost(cfg.host);
@@ -112,7 +114,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })
       .catch(() => {});
 
-    fetch(`${API_BASE}/api/mqtt`)
+    apiFetch(`/api/mqtt`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.host) setMqttHost(cfg.host);
@@ -121,14 +123,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })
       .catch(() => {});
 
-    fetch(`${API_BASE}/api/stream`)
+    apiFetch('/api/ports')
+      .then((res) => res.json())
+      .then((cfg) => {
+        if (typeof cfg?.baudrate === 'number') setBaudRate(String(cfg.baudrate));
+      })
+      .catch(() => {});
+
+    apiFetch(`/api/stream`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.stream) setActiveInputMode(cfg.stream);
       })
       .catch(() => {});
 
-    fetch(`${API_BASE}/api/ai/config`)
+    apiFetch(`/api/ai/config`)
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.host) setOllamaHost(cfg.host);
@@ -136,7 +145,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       })
       .catch(() => {});
 
-    fetch(`${API_BASE}/api/forecast/thresholds`)
+    apiFetch(`/api/forecast/thresholds`)
       .then((res) => res.json())
       .then((cfg) => {
         const map = cfg?.pole_thresholds_cm || {};
@@ -151,21 +160,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsUpdatingDb(true);
     setDbStatusMsg(null);
     try {
-      const res = await fetch(`${API_BASE}/api/telemetry/db-config`, {
+      // A blank password field means "keep the configured one", so it is not sent at all
+      await apiJson('/api/telemetry/db-config', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        json: {
           host: dbHost,
           port: Number(dbPort),
           user: dbUser,
-          password: dbPassword,
+          ...(dbPassword ? { password: dbPassword } : {}),
           database: dbName
-        })
+        }
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || 'Connection failed');
-      }
+      setDbPassword('');
       setDbStatusMsg({ text: 'Database credentials applied & verified!', isError: false });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to connect to database';
@@ -181,7 +187,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsUpdatingOllama(true);
     setOllamaStatusMsg(null);
     try {
-      const res = await fetch(`${API_BASE}/api/ai/config`, {
+      const res = await apiFetch(`/api/ai/config`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -204,51 +210,44 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleSaveThresholds = async () => {
-    const parseVal = (raw: string) => {
-      const t = raw.trim();
-      if (!t) return null;
-      const n = Number(t);
-      return Number.isFinite(n) && n > 0 ? n : null;
-    };
+    setThresholdMsg(null);
+    const entries = [
+      { pole_id: null as number | null, label: 'All nodes', raw: allThreshold },
+      ...depthNodes.map((node) => ({ pole_id: node.uid as number | null, label: `Node ${node.number}`, raw: siteThresholds[node.uid] ?? '' }))
+    ];
+    const limits: { pole_id: number | null; warning_threshold_cm: number | null }[] = [];
+    for (const entry of entries) {
+      const parsed = parseThreshold(entry.raw);
+      if (parsed === 'invalid') {
+        setThresholdMsg({ text: `${entry.label}: enter a depth above 0 cm, or leave it blank to use the default.`, isError: true });
+        return;
+      }
+      limits.push({ pole_id: entry.pole_id, warning_threshold_cm: parsed });
+    }
+    setIsSavingThresholds(true);
     try {
-      const limits = [
-        { pole_id: null, warning_threshold_cm: parseVal(allThreshold) },
-        ...depthNodes.map((node) => ({ pole_id: node.uid, warning_threshold_cm: parseVal(siteThresholds[node.uid] ?? '') }))
-      ];
       // One at a time: the backend rewrites the whole file on each save
       for (const limit of limits) {
-        await fetch(`${API_BASE}/api/forecast/thresholds`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(limit)
-        });
+        await apiJson('/api/forecast/thresholds', { method: 'POST', json: limit });
       }
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 2500);
-    } catch {
-      // ignore if backend unavailable
+      setThresholdMsg({ text: 'Warning limits saved.', isError: false });
+    } catch (err) {
+      setThresholdMsg({ text: err instanceof Error ? `Not saved: ${err.message}` : 'Not saved: the backend is not reachable.', isError: true });
+    } finally {
+      setIsSavingThresholds(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {savedSuccess && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          backgroundColor: '#ecfdf5',
-          color: '#059669',
-          border: '1px solid #a7f3d0',
-          padding: '10px 16px',
-          borderRadius: '8px',
-          fontSize: '13px',
-          fontWeight: '600',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-        }}>
-          <CheckCircle2 style={{ width: '16px', height: '16px' }} />
-          Threshold parameters successfully preserved and applied!
-        </div>
+    <div className="nk-stack">
+      {thresholdMsg && (
+        <Callout
+          tone={thresholdMsg.isError ? 'critical' : 'info'}
+          role={thresholdMsg.isError ? 'alert' : 'status'}
+          icon={thresholdMsg.isError ? <TriangleAlert size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
+        >
+          {thresholdMsg.text}
+        </Callout>
       )}
 
       <div className="nk-card nk-toolbar">
@@ -256,9 +255,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Site setup</h3>
           <span className="nk-muted" style={{ fontSize: '12px' }}>Networks, node placement and fitted sensors</span>
         </div>
-        <button type="button" className="nk-btn-secondary" onClick={onOpenSiteSetup}>
-          <Network size={14} /> Open site setup
-        </button>
+        <Button onClick={onOpenSiteSetup} icon={<Network size={14} aria-hidden="true" />}>
+          Open site setup
+        </Button>
       </div>
 
       <div className="nk-grid-2">
@@ -296,6 +295,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onAllChange={setAllThreshold}
           onChange={(uid, value) => setSiteThresholds((prev) => ({ ...prev, [uid]: value }))}
           onApply={handleSaveThresholds}
+          saving={isSavingThresholds}
         />
 
         {/* Card 3: Ollama configuration */}

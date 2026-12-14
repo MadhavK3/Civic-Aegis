@@ -128,7 +128,7 @@ def test_ingest_packet_populates_kalman_and_ml_fields():
     with (
         patch("main.buffer_insert_telemetry", new=AsyncMock()),
         patch("main.ws_manager.broadcast", new=AsyncMock()),
-        patch("main.record_alert_if_new", new=AsyncMock(return_value=None)),
+        patch("main.store_alert", new=AsyncMock(return_value=("duplicate", None))),
     ):
         asyncio.run(ingest_packet(pkt))
     assert "anomaly_score" in pkt

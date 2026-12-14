@@ -63,6 +63,7 @@ backend/data/ai_logs/*.md
 !backend/data/ai_logs/.gitkeep
 # Operator's saved telemetry stream
 backend/data/stream_source.json
+backend/data/runtime_settings.json
 # FloodCast raw & processed datasets (large external files)
 backend/data/floodcast/raw/
 backend/data/floodcast/processed/
@@ -77,3 +78,4 @@ playwright-report/
 
 # Personal Claude Code settings
 .claude/settings.local.json
+infra/cdk.out/

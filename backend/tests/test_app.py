@@ -240,3 +240,114 @@ def test_sockets_that_fail_are_dropped():
         assert manager.active_connections == []
 
     asyncio.run(body())
+
+
+def test_shutdown_writes_what_is_still_buffered(db):
+    # Regression: shutdown cancelled the flush worker without waiting, so its last
+    # flush raced close_db() over one connection; on Windows the loop never closed.
+    async def place_the_site():
+        assert await nodes_repo.save_layout(site())
+
+    db(place_the_site)
+    with TestClient(main.app) as first:
+        send(first, water_depth=7.5)
+    assert main.flush_task.done()
+    with TestClient(main.app) as second:
+        assert [r["sensors"]["water_depth"]["value"] for r in stored(second)] == [7.5]
+
+
+def test_history_search_sort_window_and_csv_export(client):
+    base = time.time() - 600
+    for seq in range(1, 6):
+        send(client, seq=seq, timestamp=base + seq * 60, voltage=float(seq), pole_id=1 + seq % 2)
+    stored(client, 5)
+    start = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(base + 90))
+    end = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(base + 270))
+    page = client.get("/api/telemetry/history", params={
+        "start": start, "end": end, "sort_by": "sequence", "sort_dir": "asc", "limit": 2}).json()
+    assert page["total"] == 3 and [r["sequence"] for r in page["data"]] == [2, 3]
+    by_voltage = client.get("/api/telemetry/history", params={"sort_by": "voltage"}).json()["data"]
+    voltages = [r["sensors"]["voltage"]["value"] for r in by_voltage]
+    assert voltages == sorted(voltages, reverse=True)
+    named = client.get("/api/telemetry/history", params={"q": "node 3"}).json()
+    assert named["total"] == 3  # odd sequences went to uid 2, named "Node 3"
+    assert client.get("/api/telemetry/history", params={"sort_by": "nope"}).status_code == 400
+    assert client.get("/api/telemetry/history", params={"sort_dir": "up"}).status_code == 422
+    assert client.get("/api/telemetry/history", params={"limit": 100000}).status_code == 422
+    assert client.get("/api/telemetry/recent", params={"limit": 0}).status_code == 422
+
+    response = client.get("/api/telemetry/export", params={"start": start, "end": end, "sort_dir": "asc"})
+    assert response.headers["content-type"].startswith("text/csv")
+    lines = response.text.splitlines()
+    assert lines[0].startswith("recorded_at,node_id") and len(lines) == 4
+    assert [line.split(",")[3] for line in lines[1:]] == ["2", "3", "4"]
+    assert client.get("/api/telemetry/export", params={"sort_by": "nope"}).status_code == 400
+
+
+def test_csv_export_has_no_row_cap(db):
+    async def many():
+        from app.db import connection
+        now = time.time()
+        rows = [(i, now - i, 1, "SERIAL:COM3") for i in range(2600)]
+        async with connection.get_pool().acquire() as conn:
+            await conn.executemany(
+                "INSERT INTO telemetry (seq, timestamp, pole_id, source) VALUES ($1, $2, $3, $4)", rows)
+
+    db(many)
+    with TestClient(main.app) as running:
+        lines = running.get("/api/telemetry/export").text.splitlines()
+    assert len(lines) == 2601
+
+
+def test_alert_lists_and_counts_follow_the_window_and_node(client):
+    send(client, voltage=230.0)
+    send(client, seq=2, pole_id=2, voltage=230.0)
+    later = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + 3600))
+    summary = client.get("/api/alerts/summary").json()
+    assert summary["total"] == 2 and summary["by_severity"] == {"critical": 2}
+    assert client.get("/api/alerts/summary", params={"node": 2}).json()["total"] == 1
+    assert client.get("/api/alerts/summary", params={"start": later}).json()["total"] == 0
+    assert len(client.get("/api/alerts", params={"node": 1}).json()["alerts"]) == 1
+    assert client.get("/api/alerts", params={"end": "2000-01-01T00:00:00Z"}).json()["alerts"] == []
+    assert client.get("/api/alerts", params={"limit": 5000}).status_code == 422
+    assert client.get("/api/forecast/1/history", params={"limit": 501}).status_code == 422
+
+
+def test_serial_baud_rate_is_applied(client, monkeypatch):
+    monkeypatch.setattr(main.serial_mgr, "baudrate", main.serial_mgr.baudrate)
+    applied = client.post("/api/ports/config", json={"port": None, "baud_rate": 57600}).json()
+    assert applied["baud_rate"] == 57600 and main.serial_mgr.baudrate == 57600
+    assert client.post("/api/ports/config", json={"port": None, "baudrate": 9600}).json()["baud_rate"] == 9600
+    assert client.get("/api/ports").json()["baud_rate"] == 9600
+    assert client.post("/api/ports/config", json={"port": None, "baud_rate": 12345}).status_code == 400
+
+
+def test_mqtt_and_ollama_settings_survive_a_restart(client, monkeypatch, isolated_runtime_settings):
+    from app.core.config import settings
+
+    for attribute in ("host", "port", "topic", "username", "password", "is_enabled"):
+        monkeypatch.setattr(main.mqtt_mgr, attribute, getattr(main.mqtt_mgr, attribute))
+    for attribute in ("OLLAMA_HOST", "OLLAMA_MODEL"):
+        monkeypatch.setattr(settings, attribute, getattr(settings, attribute))
+    monkeypatch.setattr(main.mqtt_mgr, "trigger_reconnect", lambda: None)
+    monkeypatch.setattr(main.mqtt_mgr, "run_loop", AsyncMock())
+
+    saved = client.post("/api/mqtt/config", json={"host": "broker.lan", "port": 8883, "username": "pole",
+                                                  "password": "s3cret"}).json()
+    assert saved["persisted"] is True
+    # Saving again without a password keeps the stored one
+    client.post("/api/mqtt/config", json={"host": "broker.lan", "port": 8883, "username": "pole"})
+    assert client.post("/api/mqtt/config", json={"host": " ", "topic": "x"}).status_code == 400
+    assert client.post("/api/ai/config", json={"host": "http://gpu:11434", "model": "llama3"}).json()["persisted"]
+
+    main.mqtt_mgr.host, main.mqtt_mgr.password, main.mqtt_mgr.is_enabled = "localhost", None, False
+    settings.OLLAMA_HOST, settings.OLLAMA_MODEL = "http://127.0.0.1:1", "other"
+    with TestClient(main.app):
+        assert (main.mqtt_mgr.host, main.mqtt_mgr.port, main.mqtt_mgr.password) == ("broker.lan", 8883, "s3cret")
+        assert main.mqtt_mgr.topic == "civic-aegis/poles/+/telemetry" and main.mqtt_mgr.is_enabled is True
+        assert (settings.OLLAMA_HOST, settings.OLLAMA_MODEL) == ("http://gpu:11434", "llama3")
+
+
+def test_forecast_status_lists_every_node_in_the_layout(client):
+    statuses = client.get("/api/forecast/status").json()["pole_statuses"]
+    assert set(statuses) == {str(node.uid) for node in node_registry.nodes()}

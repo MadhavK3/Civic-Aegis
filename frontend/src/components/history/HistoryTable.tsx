@@ -4,10 +4,10 @@ import type { TelemetryPacket } from '../../types/telemetry';
 import { nodeLabel } from '../../state/nodes';
 import { isTilted, tiltAngleText, tiltSwitchText } from '../../utils/tilt';
 
+/** Sort keys exactly as the history endpoint accepts them. */
 export type SortColumn =
   | 'seq'
-  | 'pole_id'
-  | 'is_upright'
+  | 'node'
   | 'tilt_angle'
   | 'voltage'
   | 'water_depth'
@@ -43,27 +43,13 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
 
   const renderSortHeader = (label: string, column: SortColumn, align: 'left' | 'right' = 'left') => {
     const isSorted = sortColumn === column;
+    const Icon = !isSorted ? ArrowUpDown : sortDirection === 'asc' ? ArrowUp : ArrowDown;
     return (
-      <th
-        onClick={() => onSort(column)}
-        style={{
-          padding: '12px 16px',
-          textAlign: align,
-          cursor: 'pointer',
-          userSelect: 'none',
-          color: isSorted ? '#2563eb' : '#475569',
-          fontWeight: isSorted ? '700' : '600'
-        }}
-      >
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+      <th aria-sort={isSorted ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'} style={{ padding: '12px 16px', textAlign: align }}>
+        <button type="button" className={isSorted ? 'nk-sort-btn nk-sort-btn--active' : 'nk-sort-btn'} onClick={() => onSort(column)}>
           <span>{label}</span>
-          {isSorted ? (
-            sortDirection === 'asc' ? <ArrowUp style={{ width: '13px', height: '13px', color: '#2563eb' }} />
-              : <ArrowDown style={{ width: '13px', height: '13px', color: '#2563eb' }} />
-          ) : (
-            <ArrowUpDown style={{ width: '12px', height: '12px', color: '#94a3b8', opacity: 0.6 }} />
-          )}
-        </div>
+          <Icon size={13} aria-hidden="true" />
+        </button>
       </th>
     );
   };
@@ -74,8 +60,8 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
         <thead>
           <tr style={{ backgroundColor: '#f5f8fc', borderBottom: '1px solid #f1f5f9' }}>
             {renderSortHeader('Seq / Timestamp', 'seq')}
-            {renderSortHeader('Node', 'pole_id')}
-            {renderSortHeader('Tilt switch', 'is_upright')}
+            {renderSortHeader('Node', 'node')}
+            <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 600 }}>Tilt switch</th>
             {renderSortHeader('Tilt angle', 'tilt_angle')}
             {renderSortHeader('Voltage', 'voltage')}
             {renderSortHeader('Water Depth', 'water_depth')}
@@ -146,7 +132,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                         {r.voltage.toFixed(1)} V
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Not Connected</span>
+                      <span style={{ color: '#64748b' }}>Not Connected</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
@@ -155,7 +141,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                         {r.water_depth.toFixed(1)} cm
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Not Connected</span>
+                      <span style={{ color: '#64748b' }}>Not Connected</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
@@ -164,7 +150,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                         {r.power.toFixed(1)} W
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Not Connected</span>
+                      <span style={{ color: '#64748b' }}>Not Connected</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px' }}>
@@ -173,7 +159,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                         {r.anomaly_score.toFixed(2)} {r.is_ml_anomaly ? '(anomaly)' : '(normal)'}
                       </span>
                     ) : (
-                      <span style={{ color: '#94a3b8' }}>Warming up</span>
+                      <span style={{ color: '#64748b' }}>Warming up</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>

@@ -153,8 +153,9 @@ def test_an_unexpected_error_does_not_end_the_serial_loop(monkeypatch):
 
 
 class FakeReader:
-    def __init__(self, port=None, broadcast_callback=None):
+    def __init__(self, port=None, baudrate=115200, broadcast_callback=None):
         self.port = port
+        self.baudrate = baudrate
         self.network = None
         self.is_connected = False
         self.last_error = ""
@@ -170,11 +171,13 @@ class FakeReader:
 
 def test_the_pool_runs_one_reader_per_network_port():
     async def body():
-        primary = FakeReader("COM1")
+        primary = FakeReader("COM1", baudrate=57600)
         pool = SerialGatewayPool(primary, None, factory=FakeReader)
         pool.sync([Network(1, "a"), Network(2, "b", "COM2"), Network(3, "c", "COM3")])
         first = pool.status()
         readers = [reader for reader, _ in pool._readers.values()]
+        # Every gateway on this host runs at the baud rate chosen in Settings
+        assert {r.baudrate for r in readers} == {57600}
         assert not pool.any_connected
         readers[0].is_connected = True
         assert pool.any_connected
@@ -240,7 +243,9 @@ class FakeClient:
     @property
     async def messages(self):
         yield message("civic-aegis/poles/1/telemetry", {"voltage": 0})
-        await asyncio.sleep(3600)
+        # The test patches asyncio.sleep globally, so block on the real one: the
+        # session must stay open until trigger_reconnect() cancels it.
+        await real_sleep(3600)
 
 
 def test_mqtt_reconnects_publishes_and_stops(monkeypatch):
@@ -270,6 +275,27 @@ def test_mqtt_reconnects_publishes_and_stops(monkeypatch):
     asyncio.run(body())
     assert FakeClient.instances[2].published == ["civic-aegis/poles/4/alerts"]
     assert "telemetry/#" in FakeClient.instances[2].subscribed
+
+
+def test_mqtt_loop_cancel_is_not_mistaken_for_reconnect(monkeypatch):
+    FakeClient.instances, FakeClient.fail = [], []
+    monkeypatch.setattr(mqtt_manager.aiomqtt, "Client", FakeClient)
+    received = []
+
+    async def keep(packet):
+        received.append(packet)
+
+    async def body():
+        manager = MqttManager(broadcast_callback=keep)
+        manager.is_enabled = True
+        task = asyncio.create_task(manager.run_loop())
+        await until(lambda: received)
+        task.cancel()  # no stop(): an outside cancel alone has to end the loop
+        await asyncio.wait_for(asyncio.gather(task, return_exceptions=True), timeout=2)
+        assert task.cancelled()
+        assert len(FakeClient.instances) == 1
+
+    asyncio.run(asyncio.wait_for(body(), timeout=5))
 
 
 def test_mqtt_disabled_does_nothing():

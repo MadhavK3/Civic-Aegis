@@ -2,11 +2,11 @@
 
 Audited 13 December 2026, on commit `9e6e3b9` plus the uncommitted changes in the working tree.
 
-## Update, 13 December 2026
+## Update, 14 December 2026
 
-Ticked items below are fixed in the working tree (not committed). Unticked items are still open. The text under "Where the project stands" describes the state before these fixes.
+Ticked items are done in the code; unticked items are still open. The text under "Where the project stands" describes the state on 13 December, before these fixes.
 
-One voltage rule now applies to every pole (above 5 V is critical), whichever module measured it.
+The simulator is gone: fake boards and a fake model live only under `backend/tests/` and `frontend/e2e/`. Nodes, their sensors and positions come from the registry and the Site Setup page, not from code. The backend CI hang is fixed in [mqtt_manager.py](backend/app/protocols/mqtt_manager.py): a cancel of the MQTT run loop was swallowed and treated as a reconnect, and the test patched `asyncio.sleep` globally, so its fake broker spun. One voltage rule applies to every pole (above 5 V is critical).
 
 ## Where the project stands
 
@@ -28,25 +28,25 @@ Much of the list depends on them.
 - [x] **One dashboard.** The home page renders two complete dashboards, one above the other ([App.tsx](frontend/src/App.tsx)). Recommended: keep the new overview and move the useful custom cards into a separate page. **Done:** alerts on top; custom cards moved to their own page.
 - [x] **Simulator: keep or remove.** The uncommitted simulator breaks rule 10 of [AGENTS.md](AGENTS.md). If you need it for demos, make it an explicit dev-only flag, keep it out of the database and show a permanent "SIMULATED" banner. Otherwise remove it. **Done:** removed from the application. Fake boards now exist only in the tests.
 - [x] **Offline or online maps.** The project rules require air-gapped operation, but the maps load tiles from Esri, OpenStreetMap and OpenTopoMap. **Done:** online.
-- [ ] **What each pole really has.** Firmware, backend, UI text and simulator disagree. Write one hardware table and derive everything from it.
+- [x] **What each pole really has.** Firmware, backend, UI text and simulator disagree. Write one hardware table and derive everything from it. **Done:** each node's fitted sensors are set on Site Setup and stored in the registry ([backend/app/nodes/](backend/app/nodes/)); the backend marks the rest `NOT_CONNECTED`.
 
 ## 1. Repository hygiene (do before fixing anything)
 
-- [ ] **P0** Review and commit, or discard, the uncommitted work: the simulator, four new scripts, the deleted `manage.ps1`, edits to six files.
-- [ ] **P0** `backend/.env.example` is not in git, because `.env.*` in [.gitignore](.gitignore) matches it. A fresh clone cannot follow the setup script. Add `!backend/.env.example`.
-- [ ] **P1** README points to a `docs/` folder and screenshots that do not exist, to the deleted `manage.ps1`, to `/ws/telemetry` (the real path is `/ws`) and to `file:///d:/proj/...` links.
+- [x] **P0** Review and commit, or discard, the uncommitted work: the simulator, four new scripts, the deleted `manage.ps1`, edits to six files. **Done:** committed; the simulator was removed and the four `scripts/*.ps1` files replace `manage.ps1`.
+- [x] **P0** `backend/.env.example` is not in git, because `.env.*` in [.gitignore](.gitignore) matches it. A fresh clone cannot follow the setup script. Add `!backend/.env.example`. **Done:** `.gitignore` has `!.env.example`; both example files are tracked.
+- [x] **P1** README points to a `docs/` folder and screenshots that do not exist, to the deleted `manage.ps1`, to `/ws/telemetry` (the real path is `/ws`) and to `file:///d:/proj/...` links. **Done:** README uses relative links and `/ws`; `docs/` now exists.
 
 ## 2. Safety and detection logic (P0)
 
 - [x] **A silent pole clears its own emergency.** After 7 s without data the voltage alarm and siren stop ([useHazardDetection.ts](frontend/src/hooks/useHazardDetection.ts)). A pole that dies under water looks like a resolved hazard. Latch the alarm until acknowledged and raise a "node lost" alert. **Done:** the browser keeps the alarm until the pole reports safe for 30 s; acknowledging stops the siren. A page reload forgets it.
 - [x] **Flooding never creates an alert.** [fusion_engine.py](backend/app/analytics/fusion_engine.py) raises only voltage and tilt alerts. Add water depth, rapid rise, forecast breach, node offline and ML anomaly. **Done:** high water raises a side warning. Rapid rise, forecast, node offline and ML anomaly still create no alert.
 - [x] **Water thresholds are unset by default**, so no depth ever shows as critical. Require calibration on first run and show "not calibrated" until then. **Done:** 15 cm applies until calibrated.
-- [ ] **No database means no alerts at all.** `record_alert_if_new` returns nothing, so nothing is broadcast or published. Raise and broadcast first, persist second.
-- [ ] **The 5 V stray-voltage threshold cannot work with the current Pole 1 firmware.** `NOISE_CUTOFF 1100 × 0.1394` means it reports either 0 V or at least 153 V. Verify on hardware and recalibrate.
-- [ ] **Failed sensors read as safe.** An ultrasonic timeout is sent as 0 cm and a failed PZEM read as 0 V. Send `null` so the UI shows "Not Connected".
-- [ ] **Pole 3 tilt can read upright when fallen.** It recalibrates at every boot, so a reboot while tilted zeroes the tilt. `abs(az)` in [tilt_kinematics.py](backend/app/analytics/tilt_kinematics.py) also reads upside-down as 0°.
-- [ ] **Tilt switch pins use plain `INPUT`**, so a broken wire floats. Check for an external pull resistor, otherwise use a pull-up.
-- [ ] **Smoothing delays hazard decisions.** Alerts use Kalman-filtered values, so a voltage drop takes several samples to register. Evaluate hazards on raw values.
+- [ ] **No database means no alerts at all.** [`record_alert_if_new`](backend/app/db/alerts_repo.py) returns `None` without a pool, so `ingest_packet` in [main.py](backend/main.py) broadcasts and publishes nothing. Raise and broadcast first, persist second.
+- [ ] **The 5 V stray-voltage threshold cannot work with the current Pole 1 firmware.** `NOISE_CUTOFF 1100 × 0.1394` means it reports either 0 V or at least 153 V. Verify on hardware and recalibrate. (firmware change; needs the owner's approval)
+- [ ] **Failed sensors read as safe.** An ultrasonic timeout is sent as 0 cm and a failed PZEM read as 0 V. Send `null` so the UI shows "Not Connected". The backend already turns zeros from unfitted sensors into `NOT_CONNECTED`, but cannot tell a failed read on a fitted sensor from a real 0. (firmware change; needs the owner's approval)
+- [ ] **Pole 3 tilt can read upright when fallen.** It recalibrates at every boot, so a reboot while tilted zeroes the tilt (firmware change; needs the owner's approval). Separately, `abs(az)` in [tilt_kinematics.py](backend/app/analytics/tilt_kinematics.py) still reads upside-down as 0°; that part can be fixed in the backend.
+- [ ] **Tilt switch pins use plain `INPUT`**, so a broken wire floats. Check for an external pull resistor, otherwise use a pull-up. (firmware change; needs the owner's approval)
+- [ ] **Smoothing delays hazard decisions.** `ingest_packet` in [main.py](backend/main.py) overwrites `water_depth`, `voltage` and `current_a` with Kalman-filtered values before fusion, so a voltage change takes several samples to register. Evaluate hazards on raw values.
 - [ ] **FloodCast is weak at warning.** Your own dashboard shows 40 of 100 crossings warned and 592 of 640 warnings false (92.5%) at 10 cm. Retune, retrain on local data, or label it experimental.
 
 The firmware items need your explicit go-ahead, since AGENTS.md makes the sketches read-only.
@@ -55,11 +55,11 @@ The firmware items need your explicit go-ahead, since AGENTS.md makes the sketch
 
 - [x] Reports: "100% Ingestion Integrity", "PostgreSQL 16" and the "ISO/IEC 30141" line are hardcoded. **Done:** removed.
 - [x] Reports: the compliance index shows 100% with no data and can never drop below 88% ([ReportsView.tsx](frontend/src/components/views/ReportsView.tsx)). **Done:** removed.
-- [ ] With the database down, the UI still says "Live System", "All incidents have been resolved" and reports 100% compliance. Add a clear "database offline" state.
+- [ ] With the database down, the header still says "Live System" ([Header.tsx](frontend/src/components/Header.tsx)) and the alerts table says "All incidents have been resolved" ([AlertsTable.tsx](frontend/src/components/alerts/AlertsTable.tsx)). Only the Overview's System Status card checks the database (`useDatabaseConnected`). Show a clear "database offline" state everywhere.
 - [x] The emergency popup says "Automated grid lockout required". Nothing performs a lockout. **Done:** removed.
-- [ ] The header shows a hardcoded user, "Sidhant Mattoo" ([tokens.ts](frontend/src/theme/tokens.ts)). There is no login.
-- [ ] Current is shown in amperes under a field called `current_ma`. The PZEM sends amperes, the simulator sends milliamps, so the screen reads "430 A". Rename to `current_a` and fix the simulator.
-- [ ] Coordinates and addresses are hardcoded in two places. Move pole metadata to the backend.
+- [ ] The header shows an operator name from `VITE_OPERATOR_NAME` ([operator.ts](frontend/src/constants/operator.ts)) and says "Signed in as operator", but there is no login. Replace it with the signed-in user once authentication exists (section 6).
+- [x] Current is shown in amperes under a field called `current_ma`. The PZEM sends amperes, the simulator sends milliamps, so the screen reads "430 A". Rename to `current_a` and fix the simulator. **Done:** the field is `current_a` everywhere; [schema.py](backend/app/db/schema.py) renames the old column, and the simulator is gone.
+- [x] Coordinates and addresses are hardcoded in two places. Move pole metadata to the backend. **Done:** positions come from the node registry, set on Site Setup and stored in the database; addresses come from [geocoder.py](backend/app/nodes/geocoder.py).
 
 ## 4. Broken UI and features (P1)
 
@@ -75,58 +75,66 @@ The firmware items need your explicit go-ahead, since AGENTS.md makes the sketch
 - [x] 6h and 24h charts show only about the last half hour: the request is capped at 2,000 rows across all poles ([App.tsx](frontend/src/App.tsx)). Downsample on the server. **Done:** server-side averaging over the whole range.
 - [x] Node Comparison charts are nearly empty: readings are paired by exact timestamp, which two poles rarely share ([CompareDashboardView.tsx](frontend/src/components/views/CompareDashboardView.tsx)). Bucket by time.
 - [x] Live charts share one 90-packet buffer, about 30 points per pole. Keep a buffer per pole.
-- [ ] History search and sort apply only to the current page. Do them in SQL and add a date filter.
-- [ ] Report alert counts ignore the selected time window and pole.
-- [ ] CSV export from Reports silently stops at 2,000 rows.
+- [ ] History search and sort apply only to the current page ([HistoryView.tsx](frontend/src/components/views/HistoryView.tsx)). Do them in SQL. `/api/telemetry/history` already accepts `since_timestamp` and `until_timestamp`, but the page has no date filter.
+- [ ] Report alert counts ignore the selected time window and pole: [ReportsView.tsx](frontend/src/components/views/ReportsView.tsx) counts every loaded alert.
+- [ ] CSV export from Reports silently stops at 2,000 rows (`limit=2000` in [ReportsView.tsx](frontend/src/components/views/ReportsView.tsx); `/api/telemetry/export` defaults to 1,000).
 
 **Settings page**
 - [x] Saving MQTT sends the literal mask `********` as the password, and user `iot_user`.
-- [ ] Saving database settings sends `postgres` as the password unless you retype it.
-- [ ] Baud rate choice is ignored; 115200 is always sent.
-- [ ] MQTT and Ollama settings are lost on restart, although Ollama says "saved".
-- [ ] Threshold save reports success even when the server rejects it; invalid input silently clears the value.
-- [ ] MQTT topic has three different defaults (`niriksha/...`, `civic-aegis/...`, `sensors/smartpole/#`).
+- [x] Saving database settings sends `postgres` as the password unless you retype it. **Done:** the field starts empty and a blank password keeps the configured one.
+- [ ] Baud rate choice is ignored: [useWebSocketTelemetry.ts](frontend/src/hooks/useWebSocketTelemetry.ts) always sends `baudrate: 115200`.
+- [ ] MQTT and Ollama settings are kept only in memory and lost on restart, although the Ollama form says "configured and saved".
+- [ ] Threshold save in [SettingsView.tsx](frontend/src/components/views/SettingsView.tsx) never checks `res.ok`, so it reports success even when the server rejects it; invalid input is sent as `null` and silently clears the value.
+- [ ] MQTT topic has two defaults: `civic-aegis/poles/+/telemetry` in [config.py](backend/app/core/config.py) and [mqtt.py](backend/app/routers/mqtt.py), `niriksha/poles/+/telemetry` in [backend/.env.example](backend/.env.example).
 
 ## 5. Backend reliability (P1)
 
-- [ ] **Memory grows without limit while the database is down** ([buffer.py](backend/app/db/buffer.py)). Cap the buffer.
-- [ ] No reconnect if PostgreSQL is down at startup. Add a retry loop.
-- [ ] A failed batch insert drops its records. Retry.
+- [ ] **Memory grows without limit while the database is down** ([buffer.py](backend/app/db/buffer.py)): `flush_buffer_now` returns early without a pool and keeps every packet. Cap the buffer.
+- [ ] No reconnect if PostgreSQL is down at startup ([connection.py](backend/app/db/connection.py)); only a manual save in Settings reconnects. Add a retry loop.
+- [ ] A failed batch insert logs and drops its records ([buffer.py](backend/app/db/buffer.py)). Retry.
 - [ ] `telemetry` and `flood_forecasts` grow forever. Add retention or downsampling, and stop storing `str(packet)` in `raw_payload`.
-- [ ] A forecast row is written for every packet, inside the ingestion path. Write one per time bucket through the buffer.
+- [ ] A forecast row is written for every packet once the model is ready, by a direct insert inside `ingest_packet` ([forecasts_repo.py](backend/app/db/forecasts_repo.py)). Write one per time bucket through the buffer.
 - [x] Duplicate alerts are possible with serial and MQTT both active. Add a partial unique index. **Done:** only one stream is ingested.
-- [ ] The TimescaleDB setup will probably fail if the extension is installed (primary key lacks `created_at`). Test or remove.
-- [ ] `limit` parameters are unbounded.
-- [ ] Ollama's 10 s timeout may be short on a CPU-only machine.
+- [ ] The TimescaleDB setup in [schema.py](backend/app/db/schema.py) will fail if the extension is installed (primary key `id` lacks `created_at`); the error is only logged. Test or remove.
+- [ ] `limit` is unbounded on `/api/telemetry/recent`, `/history`, `/export`, `/api/alerts` and the forecast history. Only `/api/telemetry/series` caps its `points`.
+- [x] Ollama's 10 s timeout may be short on a CPU-only machine. **Done:** chat requests allow 180 s ([ollama.py](backend/app/ai/ollama.py)); only the health check uses 2 s.
 
 ## 6. Security (P1; P0 before any non-local use)
 
 - [ ] No authentication on anything.
-- [ ] CORS allows every origin, so any web page open in your browser can call the API, including wiping data and changing database, MQTT and Ollama settings. Restrict origins and protect the destructive routes.
-- [ ] The database settings route writes values into `.env` unescaped.
-- [ ] The mesh password is hardcoded in all three sketches. Change it if the repository is public.
-- [ ] AWS deployment (private VPN-only access, Cognito MFA, phone-call alerts, Bedrock with redaction). Plan and decisions: [docs/AWS_INTEGRATION_PLAN.md](docs/AWS_INTEGRATION_PLAN.md).
+- [ ] CORS allows every origin (`allow_origins=["*"]` in [main.py](backend/main.py)), so any web page open in your browser can call the API, including wiping data and changing database, MQTT and Ollama settings. Restrict origins and protect the destructive routes.
+- [ ] The database settings route writes values into `.env` unescaped (`_persist_env_credentials` in [connection.py](backend/app/db/connection.py)).
+- [ ] The mesh password is hardcoded in all three sketches. Change it if the repository is public. (firmware change; needs the owner's approval)
+- AWS deployment (private VPN-only access, Cognito MFA, phone-call alerts, Bedrock with redaction). Plan and decisions: [docs/AWS_INTEGRATION_PLAN.md](docs/AWS_INTEGRATION_PLAN.md), phases in section 12.
+  - [x] Infrastructure as code: accounts and budgets, then `infra/` network, security and data stacks, and the Aurora schema migration. Aurora reachable only from the VPN. **Done (offline verified):** `infra/` CDK stacks (`network`, `security`, `data`, `registry`, `auth`, `ai`, `notify`, `ingest`, `app`, `observability`, `vpn`), `lean` and `prod` profiles, `verify_deployed.py`, and `.github/workflows/infra.yml` pass 128/128 pytest + `cdk synth` checks; live deployment awaits admin role.
+  - [ ] Auth and MFA: Cognito, ALB auth, `auth/` module, role guards, Users page, audit log. Every route returns 401 without a token.
+  - [ ] Ingest: IoT Core things, Kinesis, Lambda worker, Valkey state, Greengrass serial bridge. Stream isolation tests still pass.
+  - [ ] Real-time: Valkey pub/sub to the WebSocket, frontend on the same origin. Live dashboard works through the VPN.
+  - [ ] Calling: call list page, number verification, dispatcher, SQS, End User Messaging. A test alert rings every enabled number until acknowledged.
+  - [ ] Bedrock: `bedrock.py`, `redaction.py`, guardrail, VPC endpoint. No names, coordinates or phone numbers in any Bedrock request.
+  - [ ] Hardening: WAF, GuardDuty, Security Hub, backups, restore drill, penetration test.
 
 ## 7. Frontend structure and design (P2)
 
-- [ ] Pick one styling approach. There are about 1,200 inline `style={{}}` blocks plus several CSS files; AGENTS.md describes Tailwind, which is not installed.
-- [ ] Build shared card, button, badge and table components and use them on every page, so the old and new designs stop differing.
-- [ ] One API client with a configurable base URL, replacing the many hardcoded `127.0.0.1:8000` strings.
-- [ ] Add URL routing so refresh, back button and links work.
-- [ ] Drive poles from one list. `1 | 2 | 3` is hardcoded across frontend and backend, against the scaling rule.
-- [ ] Merge the two AI chat UIs (drawer and full page).
-- [ ] Delete unused files: `TelemetryChartsGrid.tsx`, `HazardBanners.tsx`, `MapLegend.tsx`, `App.css`.
-- [ ] Split the 1.14 MB main bundle by page.
-- [ ] Clear the lint warnings and the `any` types.
+- [ ] Pick one styling approach. There are still about 700 inline `style={{}}` blocks plus several CSS files; AGENTS.md describes Tailwind, which is not installed.
+- [ ] Build shared card, button, badge and table components and use them on every page. [primitives.tsx](frontend/src/components/ui/primitives.tsx) has `Card`, `KpiCard`, `ConditionPill` and others, used in 9 files; there is no shared button, badge or table.
+- [x] One API client. The base URL is now configurable in one place ([api.ts](frontend/src/constants/api.ts), `VITE_API_URL`) and no hardcoded `127.0.0.1:8000` is left, but each view still calls `fetch` directly with its own error handling. **Done:** centralized in [client.ts](frontend/src/api/client.ts).
+- [x] Add URL routing so refresh, back button and links work. **Done:** `react-router` v7 routes in [routes.ts](frontend/src/routes.ts) and [App.tsx](frontend/src/App.tsx).
+- [x] Drive poles from one list. `1 | 2 | 3` is hardcoded across frontend and backend, against the scaling rule. **Done:** both sides read the node registry ([backend/app/nodes/](backend/app/nodes/), [nodes.ts](frontend/src/state/nodes.ts)).
+- [x] Merge the two AI chat UIs (drawer and full page). **Done:** one docked [AssistantPanel](frontend/src/components/assistant/AssistantPanel.tsx).
+- [x] Delete unused files: `TelemetryChartsGrid.tsx`, `HazardBanners.tsx`, `MapLegend.tsx`, `App.css`. **Done:** all four are gone.
+- [ ] Split the main bundle by page. It is still about 1.06 MB; only the 3D inspection view is lazy-loaded.
+- [ ] Clear the `any` types (about 10 left outside tests). Lint now runs with `--deny-warnings`.
 - [ ] Check accessibility: keyboard focus in popups, contrast, colour-only status.
 
 ## 8. Tests, CI and docs (P2)
 
-- [ ] Add tests for the paths above: silent node during an alarm, flood alert, database outage, chart time ranges, settings save.
-- [ ] Add one browser smoke test that opens every page and fails on console errors.
-- [ ] Add a test that replays real firmware output through serial parsing to alert.
-- [ ] One start command for backend, frontend and Ollama.
-- [ ] Rewrite README and ARCHITECTURE.md once the decisions in section 0 are made.
+- [x] Add tests for the paths above: silent node during an alarm, flood alert, database outage, chart time ranges, settings save. **Done:** covered in `emergencyAlarm.test.ts`, `test_fusion_engine.py`, `test_database.py`, `telemetrySeries.test.ts` and `settings.test.tsx`.
+- [x] Add one browser smoke test that opens every page and fails on console errors. **Done:** [app.spec.ts](frontend/e2e/app.spec.ts) opens every page and fails any test on a page or console error.
+- [ ] Add a test that replays real firmware output through serial parsing to alert. [test_floodcast_serial_path.py](backend/tests/test_floodcast_serial_path.py) replays firmware-format lines through a loopback port to FloodCast and the WebSocket, but no hazard case reaches an alert.
+- [ ] One start command for backend, frontend and Ollama. Today `scripts/start-backend.ps1` and `scripts/start-frontend.ps1` run separately and Ollama is started by hand.
+- [x] Rewrite README and ARCHITECTURE.md once the decisions in section 0 are made. **Done:** both describe CIVIC-AEGIS, any number of nodes, one stream at a time and no simulator.
+- [x] **Backend CI** hung until the job timeout. **Done:** a cancel of the MQTT run loop is re-raised instead of treated as a reconnect ([mqtt_manager.py](backend/app/protocols/mqtt_manager.py)), and the fake broker in [test_protocols.py](backend/tests/test_protocols.py) blocks on the real `asyncio.sleep` that the test patches; a new test checks an outside cancel ends the loop. CI also sets a pytest faulthandler timeout.
 
 ---
 

@@ -1,7 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { AlertWorkflowStatus, PersistentAlert, PoleId } from '../types/telemetry';
-import { API_BASE } from '../constants/api';
+import { apiFetch } from '../api/client';
 import { OPERATOR } from '../constants/operator';
+
+/** The alert events the backend pushes over the WebSocket. */
+export interface AlertSocketEvent {
+  type?: string;
+  alert?: PersistentAlert;
+  pole_id?: number;
+}
 
 export function useAlerts() {
   const [alerts, setAlerts] = useState<PersistentAlert[]>([]);
@@ -10,7 +17,7 @@ export function useAlerts() {
   const fetchAlerts = useCallback(async () => {
     try {
       setIsLoading(true);
-      const res = await fetch(`${API_BASE}/api/alerts?limit=250`);
+      const res = await apiFetch(`/api/alerts?limit=250`);
       const json = await res.json();
       if (json.alerts && Array.isArray(json.alerts)) {
         setAlerts(json.alerts);
@@ -24,7 +31,7 @@ export function useAlerts() {
 
   const assignAlert = useCallback(async (alertId: number, assignedTo: string, notes?: string) => {
     try {
-      const res = await fetch(`${API_BASE}/api/alerts/${alertId}/assign`, {
+      const res = await apiFetch(`/api/alerts/${alertId}/assign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ assigned_to: assignedTo, notes }),
@@ -41,7 +48,7 @@ export function useAlerts() {
   const updateAlertStatus = useCallback(
     async (alertId: number, status: AlertWorkflowStatus, operator?: string, notes?: string) => {
       try {
-        const res = await fetch(`${API_BASE}/api/alerts/${alertId}/status`, {
+        const res = await apiFetch(`/api/alerts/${alertId}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status, operator, notes }),
@@ -59,7 +66,7 @@ export function useAlerts() {
 
   const resolveAlert = useCallback(async (alertId: number, operatorName: string = OPERATOR.name) => {
     try {
-      const res = await fetch(`${API_BASE}/api/alerts/${alertId}/resolve`, {
+      const res = await apiFetch(`/api/alerts/${alertId}/resolve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ resolved_by: operatorName }),
@@ -76,7 +83,7 @@ export function useAlerts() {
   const resolveSelectedAlerts = useCallback(async (alertIds: number[], operatorName: string = OPERATOR.name) => {
     if (!alertIds || alertIds.length === 0) return;
     try {
-      const res = await fetch(`${API_BASE}/api/alerts/resolve-multiple`, {
+      const res = await apiFetch(`/api/alerts/resolve-multiple`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ alert_ids: alertIds, resolved_by: operatorName }),
@@ -98,13 +105,10 @@ export function useAlerts() {
 
   const resolveAllAlerts = useCallback(async (poleId?: PoleId, operatorName: string = OPERATOR.name) => {
     try {
-      const url = poleId
-        ? `${API_BASE}/api/alerts/resolve-all?pole_id=${poleId}`
-        : `${API_BASE}/api/alerts/resolve-all`;
-      const res = await fetch(url, {
+      const res = await apiFetch('/api/alerts/resolve-all', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resolved_by: operatorName }),
+        query: { pole_id: poleId },
+        json: { resolved_by: operatorName },
       });
       const json = await res.json();
       if (json.status === 'success') {
@@ -131,7 +135,7 @@ export function useAlerts() {
     return () => clearInterval(timer);
   }, [fetchAlerts]);
 
-  const handleWsAlertEvent = useCallback((eventData: { type?: string; alert?: PersistentAlert; pole_id?: number }) => {
+  const handleWsAlertEvent = useCallback((eventData: AlertSocketEvent) => {
     if (!eventData || !eventData.type) return;
 
     if (eventData.type === 'STREAM_CHANGED') {

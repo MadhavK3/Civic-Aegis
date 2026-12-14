@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { API_BASE } from '../constants/api';
+import { apiFetch } from '../api/client';
 import type { PoleId, TelemetryPacket } from '../types/telemetry';
 import { fromWireList } from '../utils/wire';
 
@@ -16,7 +16,7 @@ export function useTelemetrySeries(poleId: PoleId, minutes: number): { packets: 
       const since = Date.now() / 1000 - minutes * 60;
       let packets: TelemetryPacket[] = [];
       try {
-        const res = await fetch(`${API_BASE}/api/telemetry/series?pole_id=${poleId}&since_timestamp=${since}&points=240`);
+        const res = await apiFetch(`/api/telemetry/series?pole_id=${poleId}&since_timestamp=${since}&points=240`);
         const json = await res.json();
         if (Array.isArray(json.data)) packets = fromWireList(json.data);
       } catch {

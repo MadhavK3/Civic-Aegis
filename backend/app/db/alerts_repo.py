@@ -1,10 +1,12 @@
+import datetime
 import logging
-from typing import List, Dict, Any, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from app.db.connection import get_pool
 
 logger = logging.getLogger("db.alerts_repo")
 
 VALID_ALERT_STATUSES = {"UNRESOLVED", "ASSIGNED", "IN_PROGRESS", "RESOLVED"}
+OPEN_STATUSES = {"UNRESOLVED", "ASSIGNED", "IN_PROGRESS"}
 
 _ALERT_COLUMNS = """
     id, pole_id, alert_type, severity, title, description,
@@ -29,7 +31,10 @@ def _serialize_alert(row) -> Dict[str, Any]:
     return item
 
 
-async def record_alert_if_new(
+NEW, DUPLICATE, UNAVAILABLE = "new", "duplicate", "unavailable"
+
+
+async def store_alert(
     pole_id: int,
     alert_type: str,
     severity: str,
@@ -38,11 +43,15 @@ async def record_alert_if_new(
     trigger_value: Optional[float] = None,
     unit: str = "",
     source: Optional[str] = None
-) -> Optional[Dict[str, Any]]:
-    """Inserts an alert if no open (UNRESOLVED, ASSIGNED, IN_PROGRESS) alert exists for this pole/type."""
+) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """
+    Inserts an alert unless one is already open (UNRESOLVED, ASSIGNED, IN_PROGRESS)
+    for this pole, type and stream. Says whether it was new, a duplicate, or could
+    not be checked because the database is unavailable.
+    """
     pool = get_pool()
     if not pool:
-        return None
+        return UNAVAILABLE, None
 
     try:
         async with pool.acquire() as conn:
@@ -54,7 +63,7 @@ async def record_alert_if_new(
                 LIMIT 1
             """, pole_id, alert_type, source)
             if existing:
-                return None
+                return DUPLICATE, None
 
             row = await conn.fetchrow(f"""
                 INSERT INTO alerts (
@@ -63,10 +72,68 @@ async def record_alert_if_new(
                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'UNRESOLVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $8)
                 RETURNING {_ALERT_COLUMNS}
             """, pole_id, alert_type, severity, title, description, trigger_value, unit, source)
-            return _serialize_alert(row)
+            return NEW, _serialize_alert(row)
     except Exception as e:
         logger.error(f"Failed to record alert: {e}")
-        return None
+        return UNAVAILABLE, None
+
+
+async def record_alert_if_new(*args, **kwargs) -> Optional[Dict[str, Any]]:
+    """The stored alert when it is new; None for a duplicate or without a database."""
+    _, alert = await store_alert(*args, **kwargs)
+    return alert
+
+
+def _time_conditions(start: Optional[datetime.datetime], end: Optional[datetime.datetime],
+                     conditions: List[str], args: List[Any]):
+    if start is not None:
+        args.append(start)
+        conditions.append(f"triggered_at >= ${len(args)}")
+    if end is not None:
+        args.append(end)
+        conditions.append(f"triggered_at <= ${len(args)}")
+
+
+async def get_alert_summary(
+    start: Optional[datetime.datetime] = None,
+    end: Optional[datetime.datetime] = None,
+    pole_id: Optional[int] = None,
+    stream: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Alert counts by severity, status and type for a time window and, optionally, one node."""
+    summary: Dict[str, Any] = {"total": 0, "open": 0, "by_severity": {}, "by_status": {}, "by_type": {}}
+    pool = get_pool()
+    if not pool:
+        return {**summary, "database_connected": False}
+
+    conditions: List[str] = []
+    args: List[Any] = []
+    _time_conditions(start, end, conditions, args)
+    if pole_id is not None:
+        args.append(pole_id)
+        conditions.append(f"pole_id = ${len(args)}")
+    stream_clause = _stream_condition(stream, args)
+    if stream_clause:
+        conditions.append(stream_clause)
+    where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
+    try:
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"SELECT severity, status, alert_type, COUNT(*) AS n FROM alerts{where}"
+                " GROUP BY severity, status, alert_type",
+                *args,
+            )
+    except Exception as e:
+        logger.error(f"Failed to summarise alerts: {e}")
+        return {**summary, "database_connected": False}
+    for r in rows:
+        n = r["n"]
+        summary["total"] += n
+        if r["status"] in OPEN_STATUSES:
+            summary["open"] += n
+        for key, value in (("by_severity", r["severity"]), ("by_status", r["status"]), ("by_type", r["alert_type"])):
+            summary[key][value] = summary[key].get(value, 0) + n
+    return {**summary, "database_connected": True}
 
 
 async def get_alerts(
@@ -74,7 +141,9 @@ async def get_alerts(
     pole_id: Optional[int] = None,
     severity: Optional[str] = None,
     limit: int = 200,
-    stream: Optional[str] = None
+    stream: Optional[str] = None,
+    start: Optional[datetime.datetime] = None,
+    end: Optional[datetime.datetime] = None,
 ) -> List[Dict[str, Any]]:
     """Queries alerts with optional filtering."""
     pool = get_pool()
@@ -104,7 +173,8 @@ async def get_alerts(
             stream_clause = _stream_condition(stream, args)
             if stream_clause:
                 conditions.append(stream_clause)
-                idx += 1
+            _time_conditions(start, end, conditions, args)
+            idx = len(args) + 1
 
             if conditions:
                 query += " WHERE " + " AND ".join(conditions)

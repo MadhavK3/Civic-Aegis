@@ -9,6 +9,7 @@ import httpx
 from app.ai.schemas import ChatMessage
 from app.ai.tools import TOOL_DEFINITIONS, AssistantToolbox
 from app.core.config import settings
+from app.core.runtime_settings import runtime_settings
 from app.core.text import plain_text
 
 logger = logging.getLogger("ai.ollama")
@@ -37,9 +38,20 @@ def get_ollama_model() -> str:
     return settings.OLLAMA_MODEL
 
 
-def save_ollama_config(host: str, model: str):
+def save_ollama_config(host: str, model: str) -> bool:
+    """Applies the new host and model now and keeps them for the next start."""
     settings.OLLAMA_HOST = host
     settings.OLLAMA_MODEL = model
+    return runtime_settings.save("ollama", {"host": host, "model": model})
+
+
+def restore_ollama_config():
+    """Puts back the host and model last saved in Settings, over the .env defaults."""
+    saved = runtime_settings.load("ollama")
+    if isinstance(saved.get("host"), str) and saved["host"].strip():
+        settings.OLLAMA_HOST = saved["host"].strip()
+    if isinstance(saved.get("model"), str) and saved["model"].strip():
+        settings.OLLAMA_MODEL = saved["model"].strip()
 
 
 async def is_model_available() -> bool:
@@ -90,7 +102,7 @@ async def chat_with_tools(
     """
     url = f"{settings.OLLAMA_HOST.rstrip('/')}/api/chat"
     owned = client is None
-    client = client or httpx.AsyncClient(timeout=httpx.Timeout(180.0, connect=3.0))
+    client = client or httpx.AsyncClient(timeout=httpx.Timeout(settings.OLLAMA_TIMEOUT_SEC, connect=3.0))
     actions: List[Dict[str, Any]] = []
     produced = False
     try:

@@ -1,5 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useEffect } from 'react';
+import { MemoryRouter, useLocation } from 'react-router';
 import App from '../App';
 import { makeAlert, makeLayout, stubFetch } from './helpers';
 
@@ -41,6 +43,23 @@ const forecast = {
   confidence: 0.7
 };
 
+let currentPath = '';
+const LocationProbe = () => {
+  const location = useLocation();
+  useEffect(() => {
+    currentPath = `${location.pathname}${location.search}`;
+  }, [location]);
+  return null;
+};
+
+const renderApp = (path = '/') =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+      <LocationProbe />
+    </MemoryRouter>
+  );
+
 const PAGES: [RegExp, RegExp][] = [
   [/Comparison/, /Comparison/],
   [/Fleet/, /Node/],
@@ -70,11 +89,11 @@ describe('the whole app', () => {
     });
   });
 
-  const nav = (name: RegExp) => within(screen.getByRole('navigation')).getByRole('button', { name });
+  const nav = (name: RegExp) => within(screen.getByRole('navigation')).getByRole('link', { name });
 
   it('opens every page with live data arriving', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { container } = render(<App />);
+    const { container } = renderApp();
     const socket = FakeSocket.last;
     act(() => socket.onopen?.());
     socket.send({ type: 'CONNECTION_ESTABLISHED', serial_connected: true, mqtt_connected: false, stream: 'mqtt' });
@@ -91,17 +110,18 @@ describe('the whole app', () => {
   });
 
   it('opens the full map from the dashboard and comes back', async () => {
-    render(<App />);
+    renderApp();
     fireEvent.click(await screen.findByRole('button', { name: 'Open the full map' }));
     expect(screen.queryByRole('navigation')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Node 2:/ }));
-    expect(screen.getByRole('complementary', { name: 'Node 2 inspection' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /^Node 2:/ }));
+    expect(await screen.findByRole('complementary', { name: 'Node 2 inspection' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Dashboard' }));
     expect(screen.getByRole('navigation')).toBeTruthy();
+    await waitFor(() => expect(currentPath).toBe('/?node=2'));
   });
 
   it('raises a voltage emergency, silences it and opens the node on the map', async () => {
-    render(<App />);
+    renderApp();
     const socket = FakeSocket.last;
     socket.send({ type: 'STREAM_CHANGED', stream: 'mqtt' });
     await screen.findAllByText(/Node 2/);
@@ -112,9 +132,9 @@ describe('the whole app', () => {
   });
 
   it('toggles the assistant, loads a time range and reconnects', async () => {
-    const { container } = render(<App />);
+    const { container } = renderApp();
     fireEvent.click(screen.getByRole('button', { name: 'Open the assistant' }));
-    expect(screen.getByRole('complementary', { name: 'Assistant' })).toBeTruthy();
+    expect(await screen.findByRole('complementary', { name: 'Assistant' })).toBeTruthy();
     expect(container.querySelector('.nk-app--assistant')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close the assistant' }));
     expect(screen.queryByRole('complementary', { name: 'Assistant' })).toBeNull();
@@ -125,5 +145,36 @@ describe('the whole app', () => {
     act(() => void vi.advanceTimersByTime(2500));
     expect(FakeSocket.last).not.toBe(first);
     FakeSocket.last.send({ type: 'TELEMETRY_RESET' });
+  });
+
+  it('gives every page an address that survives a reload', async () => {
+    renderApp('/alerts');
+    expect(await screen.findByRole('region', { name: 'Logged alerts' })).toBeTruthy();
+    expect(within(screen.getByRole('navigation')).getByRole('link', { name: /Alerts/ }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(nav(/History/));
+    await waitFor(() => expect(currentPath).toBe('/history'));
+    expect(await screen.findByRole('searchbox')).toBeTruthy();
+  });
+
+  it('sends an unknown address to the dashboard and keeps a linked node', async () => {
+    renderApp('/no-such-page');
+    await waitFor(() => expect(currentPath).toBe('/'));
+    cleanup();
+    renderApp('/?node=3');
+    await screen.findAllByText(/Node 3/);
+    expect(currentPath).toBe('/?node=3');
+  });
+
+  it('shows the database as offline instead of a live system', async () => {
+    stubFetch({
+      '/api/nodes': () => makeLayout(),
+      '/api/telemetry/db-config': { connected: false },
+      '/api/alerts': { alerts: [] },
+      '/api/': {}
+    });
+    renderApp();
+    act(() => FakeSocket.last.onopen?.());
+    await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === 'Database Offline')).toBe(true));
+    expect(await screen.findByText('Alert log unavailable')).toBeTruthy();
   });
 });

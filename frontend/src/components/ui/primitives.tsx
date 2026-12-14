@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import clsx from 'clsx';
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { CONDITION_STYLE, colors, type PoleCondition } from '../../theme/tokens';
 
@@ -205,5 +206,59 @@ export const EmptyState: React.FC<{ icon?: React.ReactNode; title: string; detai
     {icon}
     <div style={{ fontSize: '13.5px', fontWeight: 600, color: colors.text }}>{title}</div>
     {detail && <div style={{ fontSize: '12px', maxWidth: '320px' }}>{detail}</div>}
+  </div>
+);
+
+/* ---------------------------------------------------------------- Button */
+
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'success';
+
+const BUTTON_CLASS: Record<ButtonVariant, string> = {
+  primary: 'nk-btn nk-btn--md',
+  secondary: 'nk-btn-secondary',
+  danger: 'nk-btn-danger-outline',
+  success: 'nk-btn-success-outline'
+};
+
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  icon?: React.ReactNode;
+}
+
+export const Button: React.FC<ButtonProps> = ({ variant = 'secondary', icon, className, children, type = 'button', ...rest }) => (
+  <button type={type} className={clsx(BUTTON_CLASS[variant], className)} {...rest}>
+    {icon}
+    {children}
+  </button>
+);
+
+/* ----------------------------------------------------------------- Badge */
+
+export type Tone = 'critical' | 'warning' | 'normal' | 'info' | 'neutral';
+
+/** A short status label. The text always carries the meaning; colour only repeats it. */
+export const Badge: React.FC<{ tone?: Tone; icon?: React.ReactNode; children: React.ReactNode; title?: string; className?: string }> = ({ tone = 'neutral', icon, children, title, className }) => (
+  <span className={clsx('nk-badge', `nk-badge--${tone}`, className)} title={title}>
+    {icon}
+    {children}
+  </span>
+);
+
+/* ------------------------------------------------------------- Stat tile */
+
+export const StatTile: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: Tone }> = ({ label, value, hint, tone = 'neutral' }) => (
+  <div className={clsx('nk-card nk-stat', `nk-stat--${tone}`)}>
+    <div className="nk-stat__label">{label}</div>
+    <div className="nk-stat__value">{value}</div>
+    {hint && <div className="nk-stat__hint">{hint}</div>}
+  </div>
+);
+
+/* --------------------------------------------------------------- Callout */
+
+export const Callout: React.FC<{ tone?: 'critical' | 'warning' | 'info'; icon?: React.ReactNode; children: React.ReactNode; role?: 'alert' | 'status' }> = ({ tone = 'info', icon, children, role = 'status' }) => (
+  <div className={clsx('nk-callout', `nk-callout--${tone}`)} role={role}>
+    {icon}
+    <div>{children}</div>
   </div>
 );

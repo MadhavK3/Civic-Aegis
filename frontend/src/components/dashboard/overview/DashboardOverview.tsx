@@ -3,18 +3,14 @@ import { Waves, TriangleAlert, Droplet, ShieldCheck } from 'lucide-react';
 import type { PersistentAlert, PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../../../types/telemetry';
 import { KpiCard } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
-import {
-  hasDepthSensor,
-  useDatabaseConnected,
-  useRollingSample,
-  useSiteThresholds
-} from '../../../hooks/useNirikshaStatus';
+import { hasDepthSensor, useRollingSample } from '../../../hooks/useNirikshaStatus';
+import { countLiveHazards, LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL, type LiveHazard } from '../../../hooks/liveHazards';
 import { useNodes } from '../../../state/nodes';
 import { useNodeConditions } from '../../../hooks/useNodeConditions';
 import { useNodeAddresses } from '../../../hooks/useNodeAddresses';
 import { NodePickerCard } from './NodePickerCard';
 import { LiveSensorMapCard } from './LiveSensorMapCard';
-import { RealtimeIncidentsBanner } from '../RealtimeIncidentsBanner';
+import { LiveIncidentsCard } from '../../alerts/LiveIncidentsCard';
 import { PoleSpotlightCard } from './PoleSpotlightCard';
 import { RecentAlertsCard, SystemStatusCard, AnalyticsOverviewCard, SensorHealthCard } from './OverviewCards';
 import { WaterLevelForecastCard } from './WaterLevelForecastCard';
@@ -26,7 +22,14 @@ interface DashboardOverviewProps {
   forecastByPole: Partial<Record<PoleId, WebSocketFloodForecast>>;
   telemetryHistory: TelemetryPacket[];
   alerts: PersistentAlert[];
+  /** Open logged alerts */
   unresolvedCount: number;
+  /** The live hazard list shared with the alerts page and header */
+  hazards: LiveHazard[];
+  /** Warning depth in force for each node */
+  thresholds: Record<number, number | null>;
+  /** PostgreSQL status; null until known */
+  databaseOk: boolean | null;
   selectedPoleId: PoleId;
   onSelectPole: (id: PoleId) => void;
   wsConnected: boolean;
@@ -49,6 +52,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   telemetryHistory,
   alerts,
   unresolvedCount,
+  hazards,
+  thresholds,
+  databaseOk,
   selectedPoleId,
   onSelectPole,
   wsConnected,
@@ -58,8 +64,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onViewMap,
   onSetUpSite
 }) => {
-  const thresholds = useSiteThresholds();
-  const databaseOk = useDatabaseConnected();
+  const liveCount = countLiveHazards(hazards);
 
   const nodes = useNodes();
   const addresses = useNodeAddresses(nodes);
@@ -95,14 +100,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="nk-stack">
       {/* Anything that needs action comes before the summary figures */}
-      <RealtimeIncidentsBanner
-        latestByNode={latestByNode}
-        poleStateMap={poleStateMap}
-        thresholds={thresholds}
-        onJumpToPole={onSelectPole}
-      />
+      <LiveIncidentsCard hazards={hazards} onSelectPole={onSelectPole} />
 
       <div className="nk-kpi-row">
         <KpiCard
@@ -116,8 +116,9 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           sparkColor={colors.blue}
         />
         <KpiCard
-          label="Active Alerts"
-          value={unresolvedCount}
+          label={LOGGED_ALERTS_LABEL}
+          value={databaseOk === false ? 'Unavailable' : unresolvedCount}
+          note={databaseOk === false ? 'Database offline' : `${LIVE_HAZARDS_LABEL.toLowerCase()}: ${liveCount}`}
           icon={<TriangleAlert size={30} color={colors.critical} />}
           iconBg={colors.criticalSoft}
           delta={delta(alertSamples, { goodWhenUp: false })}
@@ -186,7 +187,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
 
       <div className="nk-row-pair">
         <AnalyticsOverviewCard />
-        <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} />
+        <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} databaseOk={databaseOk} />
       </div>
 
       <div className="nk-row-pair">

@@ -5,6 +5,7 @@ from typing import AsyncIterator, Dict, Any
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
+from app.ai.bedrock import bedrock_engine_name, chat_with_bedrock
 from app.ai.diagnostics import build_offline_ai_response
 from app.ai.ollama import (
     ModelUnavailable,
@@ -18,6 +19,7 @@ from app.ai.ollama import (
 )
 from app.ai.schemas import ChatRequest, OllamaConfigRequest
 from app.ai.tools import AssistantToolbox
+from app.core.config import settings
 
 logger = logging.getLogger("routers.ai")
 
@@ -39,8 +41,12 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
     async def events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
         reply, engine = "", f"Ollama ({get_ollama_model()})"
         try:
-            messages = build_messages(req.message, req.history or [], focus_text(req))
-            async for event in chat_with_tools(messages, toolbox):
+            if settings.AI_PROVIDER == "bedrock":
+                engine = bedrock_engine_name()
+                stream = chat_with_bedrock(req.message, req.history or [], focus_text(req), toolbox)
+            else:
+                stream = chat_with_tools(build_messages(req.message, req.history or [], focus_text(req)), toolbox)
+            async for event in stream:
                 reply += event.get("text", "")
                 yield event
         except ModelUnavailable as exc:
@@ -82,7 +88,7 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
     async def update_ai_config(req: OllamaConfigRequest):
         if not req.model.strip() or not req.host.strip():
             raise HTTPException(status_code=400, detail="Host and model cannot be blank.")
-        save_ollama_config(req.host.strip(), req.model.strip())
-        return {"status": "success", "host": get_ollama_host(), "model": get_ollama_model()}
+        saved = save_ollama_config(req.host.strip(), req.model.strip())
+        return {"status": "success", "host": get_ollama_host(), "model": get_ollama_model(), "persisted": saved}
 
     return router

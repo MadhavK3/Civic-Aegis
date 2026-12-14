@@ -1,7 +1,10 @@
-import os
+import asyncio
 import logging
-from typing import Optional, Dict, Any
+from pathlib import Path
+from typing import Any, Awaitable, Callable, Dict, Optional
 import asyncpg
+from dotenv import set_key
+
 from app.core.config import settings
 
 logger = logging.getLogger("db.connection")
@@ -55,6 +58,28 @@ async def init_db() -> asyncpg.Pool:
         return None
 
 
+async def keep_trying_to_connect(on_connected: Optional[Callable[[], Awaitable[Any]]] = None):
+    """
+    Runs while PostgreSQL is unreachable: retries with a growing pause, then
+    calls `on_connected` once and ends. Buffered telemetry is written by the
+    flush worker as soon as the pool exists.
+    """
+    delay = 2.0
+    while _pool is None:
+        await asyncio.sleep(delay)
+        if _pool is not None:
+            break  # connected meanwhile, e.g. from the Settings page
+        if await init_db():
+            logger.info("PostgreSQL is reachable again.")
+            break
+        delay = min(delay * 2, max(2.0, settings.DB_RETRY_MAX_SEC))
+    if on_connected:
+        try:
+            await on_connected()
+        except Exception as e:
+            logger.error(f"Database reconnected, but restoring state failed: {e}")
+
+
 async def close_db():
     """Safely flushes memory buffers and closes the database connection pool."""
     global _pool
@@ -72,6 +97,9 @@ async def reconnect_db(host: str, port: int, user: str, password: str, database:
     global _pool
     from app.db.schema import create_tables_and_indexes
     from app.db.buffer import flush_buffer_now
+
+    for name, value in (("Host", host), ("User", user), ("Password", password), ("Database", database)):
+        check_env_value(name, value)
 
     # 1. Verify credentials on a temporary connection
     test_conn = await asyncpg.connect(
@@ -108,36 +136,28 @@ async def reconnect_db(host: str, port: int, user: str, password: str, database:
     return {"status": "success", "message": f"Connected to PostgreSQL [{user}@{host}:{port}/{database}]"}
 
 
+ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
+
+
+def check_env_value(name: str, value: str):
+    """
+    Refuses values `.env` cannot hold as typed: a line break would start a new
+    setting and python-dotenv expands `${...}` even inside quotes.
+    """
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError(f"{name} cannot contain line breaks or control characters.")
+    if "${" in value:
+        raise ValueError(f"{name} cannot contain '${{'.")
+
+
 def _persist_env_credentials(host: str, port: int, user: str, password: str, database: str):
-    env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env")
-    if not os.path.exists(env_path):
+    """Writes the new connection into an existing .env, every value quoted and escaped."""
+    if not ENV_PATH.exists():
         return
+    updates = {"DB_HOST": host, "DB_PORT": str(port), "DB_USER": user, "DB_PASSWORD": password, "DB_NAME": database}
     try:
-        with open(env_path, "r", encoding="utf-8") as f:
-            lines = f.readlines()
-        updates = {
-            "DB_HOST": host,
-            "DB_PORT": str(port),
-            "DB_USER": user,
-            "DB_PASSWORD": password,
-            "DB_NAME": database
-        }
-        new_lines = []
-        handled = set()
-        for line in lines:
-            replaced = False
-            for k, v in updates.items():
-                if line.startswith(f"{k}="):
-                    new_lines.append(f"{k}={v}\n")
-                    handled.add(k)
-                    replaced = True
-                    break
-            if not replaced:
-                new_lines.append(line)
-        for k, v in updates.items():
-            if k not in handled:
-                new_lines.append(f"{k}={v}\n")
-        with open(env_path, "w", encoding="utf-8") as f:
-            f.writelines(new_lines)
-    except Exception as e:
+        for key, value in updates.items():
+            check_env_value(key, value)
+            set_key(ENV_PATH, key, value, quote_mode="always")
+    except (OSError, ValueError) as e:
         logger.warning(f"Could not persist new credentials to .env: {e}")

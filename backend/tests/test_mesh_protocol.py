@@ -67,3 +67,36 @@ def test_environmental_and_gas_fields_are_not_carried():
     packet = normalize_mesh_packet(raw, source="SERIAL:COM3")
     for removed in ("temperature", "humidity", "co_raw", "air_quality_raw", "mq7", "mq135"):
         assert removed not in packet
+
+
+# What the Pole 2 sketch sends when the PZEM-004T does not answer
+FAILED_METER_READ = {"voltage": 0.0, "current": 0.0, "power": 0.0, "energy": 0.0, "frequency": 0.0, "pf": 0.0,
+                     "water_depth": 0.0, "is_upright": True}
+
+
+def test_a_failed_meter_read_is_not_connected_rather_than_zero_volts():
+    packet = normalize_mesh_packet(FAILED_METER_READ, source="SERIAL:COM3")
+    apply_capabilities(packet, ["water_depth", "voltage", "power_meter", "tilt_switch"])
+    for key in ("voltage", "current_a", "power", "energy", "frequency", "pf"):
+        assert packet[key] is None, key
+    # A 0 cm echo timeout looks exactly like a dry site, so it is kept
+    assert packet["water_depth"] == 0.0 and packet["is_upright"] is True
+
+
+def test_a_meter_that_answered_keeps_its_zero_current():
+    answered = {**FAILED_METER_READ, "voltage": 229.8, "frequency": 50.0, "pf": 1.0}
+    packet = normalize_mesh_packet(answered, source="SERIAL:COM3")
+    apply_capabilities(packet, ["power_meter"])
+    assert packet["voltage"] == 229.8 and packet["current_a"] == 0.0 and packet["frequency"] == 50.0
+
+
+def test_a_probe_without_a_meter_still_reports_zero_volts():
+    packet = normalize_mesh_packet({**FAILED_METER_READ}, source="SERIAL:COM3")
+    apply_capabilities(packet, ["water_depth", "voltage", "tilt_switch"])
+    assert packet["voltage"] == 0.0
+
+
+def test_a_failed_read_never_hides_a_voltage():
+    packet = normalize_mesh_packet({**FAILED_METER_READ, "voltage": 12.0}, source="SERIAL:COM3")
+    apply_capabilities(packet, ["power_meter"])
+    assert packet["voltage"] == 12.0

@@ -1,5 +1,5 @@
 import logging
-from typing import List, Dict, Any, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 from app.db.connection import get_pool
 from app.db.buffer import clear_buffer
 
@@ -68,6 +68,85 @@ async def get_recent_telemetry(
         return []
 
 
+# Columns the history may be sorted by; the API name maps to SQL
+SORTABLE_COLUMNS = {
+    "timestamp": "t.timestamp",
+    "recorded_at": "t.timestamp",
+    "node": "COALESCE(n.number, t.pole_id)",
+    "pole_id": "t.pole_id",
+    "sequence": "t.seq",
+    "seq": "t.seq",
+    "voltage": "t.voltage",
+    "current_a": "t.current_a",
+    "power": "t.power",
+    "water_depth": "t.water_depth",
+    "tilt_angle": "t.tilt_angle",
+    "anomaly_score": "t.anomaly_score",
+    "status": "t.status",
+    "source": "t.source",
+}
+
+_HISTORY_FROM = "FROM telemetry t LEFT JOIN nodes n ON n.uid = t.pole_id"
+_HISTORY_COLUMNS = ", ".join(f"t.{c.strip()}" for c in _TELEMETRY_COLUMNS.split(",") if c.strip())
+
+
+def _history_where(
+    pole_id: Optional[int] = None,
+    since_timestamp: Optional[float] = None,
+    until_timestamp: Optional[float] = None,
+    is_upright: Optional[bool] = None,
+    stream: Optional[str] = None,
+    q: Optional[str] = None,
+) -> Tuple[str, List[Any]]:
+    conditions: List[str] = []
+    args: List[Any] = []
+
+    def add(sql: str, value: Any):
+        args.append(value)
+        conditions.append(sql.replace("$?", f"${len(args)}"))
+
+    if pole_id is not None:
+        add("t.pole_id = $?", pole_id)
+    if since_timestamp is not None:
+        add("t.timestamp >= $?", float(since_timestamp))
+    if until_timestamp is not None:
+        add("t.timestamp <= $?", float(until_timestamp))
+    if is_upright is not None:
+        add("t.is_upright = $?", is_upright)
+    if stream in _STREAM_PREFIXES:
+        add("t.source LIKE $?", _STREAM_PREFIXES[stream])
+    text = (q or "").strip()
+    if text:
+        # Match the node's name or number, the source, the status or the sequence
+        escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        args += [f"%{escaped}%", text]
+        like, exact = f"${len(args) - 1}", f"${len(args)}"
+        conditions.append(
+            f"(n.name ILIKE {like} OR t.source ILIKE {like} OR t.status ILIKE {like}"
+            f" OR CAST(COALESCE(n.number, t.pole_id) AS TEXT) = {exact} OR CAST(t.seq AS TEXT) = {exact})"
+        )
+    return (f" WHERE {' AND '.join(conditions)}" if conditions else ""), args
+
+
+def _order_by(sort_by: Optional[str], sort_dir: Optional[str]) -> str:
+    column = SORTABLE_COLUMNS.get((sort_by or "timestamp").lower())
+    if column is None:
+        raise ValueError(f"Cannot sort by '{sort_by}'. Use one of: {', '.join(sorted(SORTABLE_COLUMNS))}.")
+    direction = (sort_dir or "desc").lower()
+    if direction not in ("asc", "desc"):
+        raise ValueError("sort_dir must be 'asc' or 'desc'.")
+    nulls = "NULLS LAST" if direction == "desc" else "NULLS FIRST"
+    # The id breaks ties so paging never repeats or skips a row
+    return f"ORDER BY {column} {direction.upper()} {nulls}, t.id {direction.upper()}"
+
+
+def _row_out(record) -> Dict[str, Any]:
+    item = dict(record)
+    if item.get("created_at"):
+        item["created_at"] = item["created_at"].isoformat()
+    return item
+
+
 async def get_telemetry_history(
     limit: int = 100,
     offset: int = 0,
@@ -75,57 +154,58 @@ async def get_telemetry_history(
     since_timestamp: Optional[float] = None,
     until_timestamp: Optional[float] = None,
     is_upright: Optional[bool] = None,
-    stream: Optional[str] = None
+    stream: Optional[str] = None,
+    q: Optional[str] = None,
+    sort_by: Optional[str] = None,
+    sort_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Fetches paginated telemetry with total count for historical exploration."""
+    """One page of history plus the total, with search, filters and sort applied in SQL."""
+    order = _order_by(sort_by, sort_dir)
+    empty = {"data": [], "total": 0, "limit": limit, "offset": offset}
     pool = get_pool()
     if not pool:
-        return {"data": [], "total": 0, "limit": limit, "offset": offset}
+        return empty
 
+    where, args = _history_where(pole_id, since_timestamp, until_timestamp, is_upright, stream, q)
     try:
         async with pool.acquire() as conn:
-            conditions, args, idx = [], [], 1
-            if pole_id is not None:
-                conditions.append(f"pole_id = ${idx}")
-                args.append(pole_id)
-                idx += 1
-            if since_timestamp is not None:
-                conditions.append(f"timestamp >= ${idx}")
-                args.append(since_timestamp)
-                idx += 1
-            if until_timestamp is not None:
-                conditions.append(f"timestamp <= ${idx}")
-                args.append(until_timestamp)
-                idx += 1
-            if is_upright is not None:
-                conditions.append(f"is_upright = ${idx}")
-                args.append(is_upright)
-                idx += 1
-            _add_stream_filter(stream, conditions, args)
-            idx = len(args) + 1
-
-            where = f" WHERE {' AND '.join(conditions)}" if conditions else ""
-            total = await conn.fetchval(f"SELECT COUNT(*) FROM telemetry{where}", *args)
-
-            query = f"""
-                SELECT {_TELEMETRY_COLUMNS}
-                FROM telemetry
-                {where}
-                ORDER BY timestamp DESC
-                LIMIT ${idx} OFFSET ${idx + 1}
-            """
-            rows = await conn.fetch(query, *(args + [limit, offset]))
-            items = []
-            for r in rows:
-                row_dict = dict(r)
-                if row_dict.get("created_at"):
-                    row_dict["created_at"] = row_dict["created_at"].isoformat()
-                items.append(row_dict)
-
-            return {"data": items, "total": total, "limit": limit, "offset": offset}
+            total = await conn.fetchval(f"SELECT COUNT(*) {_HISTORY_FROM}{where}", *args)
+            rows = await conn.fetch(
+                f"SELECT {_HISTORY_COLUMNS} {_HISTORY_FROM}{where} {order}"
+                f" LIMIT ${len(args) + 1} OFFSET ${len(args) + 2}",
+                *args, limit, offset,
+            )
+        return {"data": [_row_out(r) for r in rows], "total": total, "limit": limit, "offset": offset}
     except Exception as e:
         logger.error(f"Error querying telemetry history: {e}")
-        return {"data": [], "total": 0, "limit": limit, "offset": offset}
+        return empty
+
+
+async def iter_telemetry_history(
+    pole_id: Optional[int] = None,
+    since_timestamp: Optional[float] = None,
+    until_timestamp: Optional[float] = None,
+    is_upright: Optional[bool] = None,
+    stream: Optional[str] = None,
+    q: Optional[str] = None,
+    sort_by: Optional[str] = None,
+    sort_dir: Optional[str] = None,
+    limit: Optional[int] = None,
+) -> AsyncIterator[Dict[str, Any]]:
+    """Every matching row through a server-side cursor, so an export of any size stays in bounded memory."""
+    order = _order_by(sort_by, sort_dir)
+    pool = get_pool()
+    if not pool:
+        return
+    where, args = _history_where(pole_id, since_timestamp, until_timestamp, is_upright, stream, q)
+    query = f"SELECT {_HISTORY_COLUMNS} {_HISTORY_FROM}{where} {order}"
+    if limit is not None:
+        args.append(limit)
+        query += f" LIMIT ${len(args)}"
+    async with pool.acquire() as conn:
+        async with conn.transaction(readonly=True):
+            async for record in conn.cursor(query, *args, prefetch=500):
+                yield _row_out(record)
 
 
 async def get_telemetry_stats(

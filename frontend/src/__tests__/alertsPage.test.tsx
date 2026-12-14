@@ -3,6 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AlertsHistoryView } from '../components/views/AlertsHistoryView';
 import { setLayout } from '../state/nodes';
 import { makeAlert, makeLayout } from './helpers';
+import type { LiveHazard } from '../hooks/liveHazards';
+
+const hazards: LiveHazard[] = [
+  { id: 'voltage', title: 'Voltage hazard (above 5 V)', severity: 'critical', description: 'Voltage detected.', poles: [1] },
+  { id: 'down', title: 'Node tilted or fallen', severity: 'critical', description: 'Tilted.', poles: [2] },
+  { id: 'ml_anomaly', title: 'Unusual sensor pattern', severity: 'warning', description: 'Odd.', poles: [2] },
+  { id: 'offline', title: 'Node not reporting', severity: 'warning', description: 'Quiet.', poles: [3] }
+];
 
 const alerts = [
   makeAlert({ id: 1, pole_id: 1, severity: 'critical', title: 'Voltage in water', assigned_to: null, notes: null }),
@@ -20,16 +28,11 @@ const handlers = () => ({
   onResolveSelected: vi.fn()
 });
 
-const view = (props = handlers(), list = alerts) =>
+const view = (props: ReturnType<typeof handlers> & { databaseOk?: boolean | null } = handlers(), list = alerts) =>
   render(
     <AlertsHistoryView
-      downPoles={[2]}
-      offlinePoles={[3]}
-      voltageHazardPoles={[1]}
-      mlAnomalyPoles={[2]}
-      isVoltageEmergency
+      hazards={hazards}
       audioMuted={false}
-      poleStateMap={{}}
       persistentAlerts={list}
       unresolvedAlerts={list.filter((a) => a.status !== 'RESOLVED')}
       {...props}
@@ -44,7 +47,8 @@ describe('alerts page', () => {
   it('lists live conditions and works an alert through its states', () => {
     const props = handlers();
     view(props);
-    expect(screen.getByText('Voltage Hazard (>5 V)')).toBeTruthy();
+    expect(screen.getByText('Voltage hazard (above 5 V)')).toBeTruthy();
+    expect(screen.getByText('Live hazards: 4')).toBeTruthy(); // one per pole and kind
     expect(screen.getByText('Node not reporting')).toBeTruthy();
     click('Assign');
     const responder = screen.getByPlaceholderText('Responder');
@@ -67,14 +71,14 @@ describe('alerts page', () => {
     const props = handlers();
     view(props);
     fireEvent.click(screen.getByTitle('Select all open alerts on this page'));
-    expect(screen.getByRole('button', { name: /Resolve Selected \(10\)/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Resolve selected \(10\)/ })).toBeTruthy();
     fireEvent.click(screen.getByTitle('Select all open alerts on this page'));
-    expect(screen.queryByRole('button', { name: /Resolve Selected/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Resolve selected/ })).toBeNull();
     const [, first, second] = screen.getAllByRole('checkbox');
     fireEvent.click(first);
     fireEvent.click(second);
     fireEvent.click(second);
-    click(/Resolve Selected \(1\)/);
+    click(/Resolve selected \(1\)/);
     expect(props.onResolveSelected).toHaveBeenCalledWith([1]);
     click('Next');
     expect(screen.getByText('Page 2 of 2')).toBeTruthy();
@@ -87,14 +91,14 @@ describe('alerts page', () => {
     const props = { ...handlers(), onResolveSelected: undefined };
     view(props as never);
     fireEvent.click(screen.getAllByRole('checkbox')[1]);
-    click(/Resolve Selected/);
+    click(/Resolve selected/);
     expect(props.onResolveAlert).toHaveBeenCalledWith(1);
   });
 
   it('filters, searches and exports the history', () => {
     const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     view();
-    click(/Full Historical Audit Log/);
+    fireEvent.click(screen.getByRole('tab', { name: /Full alert log/ }));
     expect(screen.getByText('Old tilt')).toBeTruthy();
     click(/^Filter$/);
     fireEvent.change(screen.getByDisplayValue('All Severities'), { target: { value: 'info' } });
@@ -120,6 +124,14 @@ describe('alerts page', () => {
 
   it('says so when nothing is open', () => {
     view(handlers(), []);
-    expect(screen.getByText(/No open alerts/)).toBeTruthy();
+    expect(screen.getByText(/No open logged alerts/)).toBeTruthy();
+  });
+
+  it('never claims all clear while the database is offline', () => {
+    view({ ...handlers(), databaseOk: false }, []);
+    expect(screen.getByText('Database offline: logged alerts unavailable')).toBeTruthy();
+    expect(screen.getByText('The alert log cannot be read while the database is offline.')).toBeTruthy();
+    expect(screen.queryByText(/No live hazards and no open logged alerts/)).toBeNull();
+    expect(screen.getAllByText('Unavailable').length).toBe(3);
   });
 });

@@ -3,6 +3,7 @@ import { ShieldAlert, Zap, Compass, MapPin, Volume2, VolumeX, X } from 'lucide-r
 import type { PoleId } from '../../types/telemetry';
 import type { Emergency } from '../../hooks/useEmergencyAlarm';
 import { getNode, nodeLabel } from '../../state/nodes';
+import { useFocusTrap } from '../ui/useFocusTrap';
 
 interface VoltageEmergencyModalProps {
   /** Emergencies the operator has not acknowledged yet */
@@ -34,6 +35,8 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
   onToggleMute,
   onNavigateToLocation
 }) => {
+  // The siren is sounding: keyboard users land on the dialog and cannot tab behind it
+  const dialogRef = useFocusTrap<HTMLDivElement>(emergencies.length > 0);
   if (emergencies.length === 0) return null;
 
   return (
@@ -41,14 +44,16 @@ export const VoltageEmergencyModal: React.FC<VoltageEmergencyModalProps> = ({
       style={{ position: 'fixed', inset: 0, zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(15, 23, 42, 0.6)' }}
     >
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-labelledby="emergency-title"
         style={{ width: '100%', maxWidth: '520px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', backgroundColor: '#ffffff', border: '2px solid #dc2626', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 25px 60px rgba(127, 29, 29, 0.45)' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '14px 18px', backgroundColor: '#dc2626', color: '#ffffff' }}>
           <h3 id="emergency-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0, fontSize: '17px', fontWeight: 800 }}>
-            <ShieldAlert size={22} />
+            <ShieldAlert size={22} aria-hidden="true" />
             Electrical hazard: keep clear
           </h3>
           <button type="button" onClick={onAcknowledge} aria-label="Acknowledge and close" style={{ display: 'flex', background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer' }}>

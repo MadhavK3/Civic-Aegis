@@ -1,18 +1,28 @@
 import React, { useRef, useEffect } from 'react';
-import { Search, Filter, X, RefreshCw } from 'lucide-react';
+import { Search, Filter, X, RefreshCw, Download } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
+import { Button } from '../ui/primitives';
+
+export type UprightFilter = 'all' | 'upright' | 'tilted';
 
 export interface HistoryFilterBarProps {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   poleFilter: PoleId | 'all';
   setPoleFilter: (p: PoleId | 'all') => void;
-  uprightFilter: 'all' | 'upright' | 'tilted';
-  setUprightFilter: (u: 'all' | 'upright' | 'tilted') => void;
+  uprightFilter: UprightFilter;
+  setUprightFilter: (u: UprightFilter) => void;
+  /** datetime-local values, in the browser's time zone; empty means open-ended */
+  startAt: string;
+  endAt: string;
+  setStartAt: (v: string) => void;
+  setEndAt: (v: string) => void;
+  rangeError?: string | null;
   isFilterDropdownOpen: boolean;
   setIsFilterDropdownOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
   onRefresh: () => void;
+  onExport?: () => void;
   isLoading: boolean;
 }
 
@@ -23,153 +33,91 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
   setPoleFilter,
   uprightFilter,
   setUprightFilter,
+  startAt,
+  endAt,
+  setStartAt,
+  setEndAt,
+  rangeError,
   isFilterDropdownOpen,
   setIsFilterDropdownOpen,
   onRefresh,
+  onExport,
   isLoading
 }) => {
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!isFilterDropdownOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setIsFilterDropdownOpen(false);
-      }
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) setIsFilterDropdownOpen(false);
     };
-    if (isFilterDropdownOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFilterDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
     };
   }, [isFilterDropdownOpen, setIsFilterDropdownOpen]);
 
   const activeFiltersCount = (poleFilter !== 'all' ? 1 : 0) + (uprightFilter !== 'all' ? 1 : 0);
 
   return (
-    <div
-      style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid #e6edf5',
-        borderRadius: '14px',
-        padding: '12px 18px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '12px',
-        boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
-      }}
-    >
-      {/* Search Input Box */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 300px', maxWidth: '640px' }}>
-        <div
-          style={{
-            flex: 1,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#f5f8fc',
-            border: '1px solid #d5dfeb',
-            borderRadius: '8px',
-            padding: '7px 12px'
-          }}
-        >
-          <Search style={{ width: '15px', height: '15px', color: '#94a3b8', flexShrink: 0 }} />
-          <input
-            type="text"
-            placeholder="Search sequence, node, voltage or water"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              border: 'none',
-              outline: 'none',
-              fontSize: '13px',
-              width: '100%',
-              color: '#0f172a',
-              backgroundColor: 'transparent'
-            }}
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              title="Clear search"
-              style={{ border: 'none', background: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', padding: '2px' }}
-            >
-              <X style={{ width: '14px', height: '14px' }} />
-            </button>
-          )}
-        </div>
-
-        {/* Filter Popover Button */}
-        <div style={{ position: 'relative' }} ref={popoverRef}>
-          <button
-            onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 14px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: '600',
-              border: `1px solid ${activeFiltersCount > 0 ? '#bfdbfe' : '#d5dfeb'}`,
-              backgroundColor: activeFiltersCount > 0 ? '#eff6ff' : '#ffffff',
-              color: activeFiltersCount > 0 ? '#2563eb' : '#334155',
-              cursor: 'pointer'
-            }}
-          >
-            <Filter style={{ width: '14px', height: '14px' }} />
-            <span>Filter</span>
-            {activeFiltersCount > 0 && (
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  backgroundColor: '#0f2c4f',
-                  color: '#ffffff',
-                  borderRadius: '9999px',
-                  padding: '1px 6px',
-                  lineHeight: 1
-                }}
-              >
-                {activeFiltersCount}
-              </span>
+    <div className="nk-card nk-toolbar" style={{ alignItems: 'flex-end' }}>
+      <div className="nk-toolbar-group" style={{ flex: '1 1 300px' }}>
+        <label className="nk-field" style={{ flex: '1 1 260px', maxWidth: '420px' }}>
+          Search
+          <span className="nk-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              placeholder="Sequence, node, status or source"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            {searchQuery && (
+              <button type="button" className="nk-icon-btn" onClick={() => setSearchQuery('')} aria-label="Clear search">
+                <X size={14} />
+              </button>
             )}
-          </button>
+          </span>
+        </label>
+
+        <label className="nk-field">
+          From
+          <input type="datetime-local" className="nk-input" value={startAt} max={endAt || undefined} onChange={(e) => setStartAt(e.target.value)} aria-invalid={Boolean(rangeError)} />
+        </label>
+        <label className="nk-field">
+          To
+          <input type="datetime-local" className="nk-input" value={endAt} min={startAt || undefined} onChange={(e) => setEndAt(e.target.value)} aria-invalid={Boolean(rangeError)} />
+        </label>
+
+        <div style={{ position: 'relative' }} ref={popoverRef}>
+          <Button
+            onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
+            aria-expanded={isFilterDropdownOpen}
+            aria-haspopup="dialog"
+            icon={<Filter size={14} aria-hidden="true" />}
+          >
+            Filter
+            {activeFiltersCount > 0 && <span className="nk-badge nk-badge--info">{activeFiltersCount}</span>}
+          </Button>
 
           {isFilterDropdownOpen && (
-            <div
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                left: 0,
-                zIndex: 50,
-                backgroundColor: '#ffffff',
-                border: '1px solid #d5dfeb',
-                borderRadius: '8px',
-                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)',
-                width: '290px',
-                padding: '14px 16px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '14px'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>Filter Telemetry</span>
-                {(poleFilter !== 'all' || uprightFilter !== 'all') && (
-                  <button
-                    onClick={() => { setPoleFilter('all'); setUprightFilter('all'); }}
-                    style={{ border: 'none', background: 'none', fontSize: '11px', color: '#2563eb', fontWeight: '600', cursor: 'pointer', padding: 0 }}
-                  >
-                    Reset All
+            <div className="nk-card nk-popover" role="dialog" aria-label="Filter telemetry">
+              <div className="nk-section__head" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
+                <strong style={{ fontSize: '13px' }}>Filter telemetry</strong>
+                {activeFiltersCount > 0 && (
+                  <button type="button" className="nk-link" onClick={() => { setPoleFilter('all'); setUprightFilter('all'); }}>
+                    Reset all
                   </button>
                 )}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>Node</label>
+              <div className="nk-field">
+                Node
                 <PoleSelectDropdown
                   selectedPoleId={poleFilter}
                   onSelectPole={(id) => setPoleFilter(id)}
@@ -180,61 +128,41 @@ export const HistoryFilterBar: React.FC<HistoryFilterBarProps> = ({
                 />
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label style={{ fontSize: '12px', fontWeight: '600', color: '#475569' }}>Tilt switch</label>
-                <select
-                  value={uprightFilter}
-                  onChange={(e) => setUprightFilter(e.target.value as any)}
-                  style={{
-                    padding: '7px 10px',
-                    borderRadius: '8px',
-                    border: '1px solid #d5dfeb',
-                    fontSize: '12px',
-                    color: '#334155',
-                    backgroundColor: '#ffffff',
-                    cursor: 'pointer'
-                  }}
-                >
+              <label className="nk-field">
+                Tilt switch
+                <select className="nk-input" value={uprightFilter} onChange={(e) => setUprightFilter(e.target.value as UprightFilter)}>
                   <option value="all">Any</option>
-                  <option value="upright">Upright Only</option>
+                  <option value="upright">Upright only</option>
                   <option value="tilted">Tilted only</option>
                 </select>
-              </div>
+              </label>
 
-              <div style={{ paddingTop: '8px', borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end' }}>
-                <button
-                  onClick={() => setIsFilterDropdownOpen(false)}
-                  style={{ backgroundColor: '#0f2c4f', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '6px 14px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
-                >
-                  Apply Filters
-                </button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button variant="primary" onClick={() => setIsFilterDropdownOpen(false)}>
+                  Done
+                </Button>
               </div>
             </div>
           )}
         </div>
-
-        <button
-          onClick={onRefresh}
-          disabled={isLoading}
-          title="Reload latest records from PostgreSQL"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '7px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: '600',
-            border: '1px solid #d5dfeb',
-            backgroundColor: '#ffffff',
-            color: '#334155',
-            cursor: isLoading ? 'not-allowed' : 'pointer'
-          }}
-        >
-          <RefreshCw style={{ width: '13px', height: '13px', animation: isLoading ? 'spin 1s linear infinite' : 'none' }} />
-          Refresh
-        </button>
       </div>
+
+      <div className="nk-toolbar-group">
+        {onExport && (
+          <Button onClick={onExport} disabled={Boolean(rangeError)} title="Download every matching record as CSV" icon={<Download size={13} aria-hidden="true" />}>
+            Export CSV
+          </Button>
+        )}
+        <Button onClick={onRefresh} disabled={isLoading} title="Reload records from PostgreSQL" icon={<RefreshCw size={13} aria-hidden="true" style={{ animation: isLoading ? 'nk-spin 1s linear infinite' : 'none' }} />}>
+          Refresh
+        </Button>
+      </div>
+
+      {rangeError && (
+        <p className="nk-form-error" role="alert" style={{ flexBasis: '100%', margin: 0 }}>
+          {rangeError}
+        </p>
+      )}
     </div>
   );
 };

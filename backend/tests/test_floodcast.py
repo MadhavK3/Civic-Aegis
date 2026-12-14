@@ -1,7 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, patch, Mock
 
 import numpy as np
 import pandas as pd
@@ -262,8 +262,8 @@ def test_forecast_api_endpoints_and_ingest_fault_isolation():
     with (
         patch("main.buffer_insert_telemetry", new=AsyncMock()),
         patch("main.ws_manager.broadcast", new=AsyncMock()) as mock_ws,
-        patch("main.record_alert_if_new", new=AsyncMock(return_value=None)) as mock_alert,
-        patch("main.record_forecast", new=AsyncMock()),
+        patch("main.store_alert", new=AsyncMock(return_value=("duplicate", None))) as mock_alert,
+        patch("main.buffer_forecast", new=Mock()),
     ):
         asyncio.run(ingest_packet(pkt))
         assert "flood_forecast" in pkt
@@ -287,7 +287,7 @@ def test_forecast_api_endpoints_and_ingest_fault_isolation():
         patch.object(floodcast_service, "process_packet", side_effect=RuntimeError("Simulated predictor failure")),
         patch("main.buffer_insert_telemetry", new=AsyncMock()) as mock_buf,
         patch("main.ws_manager.broadcast", new=AsyncMock()) as mock_ws,
-        patch("main.record_alert_if_new", new=AsyncMock(return_value=None)) as mock_alert,
+        patch("main.store_alert", new=AsyncMock(return_value=("duplicate", None))) as mock_alert,
     ):
         asyncio.run(ingest_packet(pkt_fault))
         assert mock_alert.called

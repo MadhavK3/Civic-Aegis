@@ -3,7 +3,7 @@
  * same nodes and an edit in Site Setup shows up everywhere at once.
  */
 import { useMemo, useSyncExternalStore } from 'react';
-import { API_BASE } from '../constants/api';
+import { apiFetch } from '../api/client';
 
 export type SensorKind = 'water_depth' | 'voltage' | 'power_meter' | 'tilt_switch' | 'tilt_angle';
 
@@ -94,7 +94,7 @@ export const roleLabel = (node: Pick<NodeInfo, 'role' | 'network'>): string =>
 
 export async function fetchLayout(): Promise<void> {
   try {
-    const res = await fetch(`${API_BASE}/api/nodes`);
+    const res = await apiFetch(`/api/nodes`);
     if (res.ok) setLayout(await res.json());
   } catch (err) {
     console.warn('Could not load the site layout', err);
@@ -104,7 +104,7 @@ export async function fetchLayout(): Promise<void> {
 /** Sends a layout change and applies the returned layout. Resolves to an error message, or null. */
 export async function changeLayout(path: string, method: string, body?: unknown): Promise<string | null> {
   try {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await apiFetch(`${path}`, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body)

@@ -50,6 +50,19 @@ def hazard_status(packet: Dict[str, Any]) -> str:
     return "WARNING" if packet.get("is_ml_anomaly") else "NORMAL"
 
 
+_STATUS_RANK = {"NORMAL": 0, "WARNING": 1, "CRITICAL": 2}
+
+
+def _worse(recorded: Optional[str], derived: str) -> str:
+    """
+    Ingestion records the status judged on raw readings; the stored values are
+    smoothed and can sit below the limit. Rows from before that keep "NORMAL".
+    """
+    if _STATUS_RANK.get(recorded or "", -1) > _STATUS_RANK[derived]:
+        return recorded
+    return derived
+
+
 def node_block(uid: int, registry: NodeRegistry = node_registry) -> Dict[str, Any]:
     node = registry.get(uid)
     if not node:
@@ -77,7 +90,7 @@ def to_wire(packet: Dict[str, Any], registry: NodeRegistry = node_registry) -> D
         "sequence": packet.get("seq"),
         "recorded_at": iso_utc(float(packet.get("timestamp") or 0.0)),
         "source": packet.get("source"),
-        "status": hazard_status(packet),
+        "status": _worse(packet.get("status"), hazard_status(packet)),
         "sensors": sensors,
         "analysis": {
             "anomaly_score": packet.get("anomaly_score"),

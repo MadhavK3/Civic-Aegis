@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import { useGeoNodes } from '../../constants/mapConfig';
 import { LeafletPoleMap, type PoleMapStatus } from '../map/LeafletPoleMap';
+import { useFocusTrap } from '../ui/useFocusTrap';
 
 interface FleetMapDialogProps {
   poleId: PoleId;
@@ -14,6 +15,7 @@ interface FleetMapDialogProps {
 /** Full interactive map for one node, reusing the Live Sensor Map component as-is. */
 export const FleetMapDialog: React.FC<FleetMapDialogProps> = ({ poleId, statusByPole, onClose }) => {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useFocusTrap<HTMLDivElement>(true);
   const [selected, setSelected] = useState<PoleId>(poleId);
   const nodes = useGeoNodes();
   const pole = nodes.find((n) => n.id === selected);
@@ -33,7 +35,7 @@ export const FleetMapDialog: React.FC<FleetMapDialogProps> = ({ poleId, statusBy
 
   return createPortal(
     <div className="nk-fleet-modal" role="dialog" aria-modal="true" aria-label={`Map for ${pole?.name ?? 'node'}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="nk-fleet-modal__panel">
+      <div className="nk-fleet-modal__panel" ref={panelRef}>
         <div className="nk-fleet-modal__head">
           <div>
             <h3>{pole?.name ?? 'Node'}</h3>

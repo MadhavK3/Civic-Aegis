@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../types/telemetry';
 import type { PoleCondition } from '../theme/tokens';
 import { DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V } from '../constants/hazards';
-import { API_BASE } from '../constants/api';
+import { apiFetch } from '../api/client';
 import { useNodes } from '../state/nodes';
 
 
@@ -62,7 +62,7 @@ export function useSiteThresholds(refreshMs = 30000): Record<number, number | nu
     let cancelled = false;
     const load = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/forecast/thresholds`);
+        const res = await apiFetch(`/api/forecast/thresholds`);
         if (!res.ok) return;
         const json = await res.json();
         if (cancelled) return;
@@ -92,7 +92,7 @@ export function useDatabaseConnected(refreshMs = 20000): boolean | null {
     let cancelled = false;
     const load = async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/telemetry/db-config`);
+        const res = await apiFetch(`/api/telemetry/db-config`);
         const json = await res.json();
         if (!cancelled) setConnected(Boolean(json.connected));
       } catch {

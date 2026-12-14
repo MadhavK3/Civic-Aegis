@@ -1,119 +1,56 @@
 import React from 'react';
-import { Volume2, VolumeX, AlertTriangle } from 'lucide-react';
+import { Volume2, VolumeX, AlertTriangle, DatabaseZap } from 'lucide-react';
 import type { PersistentAlert } from '../../types/telemetry';
+import { LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL } from '../../hooks/liveHazards';
+import { Badge, Button } from '../ui/primitives';
 
 export interface AlertsStatusHeaderProps {
   unresolvedAlerts: PersistentAlert[];
   liveHazardsCount?: number;
   audioMuted: boolean;
   onToggleMute: () => void;
+  /** False while PostgreSQL is down, so "all clear" can never be claimed then */
+  databaseOk?: boolean | null;
 }
 
 export const AlertsStatusHeader: React.FC<AlertsStatusHeaderProps> = ({
   unresolvedAlerts,
   liveHazardsCount = 0,
   audioMuted,
-  onToggleMute
+  onToggleMute,
+  databaseOk = true
 }) => {
+  const open = unresolvedAlerts.length;
+  const dbDown = databaseOk === false;
   return (
-    <div style={{
-      backgroundColor: '#ffffff',
-      border: '1px solid #e6edf5',
-      borderRadius: '14px',
-      padding: '12px 18px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: '12px',
-      boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)'
-    }}>
+    <div className="nk-card nk-toolbar" style={{ alignItems: 'center', padding: '12px 18px' }}>
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-        <span style={{ fontSize: '13px', fontWeight: '700', color: '#1e293b' }}>
-          Incident Status:
-        </span>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: '#1e293b' }}>Incident status:</span>
 
-        {/* Live Active Hazards Badge */}
-        {liveHazardsCount > 0 ? (
-          <span style={{
-            fontSize: '11.5px',
-            fontWeight: '700',
-            padding: '3px 10px',
-            borderRadius: '9999px',
-            backgroundColor: '#fef2f2',
-            color: '#e11d48',
-            border: '1px solid #fca5a5',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px'
-          }}>
-            <span style={{
-              width: '7px',
-              height: '7px',
-              borderRadius: '50%',
-              backgroundColor: '#e11d48',
-              boxShadow: '0 0 0 2px rgba(239,68,68,0.14)'
-            }} />
-            <AlertTriangle style={{ width: '12px', height: '12px' }} />
-            {liveHazardsCount} Live Hazard{liveHazardsCount !== 1 ? 's' : ''} (Active Now)
-          </span>
-        ) : null}
-
-        {/* Unresolved Historical Actions Badge */}
-        {unresolvedAlerts.length > 0 ? (
-          <span style={{
-            fontSize: '11.5px',
-            fontWeight: '700',
-            padding: '3px 10px',
-            borderRadius: '9999px',
-            backgroundColor: '#fef2f2',
-            color: '#dc2626',
-            border: '1px solid #fca5a5'
-          }}>
-            {unresolvedAlerts.length} Unresolved Action{unresolvedAlerts.length !== 1 ? 's' : ''}
-          </span>
-        ) : null}
-
-        {/* All Clear Badge when 0 live hazards and 0 unresolved */}
-        {liveHazardsCount === 0 && unresolvedAlerts.length === 0 && (
-          <span style={{
-            fontSize: '11.5px',
-            fontWeight: '600',
-            padding: '3px 10px',
-            borderRadius: '9999px',
-            backgroundColor: '#ecfdf5',
-            color: '#059669',
-            border: '1px solid #a7f3d0'
-          }}>
-            All Systems Operational
-          </span>
+        {liveHazardsCount > 0 && (
+          <Badge tone="critical" icon={<AlertTriangle size={12} aria-hidden="true" />}>
+            {LIVE_HAZARDS_LABEL}: {liveHazardsCount}
+          </Badge>
         )}
+
+        {dbDown ? (
+          <Badge tone="warning" icon={<DatabaseZap size={12} aria-hidden="true" />} title="PostgreSQL is not connected, so logged alerts cannot be read or stored">
+            Database offline: logged alerts unavailable
+          </Badge>
+        ) : (
+          open > 0 && (
+            <Badge tone="critical">
+              {LOGGED_ALERTS_LABEL}: {open}
+            </Badge>
+          )
+        )}
+
+        {!dbDown && liveHazardsCount === 0 && open === 0 && <Badge tone="normal">No live hazards and no open logged alerts</Badge>}
       </div>
 
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <button
-          onClick={onToggleMute}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '7px 13px',
-            borderRadius: '8px',
-            fontSize: '12.5px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            border: '1px solid',
-            backgroundColor: audioMuted ? '#fef2f2' : '#eff6ff',
-            color: audioMuted ? '#dc2626' : '#2563eb',
-            borderColor: audioMuted ? '#fca5a5' : '#bfdbfe',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          {audioMuted ? <VolumeX style={{ width: '15px', height: '15px' }} /> : <Volume2 style={{ width: '15px', height: '15px' }} />}
-          {audioMuted ? 'Alarm Siren Muted' : 'Alarm Siren Armed'}
-        </button>
-      </div>
+      <Button variant={audioMuted ? 'danger' : 'secondary'} onClick={onToggleMute} aria-pressed={audioMuted} icon={audioMuted ? <VolumeX size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}>
+        {audioMuted ? 'Alarm siren muted' : 'Alarm siren armed'}
+      </Button>
     </div>
   );
 };

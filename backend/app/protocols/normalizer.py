@@ -39,6 +39,25 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
     return packet
 
 
+def _drop_failed_meter_read(packet: Dict[str, Any]):
+    """
+    The PZEM-004T firmware sends 0 for every field when the meter does not answer.
+    A real read always carries the mains frequency (the meter is powered from the
+    AC side and the firmware substitutes 50 Hz for a missing one), so voltage 0
+    with frequency 0 or absent is "no reading", not "0 V": shown as not connected
+    rather than as safe. A non-zero voltage is never discarded.
+
+    Not done for the ultrasonic sensor: its timeout is sent as 0 cm, which is also
+    what a dry site reads after clamping, so the packet cannot tell them apart.
+    """
+    if packet.get("voltage") not in (0, None) or packet.get("frequency"):
+        return
+    if all(not packet.get(k) for k in _METER_FIELDS):
+        for key in _METER_FIELDS:
+            packet[key] = None
+        packet["voltage"] = None
+
+
 def apply_capabilities(packet: Dict[str, Any], sensors) -> Dict[str, Any]:
     """
     Some firmware sends 0 for hardware it does not have. A zero from a sensor the
@@ -50,6 +69,8 @@ def apply_capabilities(packet: Dict[str, Any], sensors) -> Dict[str, Any]:
     if "power_meter" not in sensors and all(not packet.get(k) for k in ("current_a", "power", "energy")):
         for key in _METER_FIELDS:
             packet[key] = None
+    if "power_meter" in sensors:
+        _drop_failed_meter_read(packet)
     for sensor, key in (("water_depth", "water_depth"), ("voltage", "voltage")):
         if sensor not in sensors and packet.get(key) == 0 and not (sensor == "voltage" and "power_meter" in sensors):
             packet[key] = None

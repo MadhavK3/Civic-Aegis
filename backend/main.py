@@ -6,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Dict, Any
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,13 +17,20 @@ from app.db import (
     close_db,
     buffer_insert_telemetry,
     batch_flush_worker,
-    record_alert_if_new,
+    store_alert,
     ensure_forecasts_table,
-    record_forecast,
+    buffer_forecast,
+    keep_trying_to_connect,
+    retention_worker,
     get_recent_telemetry,
 )
 from app.ai.tools import AssistantToolbox
-from app.core.wire import to_wire
+from app.auth import enforce_route_policy
+from app.notify import cancel_local_dispatch, enqueue_critical_alert
+from app.core.wire import hazard_status, to_wire
+from app.ai.ollama import restore_ollama_config
+from app.analytics.live_alerts import UnsavedAlertGate
+from app.db.alerts_repo import NEW, UNAVAILABLE
 from app.db.connection import get_db_config
 from app.db.nodes_repo import load_layout, save_layout
 from app.nodes import node_registry
@@ -50,6 +57,8 @@ from app.routers import (
     create_ai_assistant_router,
     create_forecast_router,
     create_nodes_router,
+    create_users_router,
+    create_call_contacts_router,
 )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -61,7 +70,12 @@ isolation_forest_bank = PoleIsolationForestBank()
 fusion_engine = MultiSensorFusionEngine()
 floodcast_service = FloodCastService()
 
+unsaved_alerts = UnsavedAlertGate()
+
 DUPLICATE_WINDOW_SEC = 1.0
+# An alert waits at most this long for the database before it is broadcast unsaved
+ALERT_STORE_TIMEOUT_SEC = 2.0
+_RAW_KEYS = ("water_depth", "voltage", "current_a")
 _recent_messages: Dict[Any, tuple] = {}
 
 
@@ -99,6 +113,41 @@ async def publish_layout():
     await ws_manager.broadcast({"type": "NODES_CHANGED", **node_registry.as_dict()})
 
 
+async def announce_hazards(hazards, pole_id: int, stream: str):
+    """
+    Every hazard reaches the dashboards and the broker, with or without a database.
+    A stored alert carries its id; without PostgreSQL it goes out unsaved, once
+    per hazard, rather than not at all.
+    """
+    for h in hazards:
+        try:
+            outcome, alert = await asyncio.wait_for(store_alert(
+                pole_id=h["pole_id"],
+                alert_type=h["alert_type"],
+                severity=h["severity"],
+                title=h["title"],
+                description=h["description"],
+                trigger_value=h.get("trigger_value"),
+                unit=h.get("unit", ""),
+                source=stream,
+            ), timeout=ALERT_STORE_TIMEOUT_SEC)
+        except asyncio.TimeoutError:
+            outcome, alert = UNAVAILABLE, None
+
+        if outcome == UNAVAILABLE:
+            alert = unsaved_alerts.admit(h, stream)
+        else:
+            unsaved_alerts.mark(h, stream)
+            if outcome == NEW:
+                alert = {**alert, "persisted": True}
+        if alert:
+            await ws_manager.broadcast({"type": "NEW_ALERT", "alert": alert})
+            await mqtt_mgr.publish_alert(alert)
+            if alert.get("persisted"):
+                await enqueue_critical_alert(alert)
+    unsaved_alerts.settle(pole_id, (h["alert_type"] for h in hazards), stream)
+
+
 async def ingest_packet(packet: Dict[str, Any]):
     """Kalman, anomaly detection and hazard fusion, then storage and the dashboard."""
     # Only the selected stream reaches analytics, alerts, storage and the dashboard
@@ -119,7 +168,9 @@ async def ingest_packet(packet: Dict[str, Any]):
         stream = stream_of(packet.get("source"))
         apply_capabilities(packet, node.sensors)
 
-        # 1. Signal smoothing
+        # 1. Signal smoothing. Hazards are judged on the raw readings: a filter
+        # lags a sudden change by several samples.
+        raw = {key: packet.get(key) for key in _RAW_KEYS}
         _smooth_readings(pole_id, packet)
 
         # 2. Streaming statistical anomaly evaluation (EWMA & CUSUM)
@@ -133,28 +184,18 @@ async def ingest_packet(packet: Dict[str, Any]):
         packet["is_ml_anomaly"] = ml_diag["is_anomaly"]
 
         # 4. Multi-sensor hazard fusion (Electrocution Risk, Tilt debounce) - independent of FloodCast
-        hazards = fusion_engine.evaluate_hazards(packet, floodcast_service.limit_for(pole_id))
-        for h in hazards:
-            new_alert = await record_alert_if_new(
-                pole_id=h["pole_id"],
-                alert_type=h["alert_type"],
-                severity=h["severity"],
-                title=h["title"],
-                description=h["description"],
-                trigger_value=h.get("trigger_value"),
-                unit=h.get("unit", ""),
-                source=stream,
-            )
-            if new_alert:
-                await ws_manager.broadcast({"type": "NEW_ALERT", "alert": new_alert})
-                await mqtt_mgr.publish_alert(new_alert)
+        as_measured = {**packet, **raw}
+        hazards = fusion_engine.evaluate_hazards(as_measured, floodcast_service.limit_for(pole_id))
+        packet["electrocution_risk_index"] = as_measured.get("electrocution_risk_index")
+        packet["status"] = hazard_status(as_measured)
+        await announce_hazards(hazards, pole_id, stream)
 
         # 5. NIRIKSHA FloodCast 5/10/15-min predictive water-level inference (fault-isolated)
         try:
             fc_resp, fc_ws = floodcast_service.process_packet(packet)
             packet["flood_forecast"] = fc_ws.model_dump()
             if fc_resp.forecast_status == "MODEL_READY":
-                await record_forecast(fc_resp.model_dump(by_alias=True))
+                buffer_forecast(fc_resp.model_dump(by_alias=True), timestamp=packet.get("timestamp"))
         except Exception as fc_err:
             logger.warning(f"FloodCast inference skipped (non-fatal): {fc_err}")
             packet["flood_forecast"] = {
@@ -194,6 +235,7 @@ async def on_stream_change(stream: str):
     anomaly_bank = AnomalyDetectorBank()
     isolation_forest_bank = PoleIsolationForestBank()
     fusion_engine = MultiSensorFusionEngine()
+    unsaved_alerts.reset()
     floodcast_service.reset_history()
     await _hydrate_forecaster()
     logger.info(f"Telemetry stream switched to '{stream}'.")
@@ -202,18 +244,33 @@ async def on_stream_change(stream: str):
 flush_task: asyncio.Task = None
 serial_task: asyncio.Task = None
 mqtt_task: asyncio.Task = None
+db_task: asyncio.Task = None
+retention_task: asyncio.Task = None
 backend_started_at: float = time.time()
 address_book = AddressBook(settings.GEOCODER_URL, settings.BIGDATACLOUD_API_KEY)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    global flush_task, serial_task, mqtt_task, backend_started_at
-    backend_started_at = time.time()
-    logger.info("Initializing PostgreSQL pool and tables...")
-    await init_db()
+async def _after_database_connected(publish: bool = True):
+    """Schema extras, the stored layout and forecast history, once PostgreSQL is reachable."""
     await ensure_forecasts_table()
     await load_layout(node_registry)
+    if publish:
+        await publish_layout()
+        await _hydrate_forecaster()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global flush_task, serial_task, mqtt_task, db_task, retention_task, backend_started_at
+    backend_started_at = time.time()
+    restore_ollama_config()
+    mqtt_mgr.restore_config()
+    logger.info("Initializing PostgreSQL pool and tables...")
+    if await init_db():
+        await _after_database_connected(publish=False)
+    else:
+        # Keep serving live data and retry in the background
+        db_task = asyncio.create_task(keep_trying_to_connect(_after_database_connected))
 
     logger.info("Loading NIRIKSHA FloodCast model once at startup...")
     floodcast_service.load_model()
@@ -223,26 +280,33 @@ async def lifespan(app: FastAPI):
     flush_task = asyncio.create_task(batch_flush_worker())
     serial_task = asyncio.create_task(serial_mgr.run_loop())
     mqtt_task = asyncio.create_task(mqtt_mgr.run_loop())
+    retention_task = asyncio.create_task(retention_worker())
     serial_pool.sync(node_registry.networks())
 
     yield
 
     logger.info("Shutting down ingestion loops and flushing pending buffers...")
     serial_mgr.stop()
-    serial_pool.stop()
+    reader_tasks = serial_pool.stop()
     mqtt_mgr.stop()
-    for task in (flush_task, serial_task, mqtt_task):
-        if task:
-            task.cancel()
+    background = [t for t in (flush_task, serial_task, mqtt_task, db_task, retention_task, *reader_tasks) if t]
+    for task in background:
+        task.cancel()
+    # Wait for them to end: a flush still running while close_db() flushes and closes
+    # the pool leaves a socket read pending, and on Windows the loop never closes.
+    await asyncio.gather(*background, return_exceptions=True)
+    await cancel_local_dispatch()
     await address_book.close()
     await close_db()
 
 
-app = FastAPI(title="CIVIC-AEGIS Industrial IoT Platform", lifespan=lifespan)
+# Every route goes through the role policy; AUTH_MODE=off makes the caller a local admin
+app = FastAPI(title="CIVIC-AEGIS Industrial IoT Platform", lifespan=lifespan, dependencies=[Depends(enforce_route_policy)])
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=settings.CORS_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -272,6 +336,8 @@ def system_health() -> Dict[str, Any]:
 app.include_router(create_ai_assistant_router(AssistantToolbox(node_registry, floodcast_service, system_health)))
 app.include_router(create_forecast_router(floodcast_service))
 app.include_router(create_nodes_router(node_registry, publish_layout, address_book))
+app.include_router(create_users_router())
+app.include_router(create_call_contacts_router())
 
 
 @app.get("/api/health", tags=["system"])

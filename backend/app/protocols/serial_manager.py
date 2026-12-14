@@ -16,7 +16,7 @@ class SerialManager:
     def __init__(
         self,
         port: Optional[str] = None,
-        baudrate: int = 115200,
+        baudrate: Optional[int] = None,
         broadcast_callback: Optional[Callable[[Dict[str, Any]], Any]] = None
     ):
         configured_port = port or settings.SERIAL_PORT

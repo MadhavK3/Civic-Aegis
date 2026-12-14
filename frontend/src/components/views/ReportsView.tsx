@@ -1,97 +1,112 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { PersistentAlert, PoleId } from '../../types/telemetry';
-import { API_BASE } from '../../constants/api';
+import { apiJson } from '../../api/client';
+import { telemetryExportUrl } from '../../api/telemetry';
 import { useNodes } from '../../state/nodes';
 import { networkColour } from '../../constants/mapConfig';
 import { AuditChartsSection } from '../reports/AuditChartsSection';
-import { ReportsFilterBar } from '../reports/ReportsFilterBar';
+import { ReportsFilterBar, type ReportWindow } from '../reports/ReportsFilterBar';
 import { ReportExecutiveSummary } from '../reports/ReportExecutiveSummary';
 import { ReportNodeStatsTable, type PoleStatSummary } from '../reports/ReportNodeStatsTable';
+import { Callout } from '../ui/primitives';
+import { alertsInWindow } from '../../utils/reporting';
 
-interface ReportsViewProps {
-  persistentAlerts: PersistentAlert[];
+const WINDOW_SECONDS: Record<ReportWindow, number> = {
+  '1h': 3600,
+  '6h': 6 * 3600,
+  '24h': 24 * 3600,
+  '7d': 7 * 24 * 3600
+};
+
+/** Most alerts one report reads for the per-node chart; the headline counts come from the summary and are exact. */
+const REPORT_ALERT_LIMIT = 1000;
+
+interface AlertSummary {
+  total?: number;
+  by_severity?: Record<string, number>;
+  by_status?: Record<string, number>;
+  database_connected?: boolean;
 }
 
-export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) => {
+interface ReportsViewProps {
+  /** PostgreSQL status; reports come from the database, so false means none can be built */
+  databaseOk?: boolean | null;
+}
+
+export const ReportsView: React.FC<ReportsViewProps> = ({ databaseOk = true }) => {
   const nodes = useNodes();
-  const [timeWindow, setTimeWindow] = useState<'1h' | '6h' | '24h' | '7d'>('24h');
+  const [timeWindow, setTimeWindow] = useState<ReportWindow>('24h');
   const [selectedPole, setSelectedPole] = useState<PoleId | 'all'>('all');
   const [statsData, setStatsData] = useState<Record<number, PoleStatSummary>>({});
   const [totalSamples, setTotalSamples] = useState<number>(0);
+  const [windowAlerts, setWindowAlerts] = useState<PersistentAlert[]>([]);
+  const [summary, setSummary] = useState<AlertSummary | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [generatedAt, setGeneratedAt] = useState<Date>(new Date());
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
 
-  const fetchStats = useCallback(async () => {
+  const fetchReport = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const now = Date.now() / 1000;
-      let duration = 24 * 3600;
-      if (timeWindow === '1h') duration = 3600;
-      else if (timeWindow === '6h') duration = 6 * 3600;
-      else if (timeWindow === '7d') duration = 7 * 24 * 3600;
-
-      const sinceTimestamp = now - duration;
-      let url = `${API_BASE}/api/telemetry/stats?since_timestamp=${sinceTimestamp}`;
-      if (selectedPole !== 'all') {
-        url += `&pole_id=${selectedPole}`;
-      }
-
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json && json.poles) {
-        setStatsData(json.poles);
-        setTotalSamples(json.sample_count || 0);
-        setGeneratedAt(new Date());
-      }
-    } catch (err) {
-      console.error('Failed to load telemetry stats', err);
-    } finally {
-      setIsLoading(false);
+    const endMs = Date.now();
+    const startMs = endMs - WINDOW_SECONDS[timeWindow] * 1000;
+    const pole = selectedPole === 'all' ? undefined : selectedPole;
+    const range = { start: new Date(startMs).toISOString(), end: new Date(endMs).toISOString(), node: pole };
+    const [stats, alerts, counts] = await Promise.allSettled([
+      apiJson<{ poles?: Record<number, PoleStatSummary>; sample_count?: number }>('/api/telemetry/stats', {
+        query: { since_timestamp: startMs / 1000, until_timestamp: endMs / 1000, pole_id: pole }
+      }),
+      apiJson<{ alerts?: PersistentAlert[] }>('/api/alerts', { query: { ...range, limit: REPORT_ALERT_LIMIT } }),
+      apiJson<AlertSummary>('/api/alerts/summary', { query: range })
+    ]);
+    // Without the summary (an older backend) the counts fall back to the rows read
+    setSummary(counts.status === 'fulfilled' && typeof counts.value.total === 'number' ? counts.value : null);
+    if (stats.status === 'fulfilled') {
+      setStatsData(stats.value.poles ?? {});
+      setTotalSamples(stats.value.sample_count ?? 0);
     }
+    if (alerts.status === 'fulfilled') {
+      setWindowAlerts(alertsInWindow(Array.isArray(alerts.value.alerts) ? alerts.value.alerts : [], startMs, endMs, selectedPole));
+    }
+    const failed = [stats, alerts].find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    setLoadError(failed ? (failed.reason instanceof Error ? failed.reason.message : 'Part of the report could not be loaded.') : null);
+    setGeneratedAt(new Date());
+    setIsLoading(false);
   }, [timeWindow, selectedPole]);
 
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- shows the refresh spinner while statistics load
-    fetchStats();
-  }, [fetchStats]);
+    // oxlint-disable-next-line react/set-state-in-effect -- shows the refresh spinner while the report loads
+    fetchReport();
+  }, [fetchReport]);
 
   const handleExportCsv = () => {
-    const now = Date.now() / 1000;
-    let duration = 24 * 3600;
-    if (timeWindow === '1h') duration = 3600;
-    else if (timeWindow === '6h') duration = 6 * 3600;
-    else if (timeWindow === '7d') duration = 7 * 24 * 3600;
-
-    const sinceTimestamp = now - duration;
-    let url = `${API_BASE}/api/telemetry/export?since_timestamp=${sinceTimestamp}&limit=2000`;
-    if (selectedPole !== 'all') {
-      url += `&pole_id=${selectedPole}`;
-    }
-    window.open(url, '_blank');
+    const endMs = Date.now();
+    const start = new Date(endMs - WINDOW_SECONDS[timeWindow] * 1000).toISOString();
+    window.open(telemetryExportUrl({ poleId: selectedPole, start, end: new Date(endMs).toISOString() }), '_blank', 'noopener');
   };
 
   const handlePrint = () => {
     window.print();
   };
 
-  // Incident counts from persistent alerts
-  const criticalCount = persistentAlerts.filter((a) => a.severity === 'critical').length;
-  const warningCount = persistentAlerts.filter((a) => a.severity === 'warning').length;
-  const resolvedCount = persistentAlerts.filter((a) => a.status === 'RESOLVED').length;
-  const totalAlerts = persistentAlerts.length;
+  // Every alert figure below counts only the chosen window and node
+  const criticalCount = summary?.by_severity?.critical ?? windowAlerts.filter((a) => a.severity === 'critical').length;
+  const warningCount = summary?.by_severity?.warning ?? windowAlerts.filter((a) => a.severity === 'warning').length;
+  const resolvedCount = summary?.by_status?.RESOLVED ?? windowAlerts.filter((a) => a.status === 'RESOLVED').length;
+  const totalAlerts = summary?.total ?? windowAlerts.length;
+  const databaseDown = databaseOk === false || summary?.database_connected === false;
 
   const poleAlertsData = useMemo(
     () =>
       nodes.map((node) => {
-        const own = persistentAlerts.filter((a) => a.pole_id === node.uid);
+        const own = windowAlerts.filter((a) => a.pole_id === node.uid);
         return {
           name: `Node ${node.number}`,
           critical: own.filter((a) => a.severity === 'critical').length,
           warning: own.filter((a) => a.severity === 'warning').length
         };
       }),
-    [nodes, persistentAlerts]
+    [nodes, windowAlerts]
   );
 
   const nodeSampleDistribution = useMemo(
@@ -116,7 +131,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="nk-stack">
       {/* Action Controls Toolbar */}
       <ReportsFilterBar
         timeWindow={timeWindow}
@@ -127,24 +142,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ persistentAlerts }) =>
         onToggleFilterOpen={() => setIsFilterOpen((prev) => !prev)}
         onCloseFilter={() => setIsFilterOpen(false)}
         isLoading={isLoading}
-        onRefresh={fetchStats}
+        onRefresh={fetchReport}
         onExportCsv={handleExportCsv}
         onPrint={handlePrint}
       />
 
+      {databaseDown && (
+        <Callout tone="warning" role="alert">
+          The database is offline. Reports are built from stored telemetry and alerts, so the figures below are empty until PostgreSQL is back, not a sign that all is well.
+        </Callout>
+      )}
+      {loadError && !databaseDown && (
+        <Callout tone="warning" role="alert">
+          {loadError}
+        </Callout>
+      )}
+      {windowAlerts.length >= REPORT_ALERT_LIMIT && (
+        <Callout tone="info">The per-node chart covers the newest {REPORT_ALERT_LIMIT} alerts in this window; the totals count them all.</Callout>
+      )}
+
       {/* Report Document Sheet (Laboratory Print-Friendly Layout) */}
       <div
         id="printable-report-sheet"
-        style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid #e6edf5',
-          borderRadius: '14px',
-          padding: '32px 36px',
-          boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '24px'
-        }}
+        className="nk-card nk-stack"
+        style={{ padding: '32px 36px', gap: '24px' }}
       >
         {/* Document Header & Executive KPI Cards */}
         <ReportExecutiveSummary

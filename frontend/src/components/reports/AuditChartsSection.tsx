@@ -118,7 +118,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
                     fontSize: '12px',
                     boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)'
                   }}
-                  formatter={(value: any) => [value, 'Count']}
+                  formatter={(value) => [String(value ?? ''), 'Count']}
                 />
                 <Legend
                   verticalAlign="bottom"
@@ -221,7 +221,7 @@ export const AuditChartsSection: React.FC<AuditChartsSectionProps> = ({
                   borderRadius: '8px',
                   fontSize: '12px'
                 }}
-                formatter={(val: any) => [`${Number(val).toLocaleString()} frames`, 'Ingested']}
+                formatter={(val) => [`${Number(val).toLocaleString()} frames`, 'Ingested']}
               />
               <Bar dataKey="samples" name="Frames Logged" fill="#2563eb" radius={[0, 4, 4, 0]}>
                 {nodeSampleDistribution.map((entry, index) => (

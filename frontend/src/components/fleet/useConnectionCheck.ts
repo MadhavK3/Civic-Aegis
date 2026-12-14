@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { API_BASE } from '../../constants/api';
+import { apiFetch, API_BASE } from '../../api/client';
 import { nodeLabel } from '../../state/nodes';
 
 const TIMEOUT_MS = 4000;
@@ -31,7 +31,7 @@ interface MqttStatus {
 }
 
 const fetchJson = async <T,>(path: string, signal: AbortSignal): Promise<T> => {
-  const res = await fetch(`${API_BASE}${path}`, { signal });
+  const res = await apiFetch(`${path}`, { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as T;
 };

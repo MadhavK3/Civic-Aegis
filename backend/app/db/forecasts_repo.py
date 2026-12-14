@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from typing import Any, Dict, List, Optional
+from app.db.buffer import _FORECAST_INSERT, _forecast_record
 from app.db.connection import get_pool
 
 logger = logging.getLogger("db.forecasts_repo")
@@ -38,37 +39,22 @@ async def ensure_forecasts_table():
             await conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_flood_forecasts_pole_time ON flood_forecasts(pole_id, generated_at DESC);"
             )
+            # Retention deletes by age across all nodes
+            await conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_flood_forecasts_time ON flood_forecasts(generated_at);"
+            )
     except Exception as exc:
         logger.warning(f"Could not initialize flood_forecasts table: {exc}")
 
 
 async def record_forecast(forecast: Dict[str, Any]):
-    """Persists a forecast snapshot asynchronously; degrades silently if DB is offline."""
+    """Writes one forecast straight away. Ingestion queues them with `buffer_forecast` instead."""
     pool = get_pool()
     if not pool:
         return
     try:
-        horizons = forecast.get("forecast") or {}
         async with pool.acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO flood_forecasts (
-                    pole_id, model_version, forecast_status,
-                    current_depth_cm, pred_5m_cm, pred_10m_cm, pred_15m_cm,
-                    rise_rate_cm_per_min, site_threshold_cm, escalation_warning
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-                """,
-                int(forecast.get("pole_id", 1)),
-                str(forecast.get("model_version", "floodcast-xgb-v1")),
-                str(forecast.get("forecast_status", "MODEL_UNAVAILABLE")),
-                forecast.get("current_depth_cm"),
-                horizons.get("5_minutes"),
-                horizons.get("10_minutes"),
-                horizons.get("15_minutes"),
-                forecast.get("rise_rate_cm_per_minute"),
-                forecast.get("site_warning_threshold_cm"),
-                bool(forecast.get("escalation_warning", False)),
-            )
+            await conn.execute(_FORECAST_INSERT, *_forecast_record(forecast))
     except Exception as exc:
         logger.debug(f"Forecast DB persistence skipped: {exc}")
 

@@ -82,7 +82,7 @@ export const HistoryPagination: React.FC<HistoryPaginationProps> = ({
         </div>
         {onPageSizeChange && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ color: '#94a3b8' }}>|</span>
+            <span style={{ color: '#64748b' }}>|</span>
             <span style={{ fontSize: '11px', color: '#64748b' }}>Per page:</span>
             <select
               value={pageSize}
@@ -175,7 +175,7 @@ export const HistoryPagination: React.FC<HistoryPaginationProps> = ({
               {p}
             </button>
           ) : (
-            <span key={`ellipsis-${idx}`} style={{ padding: '0 4px', color: '#94a3b8' }}>
+            <span key={`ellipsis-${idx}`} style={{ padding: '0 4px', color: '#64748b' }}>
               ...
             </span>
           )

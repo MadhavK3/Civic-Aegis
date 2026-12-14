@@ -6,7 +6,7 @@ proves the wiring, not the ESP32 hardware or radio link.
 
 import asyncio
 import json
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, patch, Mock
 
 import serial
 
@@ -59,8 +59,8 @@ def test_serial_lines_reach_floodcast_and_websocket(tmp_path):
         patch.object(main, "floodcast_service", service),
         patch.object(main.ws_manager, "broadcast", new=capture),
         patch.object(main, "buffer_insert_telemetry", new=AsyncMock()),
-        patch.object(main, "record_alert_if_new", new=AsyncMock(return_value=None)),
-        patch.object(main, "record_forecast", new=AsyncMock()) as stored,
+        patch.object(main, "store_alert", new=AsyncMock(return_value=("duplicate", None))),
+        patch.object(main, "buffer_forecast", new=Mock()) as stored,
     ):
         asyncio.run(run())
 
@@ -72,5 +72,5 @@ def test_serial_lines_reach_floodcast_and_websocket(tmp_path):
     assert pole1[-1]["status"] == "MODEL_READY"
     assert all(pole1[-1]["horizons"][h] is not None for h in ("5", "10", "15"))
     assert {p["forecast"]["status"] for p in packets if p["node"]["uid"] == 3} == {"SENSOR_UNAVAILABLE"}
-    assert stored.await_count > 0
+    assert stored.call_count > 0
     assert service.get_pole_forecast(1).forecast_status == "MODEL_READY"

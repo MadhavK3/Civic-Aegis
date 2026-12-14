@@ -8,7 +8,7 @@ export interface TelemetrySourceCardProps {
   activeInputMode: 'serial' | 'mqtt';
   setActiveInputMode: (mode: 'serial' | 'mqtt') => void;
   streamError: string | null;
-  onConfigUpdate: (portName: string) => void;
+  onConfigUpdate: (portName: string, baudRate: number) => void;
   onScanPorts: () => void;
   baudRate: string;
   setBaudRate: (rate: string) => void;
@@ -87,7 +87,7 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               onClick={() => {
                 setActiveInputMode('serial');
                 const targetPort = selectedPort || (ports.length > 0 ? ports[0].device : '');
-                onConfigUpdate(targetPort);
+                onConfigUpdate(targetPort, Number(baudRate));
               }}
               style={{
                 padding: '8px 10px',
@@ -298,7 +298,8 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               </div>
               <select
                 value={selectedPort}
-                onChange={(e) => onConfigUpdate(e.target.value)}
+                onChange={(e) => onConfigUpdate(e.target.value, Number(baudRate))}
+                aria-label="Serial port"
                 style={{
                   width: '100%',
                   padding: '8px 12px',
@@ -328,7 +329,12 @@ export const TelemetrySourceCard: React.FC<TelemetrySourceCardProps> = ({
               </label>
               <select
                 value={baudRate}
-                onChange={(e) => setBaudRate(e.target.value)}
+                aria-label="Baud rate"
+                onChange={(e) => {
+                  setBaudRate(e.target.value);
+                  // Applies at once to the open port, so the choice is never silently ignored
+                  if (selectedPort) onConfigUpdate(selectedPort, Number(e.target.value));
+                }}
                 style={{
                   width: '100%',
                   padding: '8px 12px',

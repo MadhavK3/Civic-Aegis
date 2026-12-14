@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Send, Square, Trash2, X } from 'lucide-react';
 import type { ActiveView } from '../Sidebar';
 import { MarkdownContent } from '../MarkdownContent';
-import { API_BASE } from '../../constants/api';
+import { apiFetch } from '../../api/client';
 import { nodeLabel, useNodes } from '../../state/nodes';
 import { runAction, streamChat, type ActionState, type ChatTurn } from './chatClient';
 import './assistant.css';
@@ -49,7 +49,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose, page, n
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/ai/status`);
+        const res = await apiFetch(`/api/ai/status`);
         const json = await res.json();
         if (!cancelled) setStatus(json);
       } catch {

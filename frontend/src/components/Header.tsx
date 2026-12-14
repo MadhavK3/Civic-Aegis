@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings } from 'lucide-react';
 import type { PersistentAlert } from '../types/telemetry';
 import { nodeLabel, useNodes } from '../state/nodes';
-import type { ActiveView } from './Sidebar';
+import type { ActiveView } from '../routes';
+import { LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL } from '../hooks/liveHazards';
 import { BannerMark, SkylineArt } from './brand/BrandArt';
 import { colors } from '../theme/tokens';
 import { OPERATOR } from '../constants/operator';
@@ -10,12 +11,12 @@ import { OPERATOR } from '../constants/operator';
 export interface HeaderProps {
   activeView?: ActiveView;
   wsConnected: boolean;
-  serialConnected?: boolean;
-  mqttConnected?: boolean;
-  selectedPort: string;
-  packetRate: number;
-  /** Alerts that are not resolved yet. The bell, KPI and sidebar all count these. */
+  /** PostgreSQL status from the backend; false means nothing is being stored */
+  databaseOk?: boolean | null;
+  /** Logged alerts that are not resolved yet. The bell, KPI and sidebar all count these. */
   openAlerts: PersistentAlert[];
+  /** Live hazards from the latest readings, counted the same way as the dashboard banner */
+  liveHazardCount?: number;
   /** Epoch seconds of the newest telemetry packet, if any arrived */
   lastUpdated?: number | null;
   /** True while at least one pole is reporting */
@@ -48,7 +49,9 @@ const formatUpdated = (epochSeconds: number): string => {
 export const Header: React.FC<HeaderProps> = ({
   activeView = 'dashboard',
   wsConnected,
+  databaseOk = null,
   openAlerts,
+  liveHazardCount = 0,
   lastUpdated = null,
   telemetryFlowing = false,
   onRefresh,
@@ -71,15 +74,26 @@ export const Header: React.FC<HeaderProps> = ({
       if (alertsRef.current && !alertsRef.current.contains(e.target as Node)) setDropdownOpen(false);
       if (userRef.current && !userRef.current.contains(e.target as Node)) setUserMenuOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setDropdownOpen(false);
+      setUserMenuOpen(false);
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const live = !wsConnected
-    ? { label: 'Backend Offline', dot: colors.critical, bg: '#ffe8ec', fg: '#9f1239' }
-    : telemetryFlowing
-      ? { label: 'Live System', dot: '#22c55e', bg: '#dcfce7', fg: '#166534' }
-      : { label: 'Awaiting Telemetry', dot: colors.warning, bg: '#fff5e0', fg: '#92400e' };
+    ? { label: 'Backend Offline', dot: colors.critical, bg: '#ffe8ec', fg: '#9f1239', title: 'The dashboard cannot reach the backend.' }
+    : databaseOk === false
+      ? { label: 'Database Offline', dot: colors.critical, bg: '#ffe8ec', fg: '#9f1239', title: 'PostgreSQL is not connected: readings are not stored and the alert log cannot be read.' }
+      : telemetryFlowing
+        ? { label: 'Live System', dot: '#22c55e', bg: '#dcfce7', fg: '#166534', title: undefined }
+        : { label: 'Awaiting Telemetry', dot: colors.warning, bg: '#fff5e0', fg: '#92400e', title: undefined };
 
   const handleRefresh = async () => {
     if (!onRefresh) return;
@@ -100,9 +114,10 @@ export const Header: React.FC<HeaderProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '18px', minWidth: 0 }}>
           <span
             role="status"
+            title={live.title}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '7px 16px', borderRadius: '9999px', backgroundColor: live.bg, color: live.fg, fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap' }}
           >
-            <span style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: live.dot, boxShadow: `0 0 0 3px ${live.dot}33` }} />
+            <span aria-hidden="true" style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: live.dot, boxShadow: `0 0 0 3px ${live.dot}33` }} />
             {live.label}
           </span>
           <span className="nk-topbar-meta" style={{ width: '1px', height: '22px', backgroundColor: colors.borderStrong }} />
@@ -138,9 +153,10 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               className="nk-icon-btn"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              title="Alerts"
-              aria-label={`Alerts (${openAlerts.length})`}
+              title={`${LOGGED_ALERTS_LABEL}: ${openAlerts.length}. ${LIVE_HAZARDS_LABEL}: ${liveHazardCount}`}
+              aria-label={`${LOGGED_ALERTS_LABEL} (${openAlerts.length})`}
               aria-expanded={dropdownOpen}
+              aria-haspopup="true"
               style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.textMuted, position: 'relative' }}
             >
               <Bell size={19} />
@@ -154,14 +170,24 @@ export const Header: React.FC<HeaderProps> = ({
         {dropdownOpen && (
           <div className="nk-card nk-alert-popover">
             <div className="nk-alert-popover__head">
-              <strong>Open alerts</strong>
-              <span className="nk-muted">{openAlerts.length}</span>
+              <strong>{LOGGED_ALERTS_LABEL}</strong>
+              <span className="nk-muted">{databaseOk === false ? 'unavailable' : openAlerts.length}</span>
             </div>
+            {liveHazardCount > 0 && (
+              <div className="nk-badge nk-badge--critical" style={{ alignSelf: 'flex-start' }}>
+                {LIVE_HAZARDS_LABEL}: {liveHazardCount}, see the dashboard
+              </div>
+            )}
 
-            {openAlerts.length === 0 ? (
+            {databaseOk === false ? (
               <div className="nk-alert-popover__empty">
-                <CheckCircle2 size={16} />
-                No open alerts
+                <AlertTriangle size={16} aria-hidden="true" />
+                Database offline: the alert log cannot be read
+              </div>
+            ) : openAlerts.length === 0 ? (
+              <div className="nk-alert-popover__empty">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                No open logged alerts
               </div>
             ) : (
               <ul>
@@ -209,6 +235,8 @@ export const Header: React.FC<HeaderProps> = ({
               className="nk-icon-btn"
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               aria-expanded={userMenuOpen}
+              aria-haspopup="true"
+              aria-label={`${OPERATOR.name} menu`}
               style={{ gap: '10px', padding: '4px 12px 4px 4px', borderRadius: '9999px', backgroundColor: '#ffffff', boxShadow: '0 2px 8px rgba(15,45,90,0.10)', color: colors.ink }}
             >
               <span style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: colors.primary, color: '#ffffff', fontSize: '14px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -220,7 +248,7 @@ export const Header: React.FC<HeaderProps> = ({
             {userMenuOpen && (
               <div className="nk-card" style={{ position: 'absolute', right: 0, top: 'calc(100% + 10px)', width: '200px', padding: '6px', zIndex: 100, boxShadow: '0 12px 32px rgba(15,45,90,0.14)' }}>
                 <div style={{ padding: '8px 10px', fontSize: '12px', color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>
-                  Signed in as operator
+                  No sign-in yet
                 </div>
                 {onNavigateSettings && (
                   <button

@@ -1,4 +1,5 @@
 import React from 'react';
+import { StatTile } from '../ui/primitives';
 import type { PoleId } from '../../types/telemetry';
 import { nodeLabel } from '../../state/nodes';
 
@@ -40,34 +41,11 @@ export const ReportExecutiveSummary: React.FC<ReportExecutiveSummaryProps> = ({
         </div>
       </div>
 
-      {/* Executive Summary Cards */}
+      {/* Executive summary: every figure is limited to the chosen window and node */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
-        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
-          <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Total Data Frames</span>
-          <div style={{ fontSize: '22px', fontWeight: '800', color: '#0f172a', marginTop: '4px' }}>
-            {totalSamples.toLocaleString()}
-          </div>
-        </div>
-
-        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
-          <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Critical Safety Alerts</span>
-          <div style={{ fontSize: '22px', fontWeight: '800', color: criticalCount > 0 ? '#dc2626' : '#059669', marginTop: '4px' }}>
-            {criticalCount}
-          </div>
-          <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
-            Voltage Surge & Collapse Events
-          </span>
-        </div>
-
-        <div style={{ padding: '16px', backgroundColor: '#f5f8fc', border: '1px solid #e6edf5', borderRadius: '8px' }}>
-          <span style={{ fontSize: '11px', fontWeight: '600', color: '#64748b' }}>Warning Advisories</span>
-          <div style={{ fontSize: '22px', fontWeight: '800', color: warningCount > 0 ? '#b45309' : '#059669', marginTop: '4px' }}>
-            {warningCount}
-          </div>
-          <span style={{ fontSize: '11px', color: '#64748b', marginTop: '4px', display: 'block' }}>
-            ML Anomaly &amp; Telemetry Notices
-          </span>
-        </div>
+        <StatTile label="Total data frames" value={totalSamples.toLocaleString()} tone="info" />
+        <StatTile label="Critical alerts in window" value={criticalCount} hint="Voltage and tilt events" tone={criticalCount > 0 ? 'critical' : 'normal'} />
+        <StatTile label="Warning alerts in window" value={warningCount} hint="Water, anomaly and telemetry notices" tone={warningCount > 0 ? 'warning' : 'normal'} />
       </div>
     </>
   );

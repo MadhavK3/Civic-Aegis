@@ -88,7 +88,10 @@ def test_buffer_flushes_when_full_and_on_the_worker_tick(db, monkeypatch):
 
         buffer._batch_buffer.append(reading())
         worker.cancel()
-        await worker
+        await asyncio.gather(worker, return_exceptions=True)
+        assert worker.cancelled()
+        # Shutdown flushes what is left once the worker has ended
+        await repo.flush_buffer_now()
         return full, ticked, len(await repo.get_recent_telemetry())
 
     assert db(body) == (2, 3, 4)
@@ -101,7 +104,7 @@ def test_a_bad_batch_is_logged_and_does_not_stop_ingestion(db, caplog):
         return await repo.get_recent_telemetry()
 
     assert [r["water_depth"] for r in db(body)] == [1.0]
-    assert "Failed to batch insert" in caplog.text
+    assert "rows PostgreSQL rejected" in caplog.text
 
 
 async def raise_alert(node=1, kind="voltage_surge", severity="critical", source="serial"):
@@ -265,7 +268,7 @@ def test_reconnecting_switches_pool_and_writes_the_env_file(db, tmp_path, monkey
     env = tmp_path / "backend" / ".env"
     env.parent.mkdir()
     env.write_text("DB_HOST=old\nKEEP=1\n", encoding="utf-8")
-    monkeypatch.setattr(connection, "__file__", str(tmp_path / "backend" / "app" / "db" / "connection.py"))
+    monkeypatch.setattr(connection, "ENV_PATH", env)
 
     async def body():
         return await repo.reconnect_db(
@@ -274,7 +277,7 @@ def test_reconnecting_switches_pool_and_writes_the_env_file(db, tmp_path, monkey
 
     assert db(body)["status"] == "success"
     written = env.read_text(encoding="utf-8")
-    assert f"DB_NAME={settings.DB_NAME}" in written and "KEEP=1" in written and "DB_HOST=old" not in written
+    assert f"DB_NAME='{settings.DB_NAME}'" in written and "KEEP=1" in written and "DB_HOST=old" not in written
 
 
 def test_a_new_site_is_empty_and_old_history_brings_back_its_boards(db):

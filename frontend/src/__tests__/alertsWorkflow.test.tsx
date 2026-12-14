@@ -57,8 +57,8 @@ describe('AlertsTable Assign -> Track -> Resolve workflow', () => {
       />
     );
 
-    expect(screen.getByText('UNRESOLVED')).toBeTruthy();
-    expect(screen.getByText('ASSIGNED')).toBeTruthy();
+    expect(screen.getByText('Unresolved')).toBeTruthy();
+    expect(screen.getByText('Assigned')).toBeTruthy();
     expect(screen.getByText('Assigned: Field Crew B')).toBeTruthy();
 
     const assignButtons = screen.getAllByText('Assign');

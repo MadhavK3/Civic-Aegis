@@ -1,60 +1,91 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import type { TelemetryPacket, PoleId } from '../../types/telemetry';
-import { API_BASE } from '../../constants/api';
-import { fromWire, isTelemetry, type WireTelemetry } from '../../utils/wire';
-import { isTilted } from '../../utils/tilt';
-import { nodeLabel, nodeNumber, useNodes } from '../../state/nodes';
-import { HistoryFilterBar } from '../history/HistoryFilterBar';
+import { apiJson } from '../../api/client';
+import { localInputToIso, rangeProblem, telemetryExportUrl, telemetryFilterQuery } from '../../api/telemetry';
+import { fromWire, isTelemetry } from '../../utils/wire';
+import { useNodes } from '../../state/nodes';
+import { HistoryFilterBar, type UprightFilter } from '../history/HistoryFilterBar';
 import { HistoryTable, type SortColumn, type SortDirection } from '../history/HistoryTable';
 import { HistoryPagination } from '../history/HistoryPagination';
 import { HistoryPacketModal } from '../history/HistoryPacketModal';
+import { Callout } from '../ui/primitives';
 
+/** Typing pauses this long before the server is asked again. */
+const SEARCH_DEBOUNCE_MS = 300;
+
+interface HistoryPage {
+  data?: unknown[];
+  total?: number;
+}
+
+/** Telemetry log. Search, sort, date range and paging all run in SQL on the server. */
 export const HistoryView: React.FC = () => {
   useNodes(); // rows are labelled by node number
   const [records, setRecords] = useState<TelemetryPacket[]>([]);
   const [totalCount, setTotalCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(20);
 
-  // Search & Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [debouncedQuery, setDebouncedQuery] = useState<string>('');
   const [poleFilter, setPoleFilter] = useState<PoleId | 'all'>('all');
-  const [uprightFilter, setUprightFilter] = useState<'all' | 'upright' | 'tilted'>('all');
+  const [uprightFilter, setUprightFilter] = useState<UprightFilter>('all');
+  const [startAt, setStartAt] = useState<string>('');
+  const [endAt, setEndAt] = useState<string>('');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState<boolean>(false);
   const [selectedPacketModal, setSelectedPacketModal] = useState<TelemetryPacket | null>(null);
 
-  // Sorting
   const [sortColumn, setSortColumn] = useState<SortColumn>('seq');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
+  const rangeError = rangeProblem(startAt, endAt);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(searchQuery.trim()), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Any change to what is asked for starts again from the first page
+  const filterKey = JSON.stringify([debouncedQuery, poleFilter, uprightFilter, startAt, endAt, sortColumn, sortDirection, pageSize]);
+  const [pagedKey, setPagedKey] = useState(filterKey);
+  if (pagedKey !== filterKey) {
+    setPagedKey(filterKey);
+    setCurrentPage(1);
+  }
+
+  const filter = {
+    poleId: poleFilter,
+    upright: uprightFilter,
+    q: debouncedQuery,
+    start: localInputToIso(startAt),
+    end: localInputToIso(endAt)
+  };
+
   const fetchHistory = useCallback(async () => {
+    if (rangeError) return;
     setIsLoading(true);
     try {
-      const offset = (currentPage - 1) * pageSize;
-      let url = `${API_BASE}/api/telemetry/history?limit=${pageSize}&offset=${offset}`;
-
-      if (poleFilter !== 'all') {
-        url += `&pole_id=${poleFilter}`;
-      }
-      if (uprightFilter === 'upright') {
-        url += `&is_upright=true`;
-      } else if (uprightFilter === 'tilted') {
-        url += `&is_upright=false`;
-      }
-
-      const res = await fetch(url);
-      const json = await res.json();
-      if (json && json.data && Array.isArray(json.data)) {
-        setRecords(json.data.filter(isTelemetry).map((doc: WireTelemetry) => ({ ...fromWire(doc), wire: doc })));
-        setTotalCount(json.total || 0);
-      }
+      const json = await apiJson<HistoryPage>('/api/telemetry/history', {
+        query: {
+          limit: pageSize,
+          offset: (currentPage - 1) * pageSize,
+          sort_by: sortColumn,
+          sort_dir: sortDirection,
+          ...telemetryFilterQuery({ poleId: poleFilter, upright: uprightFilter, q: debouncedQuery, start: localInputToIso(startAt), end: localInputToIso(endAt) })
+        }
+      });
+      const rows = Array.isArray(json.data) ? json.data.filter(isTelemetry) : [];
+      setRecords(rows.map((doc) => ({ ...fromWire(doc), wire: doc })));
+      setTotalCount(typeof json.total === 'number' ? json.total : rows.length);
+      setLoadError(null);
     } catch (err) {
-      console.error('Failed to fetch historical telemetry', err);
+      setLoadError(err instanceof Error ? err.message : 'The telemetry log could not be loaded.');
     } finally {
       setIsLoading(false);
     }
-  }, [currentPage, pageSize, poleFilter, uprightFilter]);
+  }, [currentPage, pageSize, poleFilter, uprightFilter, debouncedQuery, startAt, endAt, sortColumn, sortDirection, rangeError]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- shows the loading row while the page is fetched
@@ -70,102 +101,67 @@ export const HistoryView: React.FC = () => {
     }
   };
 
-  const filteredRecords = useMemo(() => {
-    if (!searchQuery.trim()) return records;
-    const q = searchQuery.toLowerCase().trim();
-
-    return records.filter((r) => {
-      if (`#${r.seq}`.includes(q) || String(r.seq).includes(q)) return true;
-      if (nodeLabel(r.pole_id).toLowerCase().includes(q) || String(nodeNumber(r.pole_id)) === q) return true;
-      const orientationStr = isTilted(r) ? 'tilted fallen' : 'upright';
-      if (orientationStr.includes(q)) return true;
-      if (r.voltage !== null && r.voltage !== undefined && `${r.voltage.toFixed(1)}v`.includes(q)) return true;
-      if (r.water_depth !== null && r.water_depth !== undefined && `${r.water_depth.toFixed(1)}cm`.includes(q)) return true;
-      if (r.power !== null && r.power !== undefined && `${r.power.toFixed(1)}w`.includes(q)) return true;
-      if (r.is_ml_anomaly && 'anomaly'.includes(q)) return true;
-      if (r.status && r.status.toLowerCase().includes(q)) return true;
-      return false;
-    });
-  }, [records, searchQuery]);
-
-  const sortedRecords = useMemo(() => {
-    const list = [...filteredRecords];
-    list.sort((a, b) => {
-      let valA: any = a[sortColumn] ?? (sortColumn === 'is_upright' ? (a.is_upright ? 1 : 0) : -9999);
-      let valB: any = b[sortColumn] ?? (sortColumn === 'is_upright' ? (b.is_upright ? 1 : 0) : -9999);
-      if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
-      return 0;
-    });
-    return list;
-  }, [filteredRecords, sortColumn, sortDirection]);
+  const handleExport = () => {
+    window.open(telemetryExportUrl(filter), '_blank', 'noopener');
+  };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
+  const pagination = (variant: 'top' | 'bottom') => (
+    <HistoryPagination
+      currentPage={currentPage}
+      totalPages={totalPages}
+      totalCount={totalCount}
+      pageSize={pageSize}
+      onPageChange={setCurrentPage}
+      onPageSizeChange={setPageSize}
+      isLoading={isLoading}
+      variant={variant}
+    />
+  );
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="nk-stack" style={{ gap: '16px' }}>
       <HistoryFilterBar
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         poleFilter={poleFilter}
-        setPoleFilter={(id) => { setPoleFilter(id); setCurrentPage(1); }}
+        setPoleFilter={setPoleFilter}
         uprightFilter={uprightFilter}
-        setUprightFilter={(val) => { setUprightFilter(val); setCurrentPage(1); }}
+        setUprightFilter={setUprightFilter}
+        startAt={startAt}
+        endAt={endAt}
+        setStartAt={setStartAt}
+        setEndAt={setEndAt}
+        rangeError={rangeError}
         isFilterDropdownOpen={isFilterDropdownOpen}
         setIsFilterDropdownOpen={setIsFilterDropdownOpen}
         onRefresh={fetchHistory}
+        onExport={handleExport}
         isLoading={isLoading}
       />
 
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          border: '1px solid #e6edf5',
-          borderRadius: '14px',
-          boxShadow: '0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04)',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Top Visible Page Control */}
-        <HistoryPagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalCount={totalCount}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
-          isLoading={isLoading}
-          variant="top"
-        />
+      {loadError && (
+        <Callout tone="warning" role="alert">
+          {loadError}
+        </Callout>
+      )}
 
-        {/* Historical Telemetry Data Table */}
+      <div className="nk-card" style={{ overflow: 'hidden' }}>
+        {pagination('top')}
         <HistoryTable
-          records={sortedRecords}
+          records={records}
           isLoading={isLoading}
-          searchQuery={searchQuery}
+          searchQuery={debouncedQuery}
           sortColumn={sortColumn}
           sortDirection={sortDirection}
           onSort={handleSort}
           onInspect={setSelectedPacketModal}
         />
-
-        {/* Bottom Visible Page Control */}
-        <HistoryPagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalCount={totalCount}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => { setPageSize(size); setCurrentPage(1); }}
-          isLoading={isLoading}
-          variant="bottom"
-        />
+        {pagination('bottom')}
       </div>
 
-      <HistoryPacketModal
-        packet={selectedPacketModal}
-        onClose={() => setSelectedPacketModal(null)}
-      />
+      <HistoryPacketModal packet={selectedPacketModal} onClose={() => setSelectedPacketModal(null)} />
     </div>
   );
 };

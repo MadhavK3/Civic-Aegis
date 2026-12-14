@@ -3,7 +3,7 @@ import { ArrowLeft, Download, Plus, Upload, Cpu, Layers } from 'lucide-react';
 import type { PoleId, PortInfo, TelemetryPacket } from '../../types/telemetry';
 import { changeLayout, getLayout, nodeTitle, roleLabel, useLayout } from '../../state/nodes';
 import { MAX_RANGE_M, meshRoutes, useGeoNodes } from '../../constants/mapConfig';
-import { API_BASE } from '../../constants/api';
+import { apiFetch } from '../../api/client';
 import { LeafletPoleMap, type PoleMapStatus } from '../map/LeafletPoleMap';
 import { Card } from '../ui/primitives';
 import { NodeForm } from '../setup/NodeForm';
@@ -41,7 +41,7 @@ export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBa
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/ports`);
+        const res = await apiFetch(`/api/ports`);
         const json = await res.json();
         if (!cancelled && Array.isArray(json.ports)) setPorts(json.ports.map((p: PortInfo) => p.device));
       } catch {

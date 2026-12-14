@@ -63,17 +63,17 @@ export const ReportNodeStatsTable: React.FC<ReportNodeStatsTableProps> = ({
                   <td style={{ padding: '12px' }}>
                     {pData?.voltage.min !== null && pData?.voltage.min !== undefined
                       ? `${pData.voltage.min.toFixed(1)} / ${pData.voltage.avg?.toFixed(1)} / ${pData.voltage.max?.toFixed(1)} V`
-                      : <span style={{ color: '#94a3b8' }}>No data</span>}
+                      : <span style={{ color: '#64748b' }}>No data</span>}
                   </td>
                   <td style={{ padding: '12px' }}>
                     {pData?.water_depth.min !== null && pData?.water_depth.min !== undefined
                       ? `${pData.water_depth.min.toFixed(1)} / ${pData.water_depth.avg?.toFixed(1)} / ${pData.water_depth.max?.toFixed(1)} cm`
-                      : <span style={{ color: '#94a3b8' }}>No data</span>}
+                      : <span style={{ color: '#64748b' }}>No data</span>}
                   </td>
                   <td style={{ padding: '12px' }}>
                     {pData?.power.avg !== null && pData?.power.avg !== undefined
                       ? `${pData.power.avg.toFixed(1)} W / ${pData.power.max?.toFixed(1)} W`
-                      : <span style={{ color: '#94a3b8' }}>No data</span>}
+                      : <span style={{ color: '#64748b' }}>No data</span>}
                   </td>
                   <td style={{ padding: '12px', fontWeight: '600', color: pData?.tilt_incidents ? '#dc2626' : '#059669' }}>
                     {pData?.tilt_incidents || 0}

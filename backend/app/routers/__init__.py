@@ -7,6 +7,8 @@ from .alerts import create_alerts_router
 from .ai_assistant import create_ai_assistant_router
 from .forecast import create_forecast_router
 from .nodes import create_nodes_router
+from .users import create_users_router
+from .call_contacts import create_call_contacts_router
 
 __all__ = [
     "create_ports_router",
@@ -18,4 +20,6 @@ __all__ = [
     "create_ai_assistant_router",
     "create_forecast_router",
     "create_nodes_router",
+    "create_users_router",
+    "create_call_contacts_router",
 ]

@@ -35,6 +35,15 @@ def isolated_stream_selection(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def isolated_runtime_settings(tmp_path, monkeypatch):
+    """MQTT and Ollama settings saved by a test go to a throwaway file, never the operator's."""
+    from app.core.runtime_settings import runtime_settings
+
+    monkeypatch.setattr(runtime_settings, "path", tmp_path / "runtime_settings.json")
+    yield runtime_settings
+
+
+@pytest.fixture(autouse=True)
 def fresh_layout():
     """Every test starts from a placed three-board layout with nothing bound."""
     node_registry.load(three_boards(), [])

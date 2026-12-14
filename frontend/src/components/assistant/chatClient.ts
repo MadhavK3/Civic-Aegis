@@ -1,5 +1,5 @@
 /** Talks to the assistant endpoint, which answers as newline delimited JSON events. */
-import { API_BASE } from '../../constants/api';
+import { apiFetch } from '../../api/client';
 
 export interface ProposedAction {
   id: string;
@@ -33,7 +33,7 @@ export interface ChatRequestBody {
 }
 
 export async function streamChat(body: ChatRequestBody, onEvent: (event: ChatEvent) => void, signal: AbortSignal) {
-  const res = await fetch(`${API_BASE}/api/ai/chat`, {
+  const res = await apiFetch(`/api/ai/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -62,7 +62,7 @@ export async function streamChat(body: ChatRequestBody, onEvent: (event: ChatEve
 export async function runAction(action: ProposedAction): Promise<boolean> {
   if (!action.path.startsWith('/api/')) return false;
   try {
-    const res = await fetch(`${API_BASE}${action.path}`, {
+    const res = await apiFetch(`${action.path}`, {
       method: action.method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(action.body)

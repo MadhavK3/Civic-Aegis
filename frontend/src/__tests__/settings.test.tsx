@@ -43,7 +43,7 @@ describe('Settings', () => {
     mode = 'serial';
     fireEvent.click(screen.getByRole('button', { name: /Gateway Serial/ }));
     await waitFor(() => expect(posts(fetchMock, '/api/stream')).toHaveLength(1));
-    expect(onConfigUpdate).toHaveBeenCalledWith('COM7');
+    expect(onConfigUpdate).toHaveBeenCalledWith('COM7', 115200);
     fireEvent.click(await screen.findByRole('button', { name: /Rescan Ports/ }));
     expect(onScanPorts).toHaveBeenCalled();
     for (const select of screen.getAllByRole('combobox')) {
@@ -75,7 +75,7 @@ describe('Settings', () => {
     fireEvent.change(limit, { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('All nodes warning limit (cm)'), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save warning limits' }));
-    expect(await screen.findByText(/successfully preserved/)).toBeTruthy();
+    expect(await screen.findByText('Warning limits saved.')).toBeTruthy();
     expect(JSON.parse(String(posts(fetchMock, '/api/forecast/thresholds')[0][1]!.body))).toEqual({ pole_id: null, warning_threshold_cm: 20 });
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Ollama Configuration' }));
@@ -107,5 +107,53 @@ describe('Settings', () => {
     const form = screen.getByRole('button', { name: /Save & Reconnect DB/ }).closest('form')!;
     fireEvent.submit(form);
     expect(await screen.findByText('Refused by server')).toBeTruthy();
+  });
+
+  it('sends the chosen baud rate to the open port', async () => {
+    stubFetch({ ...routes(), '/api/ports': { baudrate: 57600, ports: [] } });
+    const onConfigUpdate = vi.fn();
+    view({ selectedPort: 'COM7', onConfigUpdate });
+    const baud = await screen.findByLabelText('Baud rate');
+    await waitFor(() => expect((baud as HTMLSelectElement).value).toBe('57600'));
+    fireEvent.change(baud, { target: { value: '9600' } });
+    expect(onConfigUpdate).toHaveBeenLastCalledWith('COM7', 9600);
+    fireEvent.change(screen.getByLabelText('Serial port'), { target: { value: 'COM7' } });
+    expect(onConfigUpdate).toHaveBeenLastCalledWith('COM7', 9600);
+  });
+
+  it('leaves the database password out unless one was typed', async () => {
+    const fetchMock = stubFetch(routes());
+    view();
+    fireEvent.change(await screen.findByDisplayValue('db.local'), { target: { value: 'db2' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save & Reconnect DB/ }));
+    await screen.findByText(/applied & verified/);
+    const body = JSON.parse(String(posts(fetchMock, '/api/telemetry/db-config')[0][1]!.body));
+    expect(body).toEqual({ host: 'db2', port: 5432, user: 'svc', database: 'iot' });
+    expect('password' in body).toBe(false);
+  });
+
+  it('rejects a bad warning limit in the form and keeps what was typed', async () => {
+    const fetchMock = stubFetch(routes());
+    view();
+    const limit = await screen.findByDisplayValue('10');
+    fireEvent.change(limit, { target: { value: '-3' } });
+    expect(screen.getByDisplayValue('-3')).toBeTruthy();
+    expect(limit.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Save warning limits' })).toHaveProperty('disabled', true);
+    fireEvent.change(limit, { target: { value: 'abc' } });
+    expect(screen.getByDisplayValue('abc')).toBeTruthy();
+    expect(posts(fetchMock, '/api/forecast/thresholds')).toHaveLength(0);
+  });
+
+  it('shows the server reason when a warning limit is refused', async () => {
+    stubFetch({ ...routes(), '/api/forecast/thresholds': (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Response(JSON.stringify({ detail: 'Threshold must be below the sensor range' }), { status: 422 })
+        : { pole_thresholds_cm: { '2': 10 } } });
+    view();
+    await screen.findByDisplayValue('10');
+    fireEvent.click(screen.getByRole('button', { name: 'Save warning limits' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Threshold must be below the sensor range');
+    expect(screen.queryByText('Warning limits saved.')).toBeNull();
   });
 });

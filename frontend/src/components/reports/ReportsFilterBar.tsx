@@ -3,9 +3,11 @@ import { Filter, RefreshCw, Download, FileText, Printer } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
 import { PoleSelectDropdown } from '../PoleSelectDropdown';
 
+export type ReportWindow = '1h' | '6h' | '24h' | '7d';
+
 interface ReportsFilterBarProps {
-  timeWindow: '1h' | '6h' | '24h' | '7d';
-  onTimeWindowChange: (w: '1h' | '6h' | '24h' | '7d') => void;
+  timeWindow: ReportWindow;
+  onTimeWindowChange: (w: ReportWindow) => void;
   selectedPole: PoleId | 'all';
   onSelectedPoleChange: (p: PoleId | 'all') => void;
   isFilterOpen: boolean;
@@ -151,7 +153,7 @@ export const ReportsFilterBar: React.FC<ReportsFilterBarProps> = ({
                 </label>
                 <select
                   value={timeWindow}
-                  onChange={(e) => onTimeWindowChange(e.target.value as any)}
+                  onChange={(e) => onTimeWindowChange(e.target.value as ReportWindow)}
                   style={{
                     padding: '7px 10px',
                     borderRadius: '8px',

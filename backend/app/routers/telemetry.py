@@ -1,11 +1,12 @@
 """
 API Router for PostgreSQL Telemetry Queries, CSV Exports, and Database Configuration.
 """
+import datetime
 import time
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import StreamingResponse
 from app.core.config import settings
 from app.db import (
     get_recent_telemetry,
@@ -16,12 +17,78 @@ from app.db import (
     get_telemetry_history,
     get_telemetry_stats,
     get_telemetry_series,
+    iter_telemetry_history,
 )
 from app.connection_manager import ws_manager
 from app.core.wire import iso_utc, to_wire
 from app.db.nodes_repo import load_layout
 from app.nodes import node_registry
 from app.protocols.stream_source import stream_selector
+
+
+MAX_RECENT_ROWS = 5000
+MAX_PAGE_ROWS = 1000
+
+CSV_COLUMNS = [
+    "recorded_at", "node_id", "network", "sequence", "tilted", "tilt_angle_deg",
+    "voltage_v", "current_a", "power_w", "water_depth_cm", "anomaly_score", "is_anomaly",
+]
+
+
+def epoch(moment: Optional[datetime.datetime]) -> Optional[float]:
+    """ISO 8601 query values; one without a zone is taken as UTC."""
+    if moment is None:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment.timestamp()
+
+
+def _later(a: Optional[float], b: Optional[float]) -> Optional[float]:
+    return b if a is None else a if b is None else max(a, b)
+
+
+def _earlier(a: Optional[float], b: Optional[float]) -> Optional[float]:
+    return b if a is None else a if b is None else min(a, b)
+
+
+def _csv_cell(value) -> str:
+    if value is None:
+        return ""
+    text = str(value)
+    # Quote anything a spreadsheet would split, and neutralise formula injection
+    if text[:1] in ("=", "+", "-", "@") and not _is_number(text):
+        text = "'" + text
+    if any(ch in text for ch in ',"\r\n'):
+        text = '"' + text.replace('"', '""') + '"'
+    return text
+
+
+def _is_number(text: str) -> bool:
+    try:
+        float(text)
+        return True
+    except ValueError:
+        return False
+
+
+def _csv_line(r) -> str:
+    node = node_registry.get(r.get("pole_id"))
+    upright = r.get("is_upright")
+    return ",".join(_csv_cell(v) for v in (
+        iso_utc(float(r.get("timestamp") or 0.0)),
+        node.number if node else r.get("pole_id"),
+        node.network if node else None,
+        r.get("seq"),
+        None if upright is None else not upright,
+        r.get("tilt_angle"),
+        r.get("voltage"),
+        r.get("current_a"),
+        r.get("power"),
+        r.get("water_depth"),
+        r.get("anomaly_score"),
+        r.get("is_ml_anomaly"),
+    )) + "\n"
 
 
 def _as_documents(rows):
@@ -78,7 +145,7 @@ def create_telemetry_router(serial_mgr):
 
     @router.get("/recent")
     async def get_recent(
-        limit: int = 200,
+        limit: int = Query(200, ge=1, le=MAX_RECENT_ROWS),
         pole_id: Optional[int] = None,
         since_timestamp: Optional[float] = None
     ):
@@ -102,23 +169,34 @@ def create_telemetry_router(serial_mgr):
 
     @router.get("/history")
     async def get_history(
-        limit: int = 50,
-        offset: int = 0,
+        limit: int = Query(50, ge=1, le=MAX_PAGE_ROWS),
+        offset: int = Query(0, ge=0),
         pole_id: Optional[int] = None,
         since_timestamp: Optional[float] = None,
         until_timestamp: Optional[float] = None,
-        is_upright: Optional[bool] = None
+        is_upright: Optional[bool] = None,
+        q: Optional[str] = Query(None, max_length=100, description="Node name or number, source, status or sequence"),
+        sort_by: str = Query("timestamp", description="timestamp, node, voltage, current_a, water_depth, ..."),
+        sort_dir: Literal["asc", "desc"] = "desc",
+        start: Optional[datetime.datetime] = None,
+        end: Optional[datetime.datetime] = None,
     ):
-        """Returns paginated historical records from PostgreSQL with total count."""
-        page = await get_telemetry_history(
-            limit=limit,
-            offset=offset,
-            pole_id=pole_id,
-            since_timestamp=since_timestamp,
-            until_timestamp=until_timestamp,
-            is_upright=is_upright,
-            stream=stream_selector.active,
-        )
+        """One page of history and the total, searched, filtered and sorted in the database."""
+        try:
+            page = await get_telemetry_history(
+                limit=limit,
+                offset=offset,
+                pole_id=pole_id,
+                since_timestamp=_later(since_timestamp, epoch(start)),
+                until_timestamp=_earlier(until_timestamp, epoch(end)),
+                is_upright=is_upright,
+                stream=stream_selector.active,
+                q=q,
+                sort_by=sort_by,
+                sort_dir=sort_dir,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
         return {**page, "data": _as_documents(page["data"])}
 
     @router.get("/stats")
@@ -139,44 +217,51 @@ def create_telemetry_router(serial_mgr):
     async def export_telemetry_csv(
         pole_id: Optional[int] = None,
         since_timestamp: Optional[float] = None,
-        limit: int = 1000
+        until_timestamp: Optional[float] = None,
+        is_upright: Optional[bool] = None,
+        q: Optional[str] = Query(None, max_length=100),
+        sort_by: str = "timestamp",
+        sort_dir: Literal["asc", "desc"] = "desc",
+        start: Optional[datetime.datetime] = None,
+        end: Optional[datetime.datetime] = None,
+        limit: Optional[int] = Query(None, ge=1, description="Leave out for every matching row"),
     ):
-        """Generates downloadable CSV export of telemetry records."""
-        records = await get_recent_telemetry(
-            limit=limit, pole_id=pole_id, since_timestamp=since_timestamp, stream=stream_selector.active
+        """Streams every matching row as CSV, with the same filters as the history."""
+        filters = dict(
+            pole_id=pole_id,
+            since_timestamp=_later(since_timestamp, epoch(start)),
+            until_timestamp=_earlier(until_timestamp, epoch(end)),
+            is_upright=is_upright,
+            stream=stream_selector.active,
+            q=q,
+            sort_by=sort_by,
+            sort_dir=sort_dir,
+            limit=limit,
         )
+        rows = iter_telemetry_history(**filters)
+        try:
+            # Starts the query now, so a bad sort column is a 400 and not a broken download
+            first = await anext(rows, None)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
-        columns = [
-            "recorded_at", "node_id", "network", "sequence", "tilted", "tilt_angle_deg",
-            "voltage_v", "current_a", "power_w", "water_depth_cm", "anomaly_score", "is_anomaly",
-        ]
+        async def body():
+            try:
+                yield ",".join(CSV_COLUMNS) + "\n"
+                if first is None:
+                    return
+                yield _csv_line(first)
+                async for row in rows:
+                    yield _csv_line(row)
+            finally:
+                # A download cancelled half-way must hand its connection back to the pool
+                await rows.aclose()
 
-        def cell(value):
-            return "" if value is None else str(value)
-
-        lines = [",".join(columns)]
-        for r in records:
-            node = node_registry.get(r.get("pole_id"))
-            upright = r.get("is_upright")
-            lines.append(",".join(cell(v) for v in (
-                iso_utc(float(r.get("timestamp") or 0.0)),
-                node.number if node else r.get("pole_id"),
-                node.network if node else None,
-                r.get("seq"),
-                None if upright is None else not upright,
-                r.get("tilt_angle"),
-                r.get("voltage"),
-                r.get("current_a"),
-                r.get("power"),
-                r.get("water_depth"),
-                r.get("anomaly_score"),
-                r.get("is_ml_anomaly"),
-            )))
-
-        return PlainTextResponse(
-            content="\n".join(lines),
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        return StreamingResponse(
+            body(),
             media_type="text/csv",
-            headers={"Content-Disposition": "attachment; filename=telemetry_export.csv"},
+            headers={"Content-Disposition": f"attachment; filename=telemetry_export_{stamp}.csv"},
         )
 
     return router

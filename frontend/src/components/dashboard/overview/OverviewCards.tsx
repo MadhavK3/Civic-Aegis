@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Info, ArrowRight, Waves, X, Clock, TrendingUp, BarChart3, HeartPulse, Cpu, Database, Radio, BellOff } from 'lucide-react';
-import { API_BASE } from '../../../constants/api';
+import { apiFetch } from '../../../api/client';
 import type { PersistentAlert } from '../../../types/telemetry';
 import { Card, SignalBars, EmptyState } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
@@ -20,7 +20,7 @@ const formatTime = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 };
 
-export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: () => void }> = ({ alerts, onViewAll }) => {
+export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: () => void; databaseOk?: boolean | null }> = ({ alerts, onViewAll, databaseOk = true }) => {
   useNodes(); // labels follow renumbering
   const recent = alerts
     .filter((a) => a.status !== 'RESOLVED')
@@ -37,7 +37,11 @@ export const RecentAlertsCard: React.FC<{ alerts: PersistentAlert[]; onViewAll: 
       padding="18px 18px 14px"
     >
       {recent.length === 0 ? (
-        <EmptyState icon={<BellOff size={20} />} title="No alerts recorded" detail="Hazard alerts appear here when the backend raises them." minHeight={120} />
+        databaseOk === false ? (
+          <EmptyState icon={<BellOff size={20} />} title="Alert log unavailable" detail="The database is offline, so logged alerts cannot be read. Live hazards above still come from the sensors." minHeight={120} />
+        ) : (
+          <EmptyState icon={<BellOff size={20} />} title="No alerts recorded" detail="Hazard alerts appear here when the backend raises them." minHeight={120} />
+        )
       ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
           {recent.map((a, idx) => {
@@ -131,7 +135,7 @@ export const AnalyticsOverviewCard: React.FC = () => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/forecast/evaluation?threshold_cm=10`);
+        const res = await apiFetch(`/api/forecast/evaluation?threshold_cm=10`);
         const json = await res.json();
         if (cancelled) return;
         if (res.ok) setEvaluation(json);
