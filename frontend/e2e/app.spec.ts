@@ -97,7 +97,7 @@ test('a new site is sized and placed on the map by hand', async ({ page, context
 
 /** Every page by its own address. The fixture above fails the run on any console or page error. */
 const PAGES: { path: string; ready: (page: Page) => ReturnType<Page['getByRole']> }[] = [
-  { path: '/', ready: (page) => page.getByRole('heading', { level: 1, name: 'CIVIC-AEGIS Dashboard' }) },
+  { path: '/', ready: (page) => page.getByRole('heading', { level: 1, name: 'Dashboard' }) },
   { path: '/fleet', ready: (page) => page.getByRole('heading', { level: 1, name: 'Fleet Nodes' }) },
   { path: '/map', ready: (page) => page.getByRole('button', { name: 'Back to Dashboard' }) },
   { path: '/compare', ready: (page) => page.getByRole('heading', { level: 1, name: 'Node Comparison' }) },
