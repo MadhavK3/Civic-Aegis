@@ -111,9 +111,9 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="nk-topbar">
       <SkylineArt />
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', position: 'relative', zIndex: 1, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', position: 'relative', zIndex: 1, minWidth: 0, flex: '1 1 auto', marginRight: '12px' }}>
         <BannerMark size={52} />
-        <h1>{title}</h1>
+        <h1 style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</h1>
       </div>
 
       <div className="nk-topbar__actions" style={{ position: 'relative', zIndex: 1 }}>
