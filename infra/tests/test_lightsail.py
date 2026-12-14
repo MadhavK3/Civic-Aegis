@@ -42,7 +42,7 @@ def test_people_register_themselves_and_the_backend_holds_no_secret():
     template = _synth_template("accounts")
     template.has_resource_properties("AWS::Cognito::UserPool", {
         "AdminCreateUserConfig": {"AllowAdminCreateUserOnly": False},
-        "AutoVerifiedAttributes": ["email"], "UsernameAttributes": ["email"],
+        "AutoVerifiedAttributes": ["email", "phone_number"], "UsernameAttributes": ["email", "phone_number"],
     })
     template.has_resource_properties("AWS::Cognito::UserPoolClient", {
         "GenerateSecret": False, "ExplicitAuthFlows": ["ALLOW_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"],
