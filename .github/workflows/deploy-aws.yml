@@ -53,10 +53,10 @@ jobs:
       - name: Build backend Lambda packages
         working-directory: backend
         run: |
-          mkdir -p lambdas/call_dispatcher lambdas/call_events lambdas/ingest_worker
-          cp -r app lambdas/ingest_worker/ || true
-          cp -r app lambdas/call_dispatcher/ || true
-          cp -r app lambdas/call_events/ || true
+          for d in call_dispatcher call_events auth_define_challenge auth_create_challenge auth_verify_challenge ingest_worker; do
+            mkdir -p "lambdas/$d"
+            cp -r app "lambdas/$d/" || true
+          done
 
       - name: CDK deploy all stacks
         working-directory: infra
