@@ -38,6 +38,7 @@ describe('Site Setup', () => {
     setLayout({ nodes: [], networks: [] });
     render(<SiteSetupView onBack={() => {}} latestByNode={{}} />);
     expect(screen.getByLabelText('Devices to add')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('Add nodes to begin.');
   });
 
   it('selects a node as soon as it is added', async () => {
@@ -51,6 +52,7 @@ describe('Site Setup', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add node' }));
     // The newest node, not the first one still waiting for a position
     await waitFor(() => expect(screen.getByRole('form', { name: 'Edit node 6' })).toBeTruthy());
+    expect(screen.getByRole('status').textContent).toContain('place node 6');
   });
 
   it('edits, unplaces and deletes a node', async () => {
@@ -97,8 +99,20 @@ describe('Site Setup', () => {
     layout.nodes.push(makeNode(4, { lat: null, lng: null, placed: false }));
     setLayout(layout);
     const { container } = render(<SiteSetupView onBack={() => {}} latestByNode={{}} />);
+    expect((screen.getByRole('status')).textContent).toContain('Click the map to place node 4. 1 left to place.');
     fireEvent.click(container.querySelector('.leaflet-container')!, { clientX: 10, clientY: 10 });
     await waitFor(() => expect(sent(fetchMock, '/api/nodes/4')[0]?.body).toHaveProperty('lat'));
+  });
+
+  it('jumps to typed coordinates', () => {
+    render(<SiteSetupView onBack={() => {}} latestByNode={{}} />);
+    const input = screen.getByLabelText('Go to latitude, longitude');
+    fireEvent.change(input, { target: { value: 'nowhere' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect((screen.getByRole('alert')).textContent).toContain('latitude, longitude');
+    fireEvent.change(input, { target: { value: '18.5, 73.8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('links a detected board to the chosen marker', async () => {

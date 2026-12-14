@@ -16,6 +16,11 @@ interface SiteSetupViewProps {
   notice?: React.ReactNode;
 }
 
+const parseCentre = (text: string): [number, number] | null => {
+  const [lat, lng] = text.split(',').map((part) => Number(part.trim()));
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;
+};
+
 export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBack, notice }) => {
   const { nodes, networks } = useLayout();
   const placed = useGeoNodes();
@@ -24,6 +29,8 @@ export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBa
   const [target, setTarget] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [centre, setCentre] = useState<[number, number] | null>(null);
+  const [centreText, setCentreText] = useState('');
   const [ports, setPorts] = useState<string[]>([]);
   const [bulkChoice, setBulkChoice] = useState<boolean | null>(null);
   const [showDetails, setShowDetails] = useState(false);
@@ -126,6 +133,17 @@ export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBa
     }
   };
 
+  const goTo = (event: React.FormEvent) => {
+    event.preventDefault();
+    const next = parseCentre(centreText);
+    if (next) {
+      setCentre(next);
+      setError(null);
+    } else {
+      setError('Enter the position as latitude, longitude. For example 45.0, 90.0');
+    }
+  };
+
   const listed = nodes.filter((n) => `${nodeTitle(n)} ${roleLabel(n)}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
@@ -183,6 +201,19 @@ export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBa
 
       <div className="nk-fullmap__body nk-fullmap__body--setup">
         <section className="nk-card nk-setup-map" aria-label="Placement map">
+          <div className="nk-setup-map__bar">
+            <span role="status">
+              {!selected
+                ? 'Add nodes to begin.'
+                : selected.placed
+                  ? `Drag node ${selected.number} to move it.`
+                  : `Click the map to place node ${selected.number}. ${unplaced.length} left to place.`}
+            </span>
+            <form className="nk-toolbar-group" onSubmit={goTo}>
+              <input className="nk-input" aria-label="Go to latitude, longitude" placeholder="Latitude, longitude" value={centreText} onChange={(e) => setCentreText(e.target.value)} />
+              <button type="submit" className="nk-btn-secondary">Go</button>
+            </form>
+          </div>
           <div className="nk-setup-map__body">
             <LeafletPoleMap
               poles={placed}
@@ -195,6 +226,7 @@ export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBa
               onPlace={place}
               onMove={move}
               autoFit={false}
+              centre={centre}
             />
           </div>
         </section>
