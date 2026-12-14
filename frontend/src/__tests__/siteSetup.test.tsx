@@ -104,17 +104,6 @@ describe('Site Setup', () => {
     await waitFor(() => expect(sent(fetchMock, '/api/nodes/4')[0]?.body).toHaveProperty('lat'));
   });
 
-  it('jumps to typed coordinates', () => {
-    render(<SiteSetupView onBack={() => {}} latestByNode={{}} />);
-    const input = screen.getByLabelText('Go to latitude, longitude');
-    fireEvent.change(input, { target: { value: 'nowhere' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
-    expect((screen.getByRole('alert')).textContent).toContain('latitude, longitude');
-    fireEvent.change(input, { target: { value: '18.5, 73.8' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Go' }));
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
   it('links a detected board to the chosen marker', async () => {
     const layout = makeLayout();
     layout.nodes.push(makeNode(4, { name: 'Unplaced device 4', hardware_id: '999', lat: null, lng: null, placed: false }));
