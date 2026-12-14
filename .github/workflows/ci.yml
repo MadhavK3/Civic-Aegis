@@ -154,3 +154,87 @@ jobs:
           for sketch in firmware/*/; do
             arduino-cli compile --fqbn esp32:esp32:esp32 "$sketch"
           done
+
+  aws-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'infra/requirements*.txt'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Config and deployment verifier unit tests
+        run: python -m pytest -q tests/test_config.py tests/test_verify_deployed.py
+
+  aws-stacks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'infra/requirements*.txt'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: CDK stack assertions and security invariants
+        run: python -m pytest -q --ignore=tests/test_config.py --ignore=tests/test_verify_deployed.py --ignore=tests/test_synth_cli.py
+
+  aws-synth:
+    runs-on: ubuntu-latest
+    needs: [aws-unit, aws-stacks]
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'infra/requirements*.txt'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'infra/package-lock.json'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          npm ci
+
+      - name: CDK CLI synth for lean and prod profiles
+        run: python -m pytest -q tests/test_synth_cli.py
