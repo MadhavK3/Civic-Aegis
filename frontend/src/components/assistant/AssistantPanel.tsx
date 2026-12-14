@@ -46,6 +46,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose, page, n
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // While an emergency dialog is open, Escape belongs to it (acknowledge), not to the panel
+      if (e.key === 'Escape' && !document.querySelector('[role="alertdialog"]')) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       try {

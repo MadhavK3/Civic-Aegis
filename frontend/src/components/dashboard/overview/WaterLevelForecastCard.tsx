@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { LineChart as LineIcon, Droplets } from 'lucide-react';
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceDot } from 'recharts';
 import type { PoleId, TelemetryPacket, WebSocketFloodForecast } from '../../../types/telemetry';
-import { Card, SegmentedControl, EmptyState } from '../../ui/primitives';
+import { Badge, Card, SegmentedControl, EmptyState } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
 import { hasDepthSensor } from '../../../hooks/useNirikshaStatus';
 import { nodeLabel, useNodes } from '../../../state/nodes';
@@ -87,7 +87,10 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
       icon={<LineIcon size={20} />}
       action={<SegmentedControl<Range> ariaLabel="History range" value={range} onChange={setRange} options={[{ value: '1h', label: '1h' }, { value: '6h', label: '6h' }, { value: '24h', label: '24h' }]} />}
     >
-      <div style={{ fontSize: '12px', color: colors.textMuted, marginTop: '-8px', marginBottom: '6px' }}>{nodeLabel(poleId)}: observed average, then FloodCast forecast</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: colors.textMuted, marginTop: '-8px', marginBottom: '6px' }}>
+        <span>{nodeLabel(poleId)}: observed average, then FloodCast forecast</span>
+        <Badge tone="warning" title="FloodCast misses many crossings and raises many false warnings. Do not rely on it alone.">Experimental</Badge>
+      </div>
       {!hasSensor ? (
         <EmptyState icon={<Droplets size={20} />} title={`${nodeLabel(poleId)} has no water-depth sensor`} detail={depthNodes.length ? `Pick a node with one: ${depthNodes.map((n) => n.number).join(', ')}.` : 'No node has a water-depth sensor yet.'} minHeight={200} />
       ) : data.length === 0 ? (

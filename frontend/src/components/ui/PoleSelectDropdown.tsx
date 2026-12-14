@@ -46,6 +46,7 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Close when clicked outside
   useEffect(() => {
@@ -54,8 +55,17 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
         setIsOpen(false);
       }
     };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   // Auto-focus search input on dropdown open
@@ -88,6 +98,9 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
       {/* Selector Trigger Button */}
       <button
         type="button"
+        ref={triggerRef}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         style={{
           width: '100%',
@@ -112,9 +125,9 @@ export const PoleSelectDropdown = <T extends PoleId | 'all' = PoleId>({
           {isAllSelected ? (
             <Layers style={{ width: '14px', height: '14px', color: accentColor, flexShrink: 0 }} />
           ) : selectedState?.isDown ? (
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#dc2626', flexShrink: 0 }} />
+            <span title="Down" aria-label="Down" role="img" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#dc2626', flexShrink: 0 }} />
           ) : selectedState?.isOffline ? (
-            <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#d97706', flexShrink: 0 }} />
+            <span title="Offline" aria-label="Offline" role="img" style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#d97706', flexShrink: 0 }} />
           ) : (
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10b981', flexShrink: 0 }} />
           )}
