@@ -9,5 +9,5 @@ from aegis_infra.stacks.lightsail import LightsailAegisStack
 
 
 def build(app: cdk.App, cfg: AegisConfig) -> LightsailAegisStack:
-    env = cdk.Environment(account=cfg.account, region=cfg.region)
+    env = cdk.Environment(account=cfg.account, region=cfg.region) if cfg.account else None
     return LightsailAegisStack(app, f"{cfg.prefix}-lightsail", cfg=cfg, env=env)
