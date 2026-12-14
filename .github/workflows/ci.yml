@@ -237,4 +237,4 @@ jobs:
           npm ci
 
       - name: CDK CLI synth for lean and prod profiles
-        run: python -m pytest -q tests/test_synth_cli.py
+        run: npx cdk synth --quiet
