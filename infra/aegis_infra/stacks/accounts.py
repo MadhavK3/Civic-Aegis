@@ -22,13 +22,13 @@ class AccountsStack(Stack):
             self_sign_up_enabled=True,
             sign_in_aliases=cognito.SignInAliases(email=True, phone=True),
             sign_in_case_sensitive=False,
-            auto_verify=cognito.AutoVerifiedAttrs(email=True, phone=True),
+            auto_verify=cognito.AutoVerifiedAttrs(email=True),
             standard_attributes=cognito.StandardAttributes(
                 email=required,
                 fullname=required,
                 phone_number=cognito.StandardAttribute(required=False, mutable=True),
             ),
-            account_recovery=cognito.AccountRecovery.EMAIL_AND_PHONE_WITHOUT_MFA,
+            account_recovery=cognito.AccountRecovery.EMAIL_ONLY,
             # Cognito's own sender: no SES set-up, about 50 emails a day
             email=cognito.UserPoolEmail.with_cognito(),
             user_verification=cognito.UserVerificationConfig(
