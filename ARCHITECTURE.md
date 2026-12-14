@@ -204,3 +204,7 @@ flowchart TB
 2. **MQTT task:** an `aiomqtt` subscriber on the topic set in `MQTT_TOPIC`.
 3. **Batch buffer:** readings queue in memory and are written with `executemany` every 250 to 300 ms, or at 50 records.
 4. **WebSocket fan out:** every connected browser gets each message without waiting for the database.
+
+## 5. GitHub Pages Simulated Deployment
+
+For public, backend-free demos, `.github/workflows/deploy-gh-pages.yml` builds the frontend with `VITE_SIMULATION_MODE=true` and publishes `frontend/dist` to the `gh-pages` branch whenever code changes land on `main` (ignoring `docs/**`, `**/*.md`, `LICENSE`, and `.gitignore`). In simulation mode, `frontend/src/simulation/simEngine.ts` intercepts API calls and emits in-browser telemetry controlled by `SimulationBanner.tsx` (branch indicator, scenario selector, and Start/Pause/Reset controls).
