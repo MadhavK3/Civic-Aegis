@@ -33,7 +33,7 @@ from app.protocols.stream_source import SERIAL, stream_selector
 from tests.support.bedrock import FakeBedrock
 from tests.support.fake_mesh import SCENARIOS, FakeMesh
 
-PORT = 8000
+PORT = int(os.environ.get("E2E_PORT", "8000"))
 INTERVAL_SEC = 0.5
 
 
