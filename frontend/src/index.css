@@ -10,12 +10,27 @@
 @import "./styles/niriksha.css";
 
 :root {
-  --nk-display: 'Barlow Semi Condensed', 'Inter', system-ui, sans-serif;
+  /* Navy and soft-shadow look of the Niriksha overview */
+  --nk-display: 'Inter', system-ui, sans-serif;
+  --nk-app-bg: linear-gradient(180deg, #eaf1f9 0%, #f1f5fa 320px, #f3f6fa 100%);
+  --nk-page: #eef3f9;
+  --nk-ink: #0f1f3a;
+  --nk-muted: #5b6b82;
+  --nk-border: #e6edf5;
+  --nk-border-strong: #d5dfeb;
+  --nk-surface-alt: #f5f8fc;
+  --nk-primary: #0f2c4f;
+  --nk-primary-hover: #163b66;
+  --nk-link: #1d6fd8;
+  --nk-radius-card: 14px;
+  --nk-radius-control: 10px;
+  --nk-shadow-card: 0 6px 24px rgba(15, 45, 90, 0.06), 0 1px 2px rgba(15, 45, 90, 0.04);
+  --nk-shadow-card-hover: 0 12px 32px rgba(15, 45, 90, 0.1);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color: #0f172a;
-  background-color: #f8fafc;
+  color: var(--nk-ink);
+  background-color: var(--nk-page);
 }
 
 * {
@@ -26,8 +41,8 @@
 
 body {
   margin: 0;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--nk-page);
+  color: var(--nk-ink);
   min-height: 100vh;
 }
 
@@ -40,9 +55,37 @@ body {
 
 .lab-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border: 1px solid var(--nk-border);
+  border-radius: var(--nk-radius-card);
+  box-shadow: var(--nk-shadow-card);
   padding: 20px;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.lab-card:hover {
+  border-color: var(--nk-border-strong);
+  box-shadow: var(--nk-shadow-card-hover);
+}
+
+/* Live Map and Site Setup keep the flat cobalt look */
+.nk-fullmap {
+  --nk-display: 'Barlow Semi Condensed', 'Inter', system-ui, sans-serif;
+  --nk-app-bg: #f8fafc;
+  --nk-page: #f8fafc;
+  --nk-ink: #0f172a;
+  --nk-muted: #475569;
+  --nk-border: #e2e8f0;
+  --nk-border-strong: #cbd5e1;
+  --nk-surface-alt: #f8fafc;
+  --nk-primary: #2563eb;
+  --nk-primary-hover: #1d4ed8;
+  --nk-link: #2563eb;
+  --nk-radius-card: 8px;
+  --nk-radius-control: 6px;
+  --nk-shadow-card: none;
+  --nk-shadow-card-hover: none;
+  background: var(--nk-app-bg);
+  color: var(--nk-ink);
 }
 
 .metric-value {

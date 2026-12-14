@@ -7,6 +7,7 @@ import { LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL } from '../../hooks/liveHazards
 import { colors } from '../../theme/tokens';
 import { logout } from '../../api/auth';
 import { initials, operatorName, useSession } from '../../state/session';
+import { BannerMark, SkylineArt } from '../brand/BrandArt';
 
 export interface HeaderProps {
   activeView?: ActiveView;
@@ -109,9 +110,13 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="nk-topbar">
-      <h1>{title}</h1>
+      <SkylineArt />
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', position: 'relative', zIndex: 1, minWidth: 0 }}>
+        <BannerMark size={52} />
+        <h1>{title}</h1>
+      </div>
 
-      <div className="nk-topbar__actions">
+      <div className="nk-topbar__actions" style={{ position: 'relative', zIndex: 1 }}>
           <span
             role="status"
             title={live.title}

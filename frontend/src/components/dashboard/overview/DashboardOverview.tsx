@@ -1,7 +1,6 @@
 import React from 'react';
 import type { PersistentAlert, PoleId, PoleState, TelemetryPacket, WebSocketFloodForecast } from '../../../types/telemetry';
 import { KpiCard } from '../../ui/primitives';
-import { PoleLine } from './PoleLine';
 import { colors } from '../../../theme/tokens';
 import { hasDepthSensor, useRollingSample } from '../../../hooks/useNirikshaStatus';
 import { countLiveHazards, LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL, type LiveHazard } from '../../../hooks/liveHazards';
@@ -103,8 +102,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
     <div className="nk-stack">
       {/* Anything that needs action comes before the summary figures */}
       <LiveIncidentsCard hazards={hazards} onSelectPole={onSelectPole} />
-
-      {total > 0 && <PoleLine uids={uids} conditions={conditions} latestByNode={latestByNode} thresholds={thresholds} selectedPoleId={shownId} onSelectPole={onSelectPole} />}
 
       <div className="nk-kpi-row">
         <KpiCard

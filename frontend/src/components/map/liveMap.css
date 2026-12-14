@@ -18,9 +18,15 @@
 }
 
 /* ---------- Pole markers ---------- */
-.nk-livemap .nk-pole-icon {
-  background: transparent;
-  border: none;
+.nk-livemap .nk-pole-icon,
+.nk-livemap .nk-pole-icon:hover,
+.nk-livemap .nk-pole-icon:focus,
+.nk-livemap .nk-pole-icon:focus-visible,
+.nk-livemap .nk-pole-icon:active {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .nk-livemap .nk-pole {
@@ -33,6 +39,7 @@
 
 .nk-livemap .nk-pole:hover {
   transform: translateY(-2px);
+  background: transparent;
 }
 
 .nk-livemap .nk-pole__pin {
