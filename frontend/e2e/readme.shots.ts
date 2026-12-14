@@ -4,7 +4,14 @@ import { expect, test, type Page } from '@playwright/test';
 const API = 'http://127.0.0.1:8010';
 const OUT = '../docs/screenshots';
 
-const nav = (page: Page, name: string) =>
+// Three poles about 130 m apart along Agarwal Marg, Pune (positions from OpenStreetMap)
+const ROAD = [
+  { lat: 18.521707, lng: 73.856176 },
+  { lat: 18.521827, lng: 73.857398 },
+  { lat: 18.521965, lng: 73.858621 }
+];
+
+const nav =(page: Page, name: string) =>
   page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
 
 const shoot = async (page: Page, name: string) => {
@@ -20,7 +27,7 @@ const scenario = async (page: Page, name: string) => {
 
 test('README screenshots', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
-  await context.setGeolocation({ latitude: 18.5204, longitude: 73.8567 });
+  await context.setGeolocation({ latitude: ROAD[1].lat, longitude: ROAD[1].lng });
 
   await page.goto('/');
   await nav(page, 'Settings');
@@ -31,6 +38,17 @@ test('README screenshots', async ({ page, context }) => {
     await expect(page.getByRole('status').filter({ hasText: `Click the map to place node ${number}` })).toBeVisible();
     await page.locator('.leaflet-container').click({ position: { x, y: 300 } });
   }
+
+  // Clicks only roughly place the nodes; set them exactly on the poles along the road
+  const { nodes } = (await (await page.request.get(`${API}/api/nodes`)).json()) as { nodes: { uid: number; number: number }[] };
+  for (const node of nodes) {
+    const spot = ROAD[node.number - 1];
+    expect((await page.request.patch(`${API}/api/nodes/${node.uid}`, { data: spot })).ok()).toBeTruthy();
+  }
+  await page.reload();
+  // Site Setup keeps the operator's view, so centre it on the middle pole
+  await page.getByRole('textbox', { name: 'Go to latitude, longitude' }).fill(`${ROAD[1].lat}, ${ROAD[1].lng}`);
+  await page.getByRole('button', { name: 'Go', exact: true }).click();
   await shoot(page, 'site-setup');
 
   await page.goto('/');
@@ -49,10 +67,21 @@ test('README screenshots', async ({ page, context }) => {
     if (label === 'Live Map') {
       await page.goto('/map');
     } else {
-      if (page.url().endsWith('/map')) await page.goto('/');
+      if (new URL(page.url()).pathname !== '/') await page.goto('/');
       await nav(page, label);
     }
     await shoot(page, file);
+    if (label === 'Live Map') {
+      // Clicking a pole flies into it and opens the 3D inspection view
+      await page.locator('.nk-pole-icon').nth(1).click();
+      await expect(page.getByLabel(/^3D inspection of /)).toBeVisible();
+      // Zoom from the whole network onto this one pole
+      const allNodes = page.getByRole('button', { name: 'All nodes', exact: true });
+      if ((await allNodes.getAttribute('aria-pressed')) === 'true') await allNodes.click();
+      await page.waitForTimeout(5_000);
+      await shoot(page, 'inspection-3d');
+      await page.keyboard.press('Escape');
+    }
   }
 
   await page.goto('/');

@@ -31,10 +31,10 @@
 | ![Fleet nodes with each sensor's status](docs/screenshots/fleet.png) | ![Two nodes compared side by side](docs/screenshots/compare.png) |
 | **Telemetry history** | **Reports** |
 | ![Telemetry history with search, sort and date range](docs/screenshots/history.png) | ![Reports with alert counts and CSV export](docs/screenshots/reports.png) |
-| **Site setup** | **Settings** |
-| ![Placing nodes on the map in Site Setup](docs/screenshots/site-setup.png) | ![Stream, thresholds and connection settings](docs/screenshots/settings.png) |
-| **Sign in** | |
-| ![Sign-in screen backed by Amazon Cognito](docs/screenshots/sign-in.png) | |
+| **Site setup: poles along a road** | **3D pole inspection** |
+| ![Three nodes placed 130 m apart on the poles along a road in Site Setup](docs/screenshots/site-setup.png) | ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.png) |
+| **Settings** | **Sign in** |
+| ![Stream, thresholds and connection settings](docs/screenshots/settings.png) | ![Sign-in screen backed by Amazon Cognito](docs/screenshots/sign-in.png) |
 
 The readings come from the fake boards used by the browser tests. To regenerate the images, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone).
 
