@@ -7,10 +7,10 @@ export async function loadSession(): Promise<void> {
   setSession(await apiJson<Session>('/api/auth/session'));
 }
 
-const signedIn = async (request: Promise<{ user: SessionUser }>) => {
-  const { user } = await request;
-  setSession({ mode: 'cognito', user });
-};
+/** Opens the dashboard for someone the backend has just signed in. */
+export const enterSession = (user: SessionUser) => setSession({ mode: 'cognito', user });
+
+const signedIn = async (request: Promise<{ user: SessionUser }>) => (await request).user;
 
 export interface Registration {
   name: string;
@@ -29,7 +29,8 @@ export const confirmRegistration = (email: string, password: string, code: strin
   post<SmsState & { user: SessionUser }>('register/confirm', { email, password, code });
 export const sendPhoneCode = () => post<SmsState>('register/phone/send', {});
 export const verifyPhoneCode = (code: string) => post('register/phone/verify', { code });
-export const login = (email: string, password: string) => signedIn(post('login', { email, password }));
+/** Resolves with the user; the caller opens the dashboard with enterSession. `remember: false` ends the session with the browser. */
+export const login = (email: string, password: string, remember = true) => signedIn(post('login', { email, password, remember }));
 export const forgotPassword = (email: string) => post('forgot', { email });
 export const resetPassword = (email: string, code: string, password: string) => signedIn(post('reset', { email, code, password }));
 

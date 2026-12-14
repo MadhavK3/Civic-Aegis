@@ -95,6 +95,15 @@ def test_the_emailed_code_opens_the_account_and_the_texted_one_verifies_the_numb
         assert (await client.get("/api/auth/session")).json() == {"mode": "cognito", "user": None}
         login = await client.post("/api/auth/login", json={"email": EMAIL.upper(), "password": PASSWORD})
         assert login.status_code == 200
+        assert "max-age" in login.headers["set-cookie"].lower()
+        assert (await client.get("/api/nodes")).status_code == 200
+
+        # Unticked "remember me": the cookie ends with the browser session
+        await client.post("/api/auth/logout")
+        brief = await client.post("/api/auth/login", json={"email": EMAIL, "password": PASSWORD, "remember": False})
+        assert brief.status_code == 200
+        cookie = brief.headers["set-cookie"].lower()
+        assert session.SESSION_COOKIE in cookie and "max-age" not in cookie and "expires" not in cookie
         assert (await client.get("/api/nodes")).status_code == 200
 
     run_client(db, steps)

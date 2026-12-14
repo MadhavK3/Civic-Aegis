@@ -43,14 +43,47 @@ describe('sign-in gate', () => {
     expect(await screen.findByText('dashboard')).toBeTruthy();
   });
 
-  const fillDetails = () => {
-    press('Create account');
+  it('keeps the session to this browser when remember me is unticked', async () => {
+    const calls = serve({ session: signedOut, login: user });
+    open();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    type('Email', ' asha@example.test ');
+    type('Password', 'first-password');
+    fireEvent.click(screen.getByRole('checkbox', { name: /remember me/i }));
+    press('Sign in');
+    expect(await screen.findByText('dashboard')).toBeTruthy();
+    expect(calls.at(-1)?.body).toEqual({ email: 'asha@example.test', password: 'first-password', remember: false });
+  });
+
+  it('checks the fields before calling the server and can show the password', async () => {
+    const calls = serve({ session: signedOut });
+    open();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    type('Email', 'not-an-email');
+    press('Sign in');
+    expect(await screen.findByText('That does not look like an email address.')).toBeTruthy();
+    expect(screen.getByText('Enter your password.')).toBeTruthy();
+    expect(calls.map((call) => call.path)).toEqual(['session']);
+
+    const field = screen.getByLabelText('Password') as HTMLInputElement;
+    const reveal = screen.getByRole('button', { name: 'Show password' });
+    expect(field.type).toBe('password');
+    fireEvent.click(reveal);
+    expect(field.type).toBe('text');
+    expect(reveal.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  const fillDetails = async () => {
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
     type('Full name', 'Asha');
     type('Email', 'asha@example.test');
-    type('Mobile number', '9876543210');
     type('Password', 'first-password');
     type('Confirm password', 'first-password');
+    press('Continue');
+    await screen.findByLabelText('Mobile number');
+    type('Mobile number', '9876543210');
     type('Birthdate', '1990-05-17');
+    fireEvent.click(screen.getByRole('checkbox'));
     press('Create account');
   };
 
@@ -63,7 +96,7 @@ describe('sign-in gate', () => {
     });
     open();
     await screen.findByRole('heading', { name: 'Sign in' });
-    fillDetails();
+    await fillDetails();
 
     await screen.findByLabelText('Email code');
     type('Email code', '123456');
@@ -86,7 +119,7 @@ describe('sign-in gate', () => {
     });
     open();
     await screen.findByRole('heading', { name: 'Sign in' });
-    fillDetails();
+    await fillDetails();
     await screen.findByLabelText('Email code');
     type('Email code', '123456');
     press('Confirm email');
@@ -119,6 +152,21 @@ describe('sign-in gate', () => {
     press('Save password and sign in');
     expect(await screen.findByText('dashboard')).toBeTruthy();
     expect(calls.at(-1)?.body).toEqual({ email: 'asha@example.test', code: '654321', password: 'second-password' });
+  });
+
+  it('will not leave the account step with passwords that differ', async () => {
+    const calls = serve({ session: signedOut });
+    open();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    type('Full name', 'Asha');
+    type('Email', 'asha@example.test');
+    type('Password', 'first-password');
+    type('Confirm password', 'other-password');
+    press('Continue');
+    expect(await screen.findByText('The passwords do not match.')).toBeTruthy();
+    expect(screen.queryByLabelText('Mobile number')).toBeNull();
+    expect(calls.map((call) => call.path)).toEqual(['session']);
   });
 
   it('says so when the server is down', async () => {

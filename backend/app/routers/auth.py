@@ -66,6 +66,11 @@ class Credentials(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class Login(Credentials):
+    # False keeps the cookie only until the browser closes; the token still expires on its own
+    remember: bool = True
+
+
 class Confirmation(Credentials):
     code: Code
 
@@ -110,7 +115,7 @@ def _secure(request: Request) -> bool:
     return "https" in (request.url.scheme, request.headers.get("x-forwarded-proto"))
 
 
-async def start_session(request: Request, response: Response, access_token: str) -> dict:
+async def start_session(request: Request, response: Response, access_token: str, persist: bool = True) -> dict:
     """Mirrors the user Cognito confirmed and sets the session cookie."""
     attributes = await cognito.user(access_token)
     row = await session.mirror(attributes)
@@ -126,7 +131,8 @@ async def start_session(request: Request, response: Response, access_token: str)
             # The account works without it; only calls need the number
             logger.warning(f"Phone number not stored: {exc}")
     session.forget(row["cognito_sub"])
-    response.set_cookie(session.SESSION_COOKIE, session.session_token(row), max_age=session.SESSION_TTL_SEC,
+    response.set_cookie(session.SESSION_COOKIE, session.session_token(row),
+                        max_age=session.SESSION_TTL_SEC if persist else None,
                         httponly=True, samesite="lax", secure=_secure(request))
     return {"user": {"name": row["display_name"], "email": row["email"]}}
 
@@ -226,7 +232,7 @@ def create_auth_router():
         return {"status": "verified"}
 
     @router.post("/login")
-    async def login(body: Credentials, request: Request, response: Response):
+    async def login(body: Login, request: Request, response: Response):
         require_accounts()
         with service_errors():
             try:
@@ -236,7 +242,7 @@ def create_auth_router():
                     raise
                 await cognito.resend_sign_up_code(body.email)
                 raise HTTPException(status_code=409, detail="Confirm your email first. We sent you a new code.") from exc
-            return await start_session(request, response, token)
+            return await start_session(request, response, token, persist=body.remember)
 
     @router.post("/forgot", status_code=202)
     async def forgot(body: EmailOnly):
