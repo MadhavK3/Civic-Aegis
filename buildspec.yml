@@ -25,6 +25,7 @@ phases:
   build:
     commands:
       - cd "$CODEBUILD_SRC_DIR/infra"
+      - eval $(aws configure export-credentials --format env)
       - |
         npx cdk deploy --all --require-approval never \
           -c profile=${CDK_PROFILE} \
