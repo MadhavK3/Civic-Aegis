@@ -10,6 +10,7 @@ import { useDatabaseConnected, useSiteThresholds } from './hooks/useNirikshaStat
 import { collectLiveHazards, countLiveHazards } from './hooks/liveHazards';
 import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
+import { BackToTopButton } from './components/layout/BackToTopButton';
 import { SimulationBanner } from './components/layout/SimulationBanner';
 import { VoltageEmergencyModal } from './components/modals/VoltageEmergencyModal';
 import { PoleDownBanner } from './components/alerts/PoleDownBanner';
@@ -335,6 +336,7 @@ export default function App() {
           <AssistantPanel onClose={() => setAiOpen(false)} page={activeView} nodeUid={uids.includes(activePoleTab) ? activePoleTab : null} />
         </Suspense>
       )}
+      <BackToTopButton />
     </div>
     </>
   );
