@@ -22,7 +22,7 @@ def outbox(monkeypatch):
         sent.append((to, subject, body))
 
     monkeypatch.setattr(auth_routes, "send_mail", send)
-    monkeypatch.setattr(local, "_secret", "test-signing-secret-long-enough-for-hs256")
+    monkeypatch.setattr(local, "_secret", "test-signing-secret-long-enough-for-hs256")  # gitleaks:allow
     previous = auth_state.mode
     auth_state.configure("local")
     local._sessions.clear()
