@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import type { PoleId, TimeRangeOption, PoleState } from '../../types/telemetry';
-import { PoleSelectDropdown } from '../PoleSelectDropdown';
+import { PoleSelectDropdown } from '../ui/PoleSelectDropdown';
 import { SegmentedControl } from '../ui/primitives';
 
 interface CompareControlsBarProps {

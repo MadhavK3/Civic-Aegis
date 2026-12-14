@@ -11,7 +11,7 @@ description: Dont follow this rule for documentation
   - Persistence & queries: `app/db/`
   - Ingestion protocols: `app/protocols/`
   - Signal processing & ML anomaly detection: `app/analytics/`
-  - AI diagnostics & Ollama integration: `app/ai/`
+  - AI diagnostics & Bedrock integration: `app/ai/`
   - REST & WebSocket endpoints: `app/routers/`
 
 ## Production Protocols (No Mock / Simulation)

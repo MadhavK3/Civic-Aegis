@@ -16,19 +16,21 @@ os.environ["SAVE_AI_MARKDOWN"] = "false"
 os.environ["SERIAL_PORT"] = ""
 os.environ["GEOCODER_URL"] = ""
 os.environ["BIGDATACLOUD_API_KEY"] = ""
-os.environ["OLLAMA_HOST"] = f"http://127.0.0.1:{os.environ.get('FAKE_OLLAMA_PORT', '11555')}"
-os.environ["OLLAMA_MODEL"] = "qwen2.5:7b"
+os.environ["BEDROCK_MODEL_ID"] = "e2e.fake-model-v1:0"
+os.environ["BEDROCK_GUARDRAIL_ID"] = "e2e-guardrail"
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import asyncpg
 import uvicorn
 
+from app.ai import bedrock
 from app.core.config import settings
 from app.db.schema import create_tables_and_indexes
 from app.protocols.normalizer import normalize_mesh_packet
 from app.protocols.serial_manager import SerialManager
 from app.protocols.stream_source import SERIAL, stream_selector
+from tests.support.bedrock import FakeBedrock
 from tests.support.fake_mesh import SCENARIOS, FakeMesh
 
 PORT = 8000
@@ -66,7 +68,8 @@ async def serve():
     stream_selector.select(SERIAL)
     SerialManager.list_available_ports = staticmethod(lambda: [])
 
-    import main
+    bedrock.aws_client = lambda _service: FakeBedrock()
+    from app import main
 
     main.floodcast_service.thresholds_path = scratch / "site_thresholds.json"
     mesh = FakeMesh(main.node_registry)

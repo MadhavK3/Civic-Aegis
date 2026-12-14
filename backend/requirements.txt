@@ -12,11 +12,9 @@ xgboost>=2.0.0
 pandas>=2.2.0
 pytest>=8.0.0
 # AWS deployment: KMS, SQS, End User Messaging voice, Cognito admin, Bedrock Converse
-boto3>=1.40
+boto3[crt]>=1.40
 # ALB x-amzn-oidc-data (ES256) and Cognito access token (RS256) verification
 PyJWT[crypto]>=2.10
-# Argon2 hashing of account passwords
-pwdlib[argon2]>=0.2
 # AES-GCM envelope encryption of phone numbers
 cryptography>=44
 # E.164 parsing and per-country validity (Indian numbers typed without +91)

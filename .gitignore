@@ -80,3 +80,6 @@ playwright-report/
 # Personal Claude Code settings
 .claude/settings.local.json
 infra/cdk.out/
+
+# Local copy of a third party repository
+/three-agent-skills/

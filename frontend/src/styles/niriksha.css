@@ -1260,6 +1260,7 @@
 .nk-auth-card > svg { align-self: center; }
 .nk-auth-card h1 { margin: 0; font-size: 22px; text-align: center; color: #0f172a; }
 .nk-auth-card p { margin: 0; font-size: 13px; color: #64748b; text-align: center; }
+.nk-auth-form { display: flex; flex-direction: column; gap: 14px; }
 .nk-auth-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Top bar ---------- */

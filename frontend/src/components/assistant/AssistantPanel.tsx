@@ -4,8 +4,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Send, Square, Trash2, X } from 'lucide-react';
-import type { ActiveView } from '../Sidebar';
-import { MarkdownContent } from '../MarkdownContent';
+import type { ActiveView } from '../layout/Sidebar';
+import { MarkdownContent } from './MarkdownContent';
 import { apiFetch } from '../../api/client';
 import { nodeLabel, useNodes } from '../../state/nodes';
 import { runAction, streamChat, type ActionState, type ChatTurn } from './chatClient';
@@ -161,7 +161,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({ onClose, page, n
 
       {status && !status.online && (
         <p className="nk-assistant__notice" role="status">
-          The model {status.model} is not available. Start Ollama for full answers. Until then, replies come from the built-in rules.
+          The assistant model is not set up. Until it is, replies come from the built-in rules.
         </p>
       )}
 

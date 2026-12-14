@@ -173,7 +173,7 @@ Run from `backend/`:
 
 ## 7. Backend & Frontend Runtime Integration
 
-- **Backend Startup (`backend/main.py`):** `FloodCastService` loads `backend/models/floodcast/floodcast_xgb.json` once during FastAPI `lifespan`, ensures the additive `flood_forecasts` PostgreSQL table exists, and hydrates recent 5-minute buckets from `get_recent_telemetry(limit=3000)`.
+- **Backend Startup (`backend/app/main.py`):** `FloodCastService` loads `backend/models/floodcast/floodcast_xgb.json` once during FastAPI `lifespan`, ensures the additive `flood_forecasts` PostgreSQL table exists, and hydrates recent 5-minute buckets from `get_recent_telemetry(limit=3000)`.
 - **Live Ingestion:** ESP32 packets (~2.3s on Pole 1, ~2.7s on Pole 2) are kept for 65 minutes and summarised into rolling 5-minute medians. Forecasts need about 30 minutes of continuous data (`WARMING_UP` until then). A gap breaks the window (`INSUFFICIENT_HISTORY`), and after 60 s without a reading the forecast is withdrawn as stale. A measured depth at or above the site threshold warns immediately, whatever the forecast status.
 - **API Endpoints:**
   - `GET /api/forecast/status`

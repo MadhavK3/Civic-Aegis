@@ -12,7 +12,7 @@ BANNED = re.compile(
 )
 
 SOURCES = (
-    "backend/app/**/*.py", "backend/app/**/*.md", "backend/main.py", "backend/tests/*.py", "backend/README.md",
+    "backend/app/**/*.py", "backend/app/**/*.md", "backend/scripts/*.py", "backend/tests/*.py", "backend/README.md",
     "frontend/src/**/*.ts", "frontend/src/**/*.tsx", "frontend/src/**/*.css", "frontend/e2e/**/*.ts",
     "frontend/e2e/**/*.mjs", "frontend/index.html", "frontend/README.md", "shared/*.json", "*.md",
     ".github/workflows/*.yml",

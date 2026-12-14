@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch, Mock
 
 import serial
 
-import main
+from app import main
 from app.forecasting.flood_predictor import FloodCastService
 from app.protocols.serial_manager import SerialManager
 

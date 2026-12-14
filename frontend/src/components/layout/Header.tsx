@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings, LogOut } from 'lucide-react';
-import type { PersistentAlert } from '../types/telemetry';
-import { nodeLabel, useNodes } from '../state/nodes';
-import type { ActiveView } from '../routes';
-import { LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL } from '../hooks/liveHazards';
-import { colors } from '../theme/tokens';
-import { logout } from '../api/auth';
-import { initials, operatorName, useSession } from '../state/session';
+import type { PersistentAlert } from '../../types/telemetry';
+import { nodeLabel, useNodes } from '../../state/nodes';
+import type { ActiveView } from '../../routes';
+import { LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL } from '../../hooks/liveHazards';
+import { colors } from '../../theme/tokens';
+import { logout } from '../../api/auth';
+import { initials, operatorName, useSession } from '../../state/session';
 
 export interface HeaderProps {
   activeView?: ActiveView;
@@ -258,7 +258,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <Settings size={15} /> Settings
                   </button>
                 )}
-                {mode === 'local' && (
+                {mode === 'cognito' && (
                   <button
                     type="button"
                     className="nk-icon-btn"

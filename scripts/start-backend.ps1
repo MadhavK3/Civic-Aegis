@@ -19,8 +19,8 @@ $VenvPython = Join-Path $BackendDir ".venv\Scripts\python.exe"
 $RootVenvPython = Join-Path $RootDir ".venv\Scripts\python.exe"
 $EnvFile = Join-Path $BackendDir ".env"
 
-if (-not (Test-Path (Join-Path $BackendDir "main.py"))) {
-    Write-Host "[ERROR] Backend entrypoint not found at: $BackendDir\main.py" -ForegroundColor Red
+if (-not (Test-Path (Join-Path $BackendDir "app\main.py"))) {
+    Write-Host "[ERROR] Backend entrypoint not found at: $BackendDir\app\main.py" -ForegroundColor Red
     exit 1
 }
 
@@ -52,7 +52,7 @@ Write-Host "Starting CIVIC-AEGIS FastAPI backend on http://${BindHost}:${Port}" 
 Write-Host "Python: $PythonExe" -ForegroundColor Gray
 Write-Host "Press Ctrl+C to stop.`n" -ForegroundColor Yellow
 
-$uvicornArgs = @("-m", "uvicorn", "main:app", "--host", $BindHost, "--port", "$Port")
+$uvicornArgs = @("-m", "uvicorn", "app.main:app", "--host", $BindHost, "--port", "$Port")
 if ($env:OS -eq "Windows_NT") {
     # aiomqtt requires SelectorEventLoop (ProactorEventLoop lacks add_reader/add_writer)
     $uvicornArgs += @("--loop", "asyncio:SelectorEventLoop")

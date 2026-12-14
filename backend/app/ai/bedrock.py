@@ -1,7 +1,6 @@
 """
-Bedrock Converse provider for the assistant (AI_PROVIDER=bedrock). It runs inside
-the api service, uses the same AssistantToolbox tools as Ollama, and sends the
-model nothing but placeholders (see redaction.py). A guardrail is mandatory.
+The assistant model, over the Bedrock Converse API. It runs inside the api service,
+calls the AssistantToolbox tools, and sends the model nothing but placeholders (see redaction.py). A guardrail is mandatory.
 """
 import asyncio
 import copy
@@ -10,7 +9,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.ai.ollama import MAX_TOOL_ROUNDS, ModelUnavailable, _load_system_prompt
+from app.ai.common import MAX_TOOL_ROUNDS, ModelUnavailable, load_system_prompt
 from app.ai.redaction import PlaceholderVault
 from app.ai.schemas import ChatMessage
 from app.ai.tools import TOOL_DEFINITIONS, AssistantToolbox
@@ -28,12 +27,16 @@ PLACEHOLDER_RULES = (
 )
 
 
+def is_configured(config: AwsSettings = aws_settings) -> bool:
+    return bool(config.bedrock_model_id and config.bedrock_guardrail_id)
+
+
 def bedrock_engine_name(config: AwsSettings = aws_settings) -> str:
     return f"Bedrock ({config.bedrock_model_id or 'not configured'})"
 
 
 def tool_config() -> Dict[str, Any]:
-    """The Ollama tool list in Converse form; a node is named by its placeholder, not its number."""
+    """The tool list in Converse form; a node is named by its placeholder, not its number."""
     tools = []
     for definition in TOOL_DEFINITIONS:
         function = copy.deepcopy(definition["function"])
@@ -87,13 +90,16 @@ def _conversation(vault: PlaceholderVault, prompt: str, history: List[ChatMessag
 async def chat_with_bedrock(prompt: str, history: List[ChatMessage], focus: str, toolbox: AssistantToolbox,
                             client=None, config: AwsSettings = aws_settings,
                             vault: Optional[PlaceholderVault] = None) -> AsyncIterator[Dict[str, Any]]:
-    """Yields the same token, tool and action events as the Ollama provider."""
-    if not config.bedrock_model_id or not config.bedrock_guardrail_id:
+    """
+    Yields `token`, `tool` and `action` events. Raises ModelUnavailable only before
+    anything has been yielded, so the caller can still fall back.
+    """
+    if not is_configured(config):
         raise ModelUnavailable("Bedrock needs BEDROCK_MODEL_ID and BEDROCK_GUARDRAIL_ID.")
     client = client or aws_client("bedrock-runtime")
     vault = vault or await build_vault(toolbox)
 
-    system = _load_system_prompt() + PLACEHOLDER_RULES
+    system = load_system_prompt() + PLACEHOLDER_RULES
     if focus:
         system += f"\n\nThe operator is currently looking at: {vault.redact_text(focus)}."
     messages = _conversation(vault, prompt, history)

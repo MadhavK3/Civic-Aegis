@@ -1,7 +1,7 @@
 import React from 'react';
 import { Radio, Grid3x3, Grid2x2, ArrowLeft } from 'lucide-react';
 import type { PoleId, PoleState } from '../../types/telemetry';
-import { PoleSelectDropdown } from '../PoleSelectDropdown';
+import { PoleSelectDropdown } from '../ui/PoleSelectDropdown';
 
 interface MapHeaderBarProps {
   selectedPoleId?: PoleId;

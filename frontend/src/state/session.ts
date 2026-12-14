@@ -8,7 +8,7 @@ export interface SessionUser {
 
 export interface Session {
   /** 'off' and 'alb' have no sign-in screen of ours */
-  mode: 'off' | 'local' | 'alb' | null;
+  mode: 'off' | 'alb' | 'cognito' | null;
   user: SessionUser | null;
 }
 

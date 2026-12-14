@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Header } from '../components/Header';
+import { Header } from '../components/layout/Header';
 import { setLayout } from '../state/nodes';
 import { makeAlert, makeLayout } from './helpers';
 

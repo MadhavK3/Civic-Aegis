@@ -24,7 +24,7 @@ npm run build
 Pop-Location
 ```
 
-3. Verify the OpenAPI documentation generator still imports `backend/main.py` cleanly:
+3. Verify the OpenAPI documentation generator still imports `backend/app/main.py` cleanly:
 ```powershell
 python scripts/generate_api_docs.py "$env:TEMP\civic_aegis_docs_check"
 Remove-Item -Recurse -Force "$env:TEMP\civic_aegis_docs_check" -ErrorAction SilentlyContinue

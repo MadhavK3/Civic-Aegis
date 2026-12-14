@@ -1,4 +1,3 @@
-import os
 import sys
 import asyncio
 import logging
@@ -8,8 +7,6 @@ from typing import Dict, Any
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.core.config import settings
 from app.db import (
@@ -29,7 +26,6 @@ from app.auth import enforce_route_policy
 from app.routers.auth import create_auth_router
 from app.notify import cancel_local_dispatch, enqueue_critical_alert
 from app.core.wire import hazard_status, to_wire
-from app.ai.ollama import restore_ollama_config
 from app.analytics.live_alerts import UnsavedAlertGate
 from app.db.alerts_repo import NEW, UNAVAILABLE
 from app.db.connection import get_db_config
@@ -264,7 +260,6 @@ async def _after_database_connected(publish: bool = True):
 async def lifespan(app: FastAPI):
     global flush_task, serial_task, mqtt_task, db_task, retention_task, backend_started_at
     backend_started_at = time.time()
-    restore_ollama_config()
     mqtt_mgr.restore_config()
     logger.info("Initializing PostgreSQL pool and tables...")
     if await init_db():
@@ -357,4 +352,4 @@ async def get_health() -> Dict[str, Any]:
 if __name__ == "__main__":
     import uvicorn
     loop_mode = "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto"
-    uvicorn.run("main:app", host=settings.SERVER_HOST, port=settings.SERVER_PORT, reload=False, loop=loop_mode)
+    uvicorn.run("app.main:app", host=settings.SERVER_HOST, port=settings.SERVER_PORT, reload=False, loop=loop_mode)

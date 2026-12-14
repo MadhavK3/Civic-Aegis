@@ -1,7 +1,7 @@
 ---
 name: ai-telemetry-assistant
 description: >-
-  The CIVIC-AEGIS assistant: tool-calling chat over a local Ollama model, confirm-before-change
+  The CIVIC-AEGIS assistant: tool-calling chat over an Amazon Bedrock model, confirm-before-change
   actions, rule-based fallback, and the docked AssistantPanel. Use when changing anything under
   backend/app/ai/, the /api/ai routes or frontend/src/components/assistant/.
 ---

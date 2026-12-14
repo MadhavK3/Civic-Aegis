@@ -16,7 +16,7 @@ from starlette.requests import HTTPConnection
 from app.core.config import settings
 
 from .alb import AlbIdentityVerifier, AuthError
-from .local import SESSION_COOKIE, session_principal
+from .session import SESSION_COOKIE, session_principal
 from .principal import ADMIN, LOCAL_PRINCIPAL, OPERATOR, VIEWER, Principal
 from .repo import DatabaseUnavailable
 
@@ -36,7 +36,6 @@ ROUTE_POLICY: Tuple[Tuple[str, re.Pattern, str], ...] = tuple(
         ("POST", r"^/api/alerts/reset$", ADMIN),
         ("POST PATCH", r"^/api/alerts(/.*)?$", OPERATOR),
         ("POST", r"^/api/ai/chat$", OPERATOR),
-        ("POST", r"^/api/ai/config$", ADMIN),
         ("POST", r"^/api/(stream|mqtt/config|ports/config|telemetry/db-config|telemetry/reset|forecast/thresholds)$", ADMIN),
         ("POST PATCH PUT DELETE", r"^/api/(nodes|networks)(/.*)?$", ADMIN),
         ("GET WEBSOCKET", r".*", VIEWER),
@@ -51,8 +50,8 @@ class AuthState:
         self._disabled_cache: Dict[str, Tuple[float, bool]] = {}
 
     def configure(self, mode: str, verifier: Optional[AlbIdentityVerifier] = None):
-        if mode not in ("off", "local", "alb"):
-            raise ValueError(f"AUTH_MODE must be 'off', 'local' or 'alb', not '{mode}'.")
+        if mode not in ("off", "cognito", "alb"):
+            raise ValueError(f"AUTH_MODE must be 'off', 'cognito' or 'alb', not '{mode}'.")
         self.mode = mode
         self._verifier = verifier
         self._disabled_cache.clear()
@@ -103,7 +102,7 @@ async def current_principal(conn: HTTPConnection) -> Principal:
         return cached
     if auth_state.mode == "off":
         principal = LOCAL_PRINCIPAL
-    elif auth_state.mode == "local":
+    elif auth_state.mode == "cognito":
         try:
             principal = await session_principal(conn.cookies.get(SESSION_COOKIE))
         except DatabaseUnavailable as exc:

@@ -1,10 +1,9 @@
-{
-    default_sni localhost
-}
-
-:443 {
-    tls internal {
-        on_demand
+{$DOMAIN_NAME} {
+    # Every account has full control, so strangers must not create their own.
+    # Delete this block to open self sign-up.
+    handle /api/auth/register* {
+        header Content-Type application/json
+        respond `{"detail":"Registration is closed. Ask the site owner for an account."}` 403
     }
     handle /api/* {
         reverse_proxy backend:8000
@@ -27,8 +26,4 @@
         Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org https://server.arcgisonline.com https://*.tile.opentopomap.org; connect-src 'self' wss: https:;"
         -Server
     }
-}
-
-:80 {
-    redir https://{host}{uri} permanent
 }

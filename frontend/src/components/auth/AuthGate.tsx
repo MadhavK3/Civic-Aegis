@@ -19,7 +19,7 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
   useEffect(check, [check]);
 
   if (user) return <>{children}</>;
-  if (mode === 'local') return <AuthScreen />;
+  if (mode === 'cognito') return <AuthScreen />;
 
   return (
     <div className="nk-auth">

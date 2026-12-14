@@ -6,9 +6,8 @@ extend-exclude = ["models", "data"]
 select = ["E", "F", "W", "B"]
 
 [lint.per-file-ignores]
-# The app adds its own directory to the path before importing its packages
-"main.py" = ["E402"]
-"init_postgres.py" = ["E402"]
+# Scripts add the backend directory to the path before importing the app
+"scripts/init_postgres.py" = ["E402"]
 # Environment variables must be set before the app is imported
 "tests/conftest.py" = ["E402"]
 "tests/e2e_server.py" = ["E402"]

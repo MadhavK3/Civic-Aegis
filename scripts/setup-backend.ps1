@@ -19,7 +19,7 @@ $VenvDir = Join-Path $BackendDir ".venv"
 $RequirementsFile = Join-Path $BackendDir "requirements.txt"
 $EnvExampleFile = Join-Path $BackendDir ".env.example"
 $EnvFile = Join-Path $BackendDir ".env"
-$InitDbScript = Join-Path $BackendDir "init_postgres.py"
+$InitDbScript = Join-Path $BackendDir "scripts\init_postgres.py"
 
 if (-not (Test-Path $BackendDir)) {
     Write-Host "[ERROR] Backend directory not found at: $BackendDir" -ForegroundColor Red

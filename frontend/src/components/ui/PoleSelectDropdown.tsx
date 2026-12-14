@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, ChevronDown, Check, Layers } from 'lucide-react';
-import type { PoleId, PoleState } from '../types/telemetry';
-import { nodeTitle, roleLabel, useNodes } from '../state/nodes';
+import type { PoleId, PoleState } from '../../types/telemetry';
+import { nodeTitle, roleLabel, useNodes } from '../../state/nodes';
 
 export interface PoleItem {
   id: PoleId;

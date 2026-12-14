@@ -19,7 +19,7 @@ from app.forecasting.flood_predictor import FloodCastService
 from app.forecasting.model_loader import DEFAULT_METADATA_PATH, DEFAULT_MODEL_PATH, load_floodcast_artifacts
 from app.forecasting.preprocessing import clean_raw_chunk, resample_deployment_5min
 from app.forecasting.train_model import split_deployments_and_time
-from main import app, floodcast_service, ingest_packet
+from app.main import app, floodcast_service, ingest_packet
 
 
 def test_clean_raw_chunk_unit_conversion_and_filtering():
@@ -260,10 +260,10 @@ def test_forecast_api_endpoints_and_ingest_fault_isolation():
         },
     }
     with (
-        patch("main.buffer_insert_telemetry", new=AsyncMock()),
-        patch("main.ws_manager.broadcast", new=AsyncMock()) as mock_ws,
-        patch("main.store_alert", new=AsyncMock(return_value=("duplicate", None))) as mock_alert,
-        patch("main.buffer_forecast", new=Mock()),
+        patch("app.main.buffer_insert_telemetry", new=AsyncMock()),
+        patch("app.main.ws_manager.broadcast", new=AsyncMock()) as mock_ws,
+        patch("app.main.store_alert", new=AsyncMock(return_value=("duplicate", None))) as mock_alert,
+        patch("app.main.buffer_forecast", new=Mock()),
     ):
         asyncio.run(ingest_packet(pkt))
         assert "flood_forecast" in pkt
@@ -285,9 +285,9 @@ def test_forecast_api_endpoints_and_ingest_fault_isolation():
     }
     with (
         patch.object(floodcast_service, "process_packet", side_effect=RuntimeError("Simulated predictor failure")),
-        patch("main.buffer_insert_telemetry", new=AsyncMock()) as mock_buf,
-        patch("main.ws_manager.broadcast", new=AsyncMock()) as mock_ws,
-        patch("main.store_alert", new=AsyncMock(return_value=("duplicate", None))) as mock_alert,
+        patch("app.main.buffer_insert_telemetry", new=AsyncMock()) as mock_buf,
+        patch("app.main.ws_manager.broadcast", new=AsyncMock()) as mock_ws,
+        patch("app.main.store_alert", new=AsyncMock(return_value=("duplicate", None))) as mock_alert,
     ):
         asyncio.run(ingest_packet(pkt_fault))
         assert mock_alert.called

@@ -9,11 +9,26 @@ export async function loadSession(): Promise<void> {
 
 const signedIn = async (request: Promise<{ user: SessionUser }>) => {
   const { user } = await request;
-  setSession({ mode: 'local', user });
+  setSession({ mode: 'cognito', user });
 };
 
-export const register = (name: string, email: string, password: string) => post('register', { name, email, password });
-export const verify = (email: string, password: string, code: string) => signedIn(post('verify', { email, password, code }));
+export interface Registration {
+  name: string;
+  email: string;
+  phone: string;
+  birthdate: string;
+  password: string;
+  confirm_password: string;
+}
+
+export type SmsState = { sms: 'sent' | 'unavailable' };
+
+export const register = (details: Registration) => post('register', details);
+/** Signs the browser in, but the dashboard stays closed until the caller sets the session. */
+export const confirmRegistration = (email: string, password: string, code: string) =>
+  post<SmsState & { user: SessionUser }>('register/confirm', { email, password, code });
+export const sendPhoneCode = () => post<SmsState>('register/phone/send', {});
+export const verifyPhoneCode = (code: string) => post('register/phone/verify', { code });
 export const login = (email: string, password: string) => signedIn(post('login', { email, password }));
 export const forgotPassword = (email: string) => post('forgot', { email });
 export const resetPassword = (email: string, code: string, password: string) => signedIn(post('reset', { email, code, password }));

@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch, Mock
 import pytest
 from fastapi.testclient import TestClient
 
-import main
+from app import main
 from app.db.alerts_repo import _stream_condition
 from app.db.telemetry_repo import _add_stream_filter
 from app.protocols.stream_source import STREAMS, StreamSelector, stream_of
@@ -23,12 +23,12 @@ def _packet(source, **fields):
 def pipeline():
     """Replaces every outward side effect of the ingestion pipeline with a recorder."""
     with (
-        patch("main.buffer_insert_telemetry", new=AsyncMock()) as store,
-        patch("main.ws_manager.broadcast", new=AsyncMock()) as broadcast,
-        patch("main.store_alert", new=AsyncMock(return_value=("new", {"id": 1, "pole_id": 1}))) as alert,
-        patch("main.buffer_forecast", new=Mock()) as forecast,
-        patch("main.mqtt_mgr.publish_alert", new=AsyncMock()) as publish,
-        patch("main.get_recent_telemetry", new=AsyncMock(return_value=[])),
+        patch("app.main.buffer_insert_telemetry", new=AsyncMock()) as store,
+        patch("app.main.ws_manager.broadcast", new=AsyncMock()) as broadcast,
+        patch("app.main.store_alert", new=AsyncMock(return_value=("new", {"id": 1, "pole_id": 1}))) as alert,
+        patch("app.main.buffer_forecast", new=Mock()) as forecast,
+        patch("app.main.mqtt_mgr.publish_alert", new=AsyncMock()) as publish,
+        patch("app.main.get_recent_telemetry", new=AsyncMock(return_value=[])),
     ):
         yield {"store": store, "broadcast": broadcast, "alert": alert, "forecast": forecast, "publish": publish}
 

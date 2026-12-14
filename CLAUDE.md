@@ -19,7 +19,7 @@ When you finish an audit item, tick it and add one **Done:** line. Record lastin
 | Need | Where |
 | :--- | :--- |
 | Ingestion (serial, many gateways, MQTT, stream choice) | `backend/app/protocols/` |
-| Packet pipeline | `ingest_packet` in `backend/main.py` |
+| Packet pipeline | `ingest_packet` in `backend/app/main.py` |
 | Kalman, EWMA/CUSUM, IsolationForest, fusion, tilt | `backend/app/analytics/` |
 | Hazard limits | `backend/app/core/hazards.py` |
 | Database pool, batch buffer, repositories, schema | `backend/app/db/` |

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Search, Filter, X } from 'lucide-react';
 import type { AlertWorkflowStatus, PoleId } from '../../types/telemetry';
-import { PoleSelectDropdown } from '../PoleSelectDropdown';
+import { PoleSelectDropdown } from '../ui/PoleSelectDropdown';
 
 export type AlertStatusFilter = 'all' | AlertWorkflowStatus;
 export type SeverityFilter = 'all' | 'critical' | 'warning' | 'info';

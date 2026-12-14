@@ -91,19 +91,20 @@ flowchart TB
 
 ```
 backend/
-├── main.py              Startup, shutdown and the ingest path
+├── scripts/             Create the schema, wipe data
 └── app/
+    ├── main.py          Startup, shutdown and the ingest path
     ├── core/            Settings, hazard limits, the wire message, text cleanup
     ├── nodes/           Node and network registry, board to node matching
     ├── protocols/       Normalizer, serial readers, MQTT, stream choice
     ├── analytics/       Kalman, EWMA and CUSUM, Isolation Forest, tilt, hazard fusion
     ├── forecasting/     FloodCast water level model
     ├── db/              Pool, schema, batch buffer, readings, alerts, nodes, forecasts
-    ├── ai/              Assistant tools, Ollama client, rule based fallback
+    ├── ai/              Assistant tools, Bedrock client, rule based fallback
     └── routers/         REST and WebSocket endpoints
 
 frontend/src/
-├── components/          Views, map, 3D pole view, assistant panel, settings
+├── components/          layout/, ui/ and one folder per feature: views, map, 3D pole view, assistant panel, settings
 ├── hooks/               Live readings, alerts, hazards and siren
 ├── state/               Site layout shared by every page
 ├── utils/               Wire message parsing, series and tilt helpers
@@ -207,7 +208,7 @@ flowchart TB
 
 ## Sign-in
 
-`AUTH_MODE=local` is the default: `app/auth/local.py` and `app/routers/auth.py`. Register and password reset are confirmed by an emailed six digit code. The session is a signed cookie; a password reset revokes older ones. Registration is open and every account is an admin. `alb` keeps the Cognito path for the load-balanced deployment, and `off` is for development and tests.
+`AUTH_MODE=cognito` is the default: `app/auth/cognito.py`, `app/auth/session.py` and `app/routers/auth.py`. The Cognito user pool (stack `aegis-accounts`, `python infra/scripts/deploy.py --accounts`) holds passwords and sends every code; there is no SMTP. The backend calls only the pool's unsigned app-client operations, so sign-in needs no AWS credentials. Registration takes a name, email, mobile number, password and birthdate; the emailed code confirms the account, then a texted code verifies the number and may be skipped. An unverified number cannot be turned on for calls. The number is mirrored into `app_user` encrypted, so registering needs `KMS_KEY_ID` or `LOCAL_DATA_KEY`. The session is our own signed cookie and a password reset revokes older ones. Registration is open and every account is an admin. `alb` keeps the load-balanced Cognito path, and `off` is for development and tests. Alert calls cannot use Amazon Connect from this AWS account (AISPL accounts cannot create instances), and End User Messaging has no voice to India, so without another provider calls are logged only.
 
 ## 5. GitHub Pages Simulated Deployment
 

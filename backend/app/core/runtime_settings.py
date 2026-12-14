@@ -1,5 +1,5 @@
 """
-Settings the operator changes at run time (MQTT broker, Ollama) and that must
+Settings the operator changes at run time (the MQTT broker) and that must
 survive a restart. They sit next to the stream choice in backend/data/, so the
 backend still starts with them when PostgreSQL is down. `.env` keeps the
 defaults; a saved value here wins over it.

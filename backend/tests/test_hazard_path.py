@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-import main
+from app import main
 from app.db import connection
 
 
@@ -18,11 +18,11 @@ def pipeline(monkeypatch):
     monkeypatch.setattr(main, "_recent_messages", {})
     main.floodcast_service.reset_history()
     with (
-        patch("main.buffer_insert_telemetry", new=AsyncMock()),
-        patch("main.buffer_forecast", new=Mock()),
-        patch("main.ws_manager.broadcast", new=AsyncMock()) as broadcast,
-        patch("main.mqtt_mgr.publish_alert", new=AsyncMock()) as publish,
-        patch("main.enqueue_critical_alert", new=AsyncMock()) as calls,
+        patch("app.main.buffer_insert_telemetry", new=AsyncMock()),
+        patch("app.main.buffer_forecast", new=Mock()),
+        patch("app.main.ws_manager.broadcast", new=AsyncMock()) as broadcast,
+        patch("app.main.mqtt_mgr.publish_alert", new=AsyncMock()) as publish,
+        patch("app.main.enqueue_critical_alert", new=AsyncMock()) as calls,
     ):
         yield {"broadcast": broadcast, "publish": publish, "calls": calls}
 

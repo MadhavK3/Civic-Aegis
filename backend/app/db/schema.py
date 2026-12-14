@@ -191,24 +191,9 @@ async def _create_access_tables(conn: asyncpg.Connection):
             updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE UNIQUE INDEX IF NOT EXISTS idx_app_user_email ON app_user (lower(email)) WHERE email IS NOT NULL;
-        ALTER TABLE app_user ADD COLUMN IF NOT EXISTS password_hash TEXT;
         ALTER TABLE app_user ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
         ALTER TABLE app_user ADD COLUMN IF NOT EXISTS session_version INT NOT NULL DEFAULT 0;
-        ALTER TABLE app_user ADD COLUMN IF NOT EXISTS failed_logins INT NOT NULL DEFAULT 0;
-        ALTER TABLE app_user ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
-        CREATE TABLE IF NOT EXISTS auth_otp (
-            email TEXT NOT NULL,
-            purpose TEXT NOT NULL CHECK (purpose IN ('register', 'reset')),
-            code_hash TEXT NOT NULL,
-            display_name TEXT,
-            password_hash TEXT,
-            expires_at TIMESTAMPTZ NOT NULL,
-            attempts INT NOT NULL DEFAULT 0,
-            sends INT NOT NULL DEFAULT 1,
-            sent_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            window_start TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (email, purpose)
-        );
+        ALTER TABLE app_user ADD COLUMN IF NOT EXISTS birthdate DATE;
         CREATE TABLE IF NOT EXISTS webauthn_credential (
             credential_id BYTEA PRIMARY KEY,
             user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,

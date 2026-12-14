@@ -17,8 +17,7 @@ class AegisConfig:
     bundle_id: str
     blueprint_id: str
     availability_zone: str
-    bedrock_model_id: str
-    repo_url: str
+    key_pair: str
 
     @classmethod
     def from_node(cls, node: Node) -> "AegisConfig":
@@ -33,15 +32,8 @@ class AegisConfig:
             account=node.try_get_context("account") or os.environ.get("CDK_DEFAULT_ACCOUNT"),
             region=region,
             prefix=prefix,
-            bundle_id=str(node.try_get_context("bundle_id") or "nano_3_1"),
+            bundle_id=str(node.try_get_context("bundle_id") or "micro_3_1"),
             blueprint_id=str(node.try_get_context("blueprint_id") or "ubuntu_24_04"),
             availability_zone=str(node.try_get_context("availability_zone") or f"{region}a"),
-            bedrock_model_id=str(
-                node.try_get_context("bedrock_model_id")
-                or "anthropic.claude-3-5-sonnet-20241022-v2:0"
-            ),
-            repo_url=str(
-                node.try_get_context("repo_url")
-                or "https://github.com/om29dev/Civic-Aegis.git"
-            ),
+            key_pair=str(node.try_get_context("key_pair") or "aegis-deploy"),
         )

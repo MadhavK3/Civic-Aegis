@@ -3,18 +3,21 @@ import asyncio
 import json
 import time
 
-import httpx
 import pytest
+from botocore.exceptions import ClientError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import db as repo
-from app.ai import ollama
+from app.ai import bedrock, common
 from app.ai.diagnostics import build_offline_ai_response
+from app.ai.redaction import PlaceholderVault
 from app.ai.schemas import ChatMessage
 from app.ai.tools import TOOL_DEFINITIONS, AssistantToolbox
+from app.aws.settings import AwsSettings
 from app.core.config import settings
 from app.routers import ai_assistant
+from tests.support.bedrock import call, say
 from tests.support.layouts import site
 
 
@@ -126,120 +129,95 @@ def test_every_declared_tool_exists():
         assert hasattr(AssistantToolbox, f"_tool_{tool['function']['name']}")
 
 
-def lines(*messages):
-    return "".join(json.dumps({"message": m}) + "\n\n" for m in messages).encode()
+CONFIG = AwsSettings(bedrock_model_id="test.model-v1:0", bedrock_guardrail_id="gr-test", bedrock_guardrail_version="1")
 
 
-def chat(handler, messages=None):
+class Script:
+    """A model that gives these replies in order, repeating the last; an exception is raised."""
+
+    def __init__(self, *replies):
+        self.replies, self.requests = list(replies), []
+
+    def converse(self, **request):
+        self.requests.append({**request, "messages": list(request["messages"])})
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+
+THROTTLED = ClientError({"Error": {"Code": "ThrottlingException", "Message": "slow down"}}, "Converse")
+
+
+def chat(model, prompt="hi", history=(), focus="", box=None, config=CONFIG):
     async def body():
-        events = []
-        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-            async for event in ollama.chat_with_tools(messages or [], toolbox(), client):
-                events.append(event)
-        return events
+        box_ = box or toolbox()
+        stream = bedrock.chat_with_bedrock(prompt, list(history), focus, box_, client=model, config=config,
+                                           vault=PlaceholderVault(box_.registry))
+        return [event async for event in stream]
 
-    return asyncio.run(body())
-
-
-def call(name, args):
-    return {"content": "", "tool_calls": [{"function": {"name": name, "arguments": args}}]}
+    return body
 
 
 def test_the_model_can_call_tools_then_answer():
-    requests = []
+    model = Script(call("get_site_layout"), say("Three nodes \u2014 all fine."))
 
-    def handler(request):
-        requests.append(json.loads(request.content))
-        if len(requests) == 1:
-            return httpx.Response(200, content=lines(call("get_site_layout", {})))
-        return httpx.Response(200, content=lines({"content": "Three nodes \u2014 all fine."}))
-
-    events = chat(handler)
+    events = asyncio.run(chat(model)())
     assert [e["type"] for e in events] == ["tool", "token"]
     assert events[1]["text"] == "Three nodes, all fine."
-    assert requests[1]["messages"][-1]["role"] == "tool"
+    assert "toolResult" in model.requests[1]["messages"][-1]["content"][0]
 
 
-def test_the_last_round_gets_no_tools():
-    offered = []
+def test_the_tool_rounds_are_limited():
+    model = Script(call("get_system_health"))
 
-    def handler(request):
-        payload = json.loads(request.content)
-        offered.append("tools" in payload)
-        return httpx.Response(200, content=lines(call("get_system_health", {})))
-
-    chat(handler)
-    assert offered == [True] * (ollama.MAX_TOOL_ROUNDS - 1) + [False]
+    events = asyncio.run(chat(model)())
+    assert len(model.requests) == common.MAX_TOOL_ROUNDS
+    assert "too many steps" in events[-1]["text"]
 
 
 def test_a_proposal_reaches_the_caller_as_an_action(db):
     async def body():
         await seed()
-        replies = iter([lines(call("propose_water_limit", {"node": 2, "limit_cm": 9})), lines({"content": "Ready."})])
-        transport = httpx.MockTransport(lambda _r: httpx.Response(200, content=next(replies)))
-        async with httpx.AsyncClient(transport=transport) as client:
-            return [e async for e in ollama.chat_with_tools([], toolbox(), client)]
+        model = Script(call("propose_water_limit", {"node": "NODE_2", "limit_cm": 9}), say("Ready."))
+        return await chat(model)()
 
     assert [e["type"] for e in db(body)] == ["tool", "action", "token"]
 
 
 def test_an_absent_model_is_reported_before_anything_is_written():
-    def refused(_request):
-        raise httpx.ConnectError("no server")
-
-    for handler in (refused, lambda _r: httpx.Response(404)):
-        with pytest.raises(ollama.ModelUnavailable):
-            chat(handler)
-    with pytest.raises(ollama.ModelUnavailable):
-        asyncio.run(_drain(ollama.chat_with_tools([], toolbox())))
-
-
-async def _drain(generator):
-    return [event async for event in generator]
+    with pytest.raises(common.ModelUnavailable):
+        asyncio.run(chat(Script(THROTTLED))())
+    with pytest.raises(common.ModelUnavailable):
+        asyncio.run(chat(Script(say("x")), config=AwsSettings(bedrock_model_id="", bedrock_guardrail_id=""))())
 
 
 def test_a_reply_cut_off_midway_says_so():
-    def handler(_request):
-        return httpx.Response(200, content=lines({"content": "Node 2 "}) + b"garbage\n")
-
-    events = chat(handler)
+    events = asyncio.run(chat(Script(call("get_site_layout"), THROTTLED))())
     assert "stopped before finishing" in events[-1]["text"]
 
 
-@pytest.mark.parametrize("names, expected", [
-    (["qwen2.5:7b"], True), (["llama"], False), (None, False),
-])
-def test_model_availability(monkeypatch, names, expected):
-    real = httpx.AsyncClient
-
-    def handler(_request):
-        if names is None:
-            return httpx.Response(200, content=b"<html>")
-        return httpx.Response(200, json={"models": [{"name": n} for n in names]})
-
-    monkeypatch.setattr(ollama.httpx, "AsyncClient",
-                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
-    assert asyncio.run(ollama.is_model_available()) is expected
-
-
 def test_prompt_carries_focus_and_recent_history(monkeypatch, tmp_path):
-    history = [ChatMessage(role="user", content=str(i)) for i in range(12)]
-    messages = ollama.build_messages("now?", history, "node 2")
-    assert len(messages) == 10 and messages[1]["content"] == "4" and messages[-1]["content"] == "now?"
-    assert "currently looking at: node 2" in messages[0]["content"]
-    monkeypatch.setattr(ollama, "_PROMPT_PATH", tmp_path / "gone.md")
-    assert "tool results" in ollama.build_messages("x", [], "")[0]["content"]
+    history = [ChatMessage(role="user" if i % 2 == 0 else "assistant", content=str(i)) for i in range(12)]
+    model = Script(say("ok"))
+    asyncio.run(chat(model, "now?", history, "the alerts page")())
+    sent = model.requests[0]
+    assert [m["content"][0]["text"] for m in sent["messages"]][::8] == ["4", "now?"]
+    assert "currently looking at: the alerts page" in sent["system"][0]["text"]
+    assert sent["guardrailConfig"]["guardrailIdentifier"] == "gr-test"
+    monkeypatch.setattr(common, "_PROMPT_PATH", tmp_path / "gone.md")
+    assert "tool results" in common.load_system_prompt()
 
 
 def test_conversations_are_logged_when_enabled(monkeypatch, tmp_path):
-    ollama.save_chat_to_markdown("q", "a", "Rule engine")
+    common.save_chat_to_markdown("q", "a", "Rule engine")
     assert not list(tmp_path.glob("ai_*"))
     monkeypatch.setattr(settings, "SAVE_AI_MARKDOWN", True)
     monkeypatch.setattr(settings, "AI_MARKDOWN_DIR", tmp_path)
-    ollama.save_chat_to_markdown("why?", "because", "Rule engine")
+    common.save_chat_to_markdown("why?", "because", "Rule engine")
     assert "why?" in next(tmp_path.glob("ai_dialog_*.md")).read_text(encoding="utf-8")
     monkeypatch.setattr(settings, "AI_MARKDOWN_DIR", next(tmp_path.glob("ai_dialog_*.md")))
-    ollama.save_chat_to_markdown("q", "a", "Rule engine")
+    common.save_chat_to_markdown("q", "a", "Rule engine")
 
 
 ALERT = {"node": 2, "title": "Water high", "status": "UNRESOLVED"}
@@ -278,16 +256,19 @@ def events(response):
 
 
 def test_chat_streams_from_the_model(monkeypatch):
-    async def fake(messages, _box):
-        assert "the alerts page, node 2" in messages[0]["content"]
+    async def fake(message, _history, focus, _box):
+        assert message == "hi" and focus == "the alerts page, node 2"
         yield {"type": "token", "text": "Hi"}
 
-    monkeypatch.setattr(ai_assistant, "chat_with_tools", fake)
+    monkeypatch.setattr(ai_assistant, "chat_with_bedrock", fake)
+    monkeypatch.setattr(ai_assistant, "bedrock_engine_name", lambda: "Bedrock (test)")
     result = events(assistant_client().post("/api/ai/chat", json={"message": "hi", "page": "alerts", "active_pole": 1}))
-    assert result == [{"type": "token", "text": "Hi"}, {"type": "done", "engine": "Ollama (qwen2.5:7b)"}]
+    assert result == [{"type": "token", "text": "Hi"}, {"type": "done", "engine": "Bedrock (test)"}]
 
 
 def test_chat_falls_back_to_rules_and_reports_failures(monkeypatch):
+    monkeypatch.setattr(ai_assistant, "chat_with_bedrock", lambda *_args: bedrock.chat_with_bedrock(
+        *_args, config=AwsSettings(bedrock_model_id="", bedrock_guardrail_id="")))
     result = events(assistant_client().post("/api/ai/chat", json={"message": "status"}))
     assert result[-1] == {"type": "done", "engine": "Rule engine"}
 
@@ -295,16 +276,12 @@ def test_chat_falls_back_to_rules_and_reports_failures(monkeypatch):
         raise RuntimeError("boom")
         yield
 
-    monkeypatch.setattr(ai_assistant, "chat_with_tools", broken)
+    monkeypatch.setattr(ai_assistant, "chat_with_bedrock", broken)
     result = events(assistant_client().post("/api/ai/chat", json={"message": "status"}))
     assert result == [{"type": "error", "message": "The assistant could not finish that request."}]
 
 
-def test_model_status_and_configuration(monkeypatch):
-    monkeypatch.setattr(settings, "OLLAMA_HOST", settings.OLLAMA_HOST)
-    monkeypatch.setattr(settings, "OLLAMA_MODEL", settings.OLLAMA_MODEL)
-    client = assistant_client()
-    assert client.get("/api/ai/status").json()["online"] is False
-    assert client.post("/api/ai/config", json={"host": " ", "model": "m"}).status_code == 400
-    saved = client.post("/api/ai/config", json={"host": "http://h", "model": "m"}).json()
-    assert saved["model"] == "m" and client.get("/api/ai/config").json() == {"host": "http://h", "model": "m"}
+@pytest.mark.parametrize("configured", [True, False])
+def test_model_status(monkeypatch, configured):
+    monkeypatch.setattr(ai_assistant, "is_configured", lambda: configured)
+    assert assistant_client().get("/api/ai/status").json()["online"] is configured

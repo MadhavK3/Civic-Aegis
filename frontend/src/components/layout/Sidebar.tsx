@@ -13,10 +13,10 @@ import {
   ChevronsRight
 } from 'lucide-react';
 import { Link } from 'react-router';
-import type { PoleId } from '../types/telemetry';
-import { VIEW_PATH, type ActiveView } from '../routes';
-import { NirikshaShield } from './brand/BrandArt';
-import { OPERATOR } from '../constants/operator';
+import type { PoleId } from '../../types/telemetry';
+import { VIEW_PATH, type ActiveView } from '../../routes';
+import { NirikshaShield } from '../brand/BrandArt';
+import { OPERATOR } from '../../constants/operator';
 
 export type { ActiveView };
 

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from fastapi.testclient import TestClient
 
-import main
+from app import main
 from app.connection_manager import ConnectionManager
 from app.db import nodes_repo
 from app.nodes import node_registry
@@ -324,13 +324,9 @@ def test_serial_baud_rate_is_applied(client, monkeypatch):
     assert client.post("/api/ports/config", json={"port": None, "baud_rate": 12345}).status_code == 400
 
 
-def test_mqtt_and_ollama_settings_survive_a_restart(client, monkeypatch, isolated_runtime_settings):
-    from app.core.config import settings
-
+def test_mqtt_settings_survive_a_restart(client, monkeypatch, isolated_runtime_settings):
     for attribute in ("host", "port", "topic", "username", "password", "is_enabled"):
         monkeypatch.setattr(main.mqtt_mgr, attribute, getattr(main.mqtt_mgr, attribute))
-    for attribute in ("OLLAMA_HOST", "OLLAMA_MODEL"):
-        monkeypatch.setattr(settings, attribute, getattr(settings, attribute))
     monkeypatch.setattr(main.mqtt_mgr, "trigger_reconnect", lambda: None)
     monkeypatch.setattr(main.mqtt_mgr, "run_loop", AsyncMock())
 
@@ -340,14 +336,11 @@ def test_mqtt_and_ollama_settings_survive_a_restart(client, monkeypatch, isolate
     # Saving again without a password keeps the stored one
     client.post("/api/mqtt/config", json={"host": "broker.lan", "port": 8883, "username": "pole"})
     assert client.post("/api/mqtt/config", json={"host": " ", "topic": "x"}).status_code == 400
-    assert client.post("/api/ai/config", json={"host": "http://gpu:11434", "model": "llama3"}).json()["persisted"]
 
     main.mqtt_mgr.host, main.mqtt_mgr.password, main.mqtt_mgr.is_enabled = "localhost", None, False
-    settings.OLLAMA_HOST, settings.OLLAMA_MODEL = "http://127.0.0.1:1", "other"
     with TestClient(main.app):
         assert (main.mqtt_mgr.host, main.mqtt_mgr.port, main.mqtt_mgr.password) == ("broker.lan", 8883, "s3cret")
         assert main.mqtt_mgr.topic == "civic-aegis/poles/+/telemetry" and main.mqtt_mgr.is_enabled is True
-        assert (settings.OLLAMA_HOST, settings.OLLAMA_MODEL) == ("http://gpu:11434", "llama3")
 
 
 def test_forecast_status_lists_every_node_in_the_layout(client):

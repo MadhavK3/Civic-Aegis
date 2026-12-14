@@ -17,4 +17,4 @@ description: >-
 Start the backend with the script: on Windows it adds `--loop asyncio:SelectorEventLoop`, which `aiomqtt` needs.
 
 Checks: `GET /api/health`, `GET /api/stream`, `GET /api/ports` on `http://127.0.0.1:8000`. API reference at `/docs`.
-Database: `python backend/init_postgres.py` creates the schema. `backend/clean_db.py` deletes data, so ask first.
+Database: `python backend/scripts/init_postgres.py` creates the schema. `backend/scripts/clean_db.py` deletes data, so ask first.

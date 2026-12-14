@@ -9,7 +9,7 @@ import {
   subscribeSimulationState,
   type SimulationScenario,
   type SimulationState,
-} from '../simulation/simEngine';
+} from '../../simulation/simEngine';
 
 const SCENARIO_LABELS: Record<SimulationScenario, string> = {
   normal: 'Normal Operation',

@@ -12,7 +12,7 @@ Architecture guidelines and operational patterns for the CIVIC-AEGIS FastAPI bac
 
 ## Core Architecture & Patterns
 
-1. **Application Lifecycle (`lifespan` in `backend/main.py`):**
+1. **Application Lifecycle (`lifespan` in `backend/app/main.py`):**
    - Startup: initializes `asyncpg` pool (`init_db()`), starts `batch_flush_worker()`, `serial_mgr.run_loop()`, and `mqtt_mgr.run_loop()`.
    - Shutdown: calls `serial_mgr.stop()`, `mqtt_mgr.stop()`, cancels background tasks, and closes the DB pool (`close_db()`).
 
@@ -25,7 +25,7 @@ Architecture guidelines and operational patterns for the CIVIC-AEGIS FastAPI bac
    - `MqttManager`: `aiomqtt` async subscriber on `civic-aegis/poles/+/telemetry` and `telemetry/#`, exponential reconnect backoff, non-destructive `trigger_reconnect()` on config updates (`POST /api/mqtt/config`), and alert publishing (`QoS 1`).
    - Zero mock generators in production runtimes.
 
-4. **Pipeline Order (`ingest_packet` in `backend/main.py`):**
+4. **Pipeline Order (`ingest_packet` in `backend/app/main.py`):**
    - Only the active stream is accepted; duplicates are dropped and the node is resolved through `node_registry`.
    - `normalize_mesh_packet()` -> `PoleKalmanBank` (synchronized back to `packet["sensors"]`) -> `AnomalyDetectorBank` (EWMA + CUSUM) & `PoleIsolationForestBank` (`scikit-learn` `IsolationForest`) -> `MultiSensorFusionEngine` -> `record_alert_if_new()` -> `buffer_insert_telemetry()` & `ws_manager.broadcast()`.
 
@@ -33,7 +33,7 @@ Architecture guidelines and operational patterns for the CIVIC-AEGIS FastAPI bac
 
 ```powershell
 Push-Location backend
-python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ruff check .
 python -m pytest --cov
 Pop-Location

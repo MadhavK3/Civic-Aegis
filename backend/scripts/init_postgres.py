@@ -4,8 +4,9 @@ import sys
 import asyncpg
 from dotenv import load_dotenv
 
-sys.path.insert(0, os.path.dirname(__file__))
-load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BACKEND_DIR)
+load_dotenv(os.path.join(BACKEND_DIR, ".env"))
 from app.db.schema import create_tables_and_indexes
 
 

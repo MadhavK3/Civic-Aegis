@@ -9,7 +9,7 @@ description: >-
 
 Documents `backend/app/analytics/` and its test coverage under `backend/tests/`.
 
-## Pipeline Stages (Executed in `backend/main.py:ingest_packet`)
+## Pipeline Stages (Executed in `backend/app/main.py:ingest_packet`)
 
 1. **1D Kalman Smoothing (`kalman.py`):**
    - Smooths `water_depth`, `voltage`, and `current_a` per pole using sensor-tuned Q/R variances.

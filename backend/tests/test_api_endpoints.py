@@ -2,8 +2,8 @@ import asyncio
 import json
 from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
-from app.ai.ollama import ModelUnavailable
-from main import app, ingest_packet, mqtt_mgr
+from app.ai.common import ModelUnavailable
+from app.main import app, ingest_packet, mqtt_mgr
 
 
 client = TestClient(app)
@@ -103,7 +103,7 @@ def test_ai_chat_falls_back_to_the_rule_engine():
     with (
         patch("app.ai.tools.get_recent_telemetry", new=AsyncMock(return_value=[])),
         patch("app.ai.tools.get_alerts", new=AsyncMock(return_value=[])),
-        patch("app.routers.ai_assistant.chat_with_tools", new=unavailable),
+        patch("app.routers.ai_assistant.chat_with_bedrock", new=unavailable),
         patch("app.routers.ai_assistant.save_chat_to_markdown"),
     ):
         resp = client.post("/api/ai/chat", json={"message": "Assess overall fleet health"})
@@ -126,9 +126,9 @@ def test_ingest_packet_populates_kalman_and_ml_fields():
         },
     }
     with (
-        patch("main.buffer_insert_telemetry", new=AsyncMock()),
-        patch("main.ws_manager.broadcast", new=AsyncMock()),
-        patch("main.store_alert", new=AsyncMock(return_value=("duplicate", None))),
+        patch("app.main.buffer_insert_telemetry", new=AsyncMock()),
+        patch("app.main.ws_manager.broadcast", new=AsyncMock()),
+        patch("app.main.store_alert", new=AsyncMock(return_value=("duplicate", None))),
     ):
         asyncio.run(ingest_packet(pkt))
     assert "anomaly_score" in pkt

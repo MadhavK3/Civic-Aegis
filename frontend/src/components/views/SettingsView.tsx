@@ -8,7 +8,6 @@ import { parseThreshold } from '../../utils/reporting';
 import type { PortInfo } from '../../types/telemetry';
 import { TelemetrySourceCard } from '../settings/TelemetrySourceCard';
 import { VoltageFloodThresholdCard } from '../settings/VoltageFloodThresholdCard';
-import { OllamaConfigCard } from '../settings/OllamaConfigCard';
 import { DatabaseMaintenanceCard } from '../settings/DatabaseMaintenanceCard';
 
 interface SettingsViewProps {
@@ -45,12 +44,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [dbName, setDbName] = useState<string>('');
   const [dbStatusMsg, setDbStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [isUpdatingDb, setIsUpdatingDb] = useState<boolean>(false);
-
-  // Ollama AI local engine configuration state
-  const [ollamaHost, setOllamaHost] = useState<string>('');
-  const [ollamaModel, setOllamaModel] = useState<string>('');
-  const [ollamaStatusMsg, setOllamaStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
-  const [isUpdatingOllama, setIsUpdatingOllama] = useState<boolean>(false);
 
   // Operational mode & MQTT configuration state
   const [activeInputMode, setActiveInputMode] = useState<'serial' | 'mqtt'>('serial');
@@ -102,7 +95,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  // Fetch initial db configuration, Ollama, and MQTT configuration from backend
+  // Fetch initial db configuration and MQTT configuration from backend
   useEffect(() => {
     apiFetch(`/api/telemetry/db-config`)
       .then((res) => res.json())
@@ -134,14 +127,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       .then((res) => res.json())
       .then((cfg) => {
         if (cfg.stream) setActiveInputMode(cfg.stream);
-      })
-      .catch(() => {});
-
-    apiFetch(`/api/ai/config`)
-      .then((res) => res.json())
-      .then((cfg) => {
-        if (cfg.host) setOllamaHost(cfg.host);
-        if (cfg.model) setOllamaModel(cfg.model);
       })
       .catch(() => {});
 
@@ -179,33 +164,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } finally {
       setIsUpdatingDb(false);
       setTimeout(() => setDbStatusMsg(null), 5000);
-    }
-  };
-
-  const handleSaveOllamaConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsUpdatingOllama(true);
-    setOllamaStatusMsg(null);
-    try {
-      const res = await apiFetch(`/api/ai/config`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          host: ollamaHost.trim(),
-          model: ollamaModel.trim()
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.detail || 'Failed to update Ollama configuration');
-      }
-      setOllamaStatusMsg({ text: `Model "${ollamaModel.trim()}" configured and saved!`, isError: false });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to save Ollama configuration';
-      setOllamaStatusMsg({ text: msg, isError: true });
-    } finally {
-      setIsUpdatingOllama(false);
-      setTimeout(() => setOllamaStatusMsg(null), 5000);
     }
   };
 
@@ -296,17 +254,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onChange={(uid, value) => setSiteThresholds((prev) => ({ ...prev, [uid]: value }))}
           onApply={handleSaveThresholds}
           saving={isSavingThresholds}
-        />
-
-        {/* Card 3: Ollama configuration */}
-        <OllamaConfigCard
-          ollamaHost={ollamaHost}
-          setOllamaHost={setOllamaHost}
-          ollamaModel={ollamaModel}
-          setOllamaModel={setOllamaModel}
-          ollamaStatusMsg={ollamaStatusMsg}
-          isUpdatingOllama={isUpdatingOllama}
-          onSaveOllama={handleSaveOllamaConfig}
         />
 
         {/* Card 5: Database Maintenance */}

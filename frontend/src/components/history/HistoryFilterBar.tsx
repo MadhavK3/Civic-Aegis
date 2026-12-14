@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { Search, Filter, X, RefreshCw, Download } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
-import { PoleSelectDropdown } from '../PoleSelectDropdown';
+import { PoleSelectDropdown } from '../ui/PoleSelectDropdown';
 import { Button } from '../ui/primitives';
 
 export type UprightFilter = 'all' | 'upright' | 'tilted';

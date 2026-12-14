@@ -8,7 +8,6 @@ const routes = (stream = 'serial') => ({
   '/api/telemetry/db-config': { host: 'db.local', port: 5432, database: 'iot', user: 'svc', password: '' },
   '/api/mqtt': { connected: false, host: 'broker.local', port: 1883, topic: 'sensors/#', status: 'DISCONNECTED' },
   '/api/stream': { stream, active: stream },
-  '/api/ai/config': { model: 'qwen2.5:7b', host: 'http://localhost:11434', online: true, available_models: ['qwen2.5:7b'] },
   '/api/forecast/thresholds': { pole_thresholds_cm: { '2': 10 } },
   '/api/telemetry/status': { connected: true },
   '/api/': { status: 'success' }
@@ -66,7 +65,7 @@ describe('Settings', () => {
     expect(JSON.parse(String(posts(fetchMock, '/api/mqtt/config')[0][1]!.body))).toMatchObject({ host: '10.0.0.5', port: 1884, topic: 'site/#' });
   });
 
-  it('saves warning limits, the model, the database and purges data', async () => {
+  it('saves warning limits and the database and purges data', async () => {
     const fetchMock = stubFetch(routes());
     const onResetData = vi.fn();
     vi.stubGlobal('confirm', vi.fn(() => true));
@@ -77,9 +76,6 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save warning limits' }));
     expect(await screen.findByText('Warning limits saved.')).toBeTruthy();
     expect(JSON.parse(String(posts(fetchMock, '/api/forecast/thresholds')[0][1]!.body))).toEqual({ pole_id: null, warning_threshold_cm: 20 });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save Ollama Configuration' }));
-    expect(await screen.findByText(/configured and saved/)).toBeTruthy();
 
     fireEvent.change(await screen.findByDisplayValue('db.local'), { target: { value: 'db2' } });
     fireEvent.change(screen.getByDisplayValue('5432'), { target: { value: '5433' } });
@@ -101,9 +97,7 @@ describe('Settings', () => {
     expect(screen.getByText(/No COM Ports Detected/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /MQTT/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('Could not switch');
-    for (const [placeholder, value] of [['Database host', 'db'], ['Address of the Ollama server', 'http://ollama']] as const) {
-      fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
-    }
+    fireEvent.change(screen.getByPlaceholderText('Database host'), { target: { value: 'db' } });
     const form = screen.getByRole('button', { name: /Save & Reconnect DB/ }).closest('form')!;
     fireEvent.submit(form);
     expect(await screen.findByText('Refused by server')).toBeTruthy();

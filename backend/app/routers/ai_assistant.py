@@ -2,24 +2,15 @@ import json
 import logging
 from typing import AsyncIterator, Dict, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from app.ai.bedrock import bedrock_engine_name, chat_with_bedrock
+from app.ai.bedrock import bedrock_engine_name, chat_with_bedrock, is_configured
+from app.ai.common import ModelUnavailable, save_chat_to_markdown
 from app.ai.diagnostics import build_offline_ai_response
-from app.ai.ollama import (
-    ModelUnavailable,
-    build_messages,
-    chat_with_tools,
-    get_ollama_host,
-    get_ollama_model,
-    is_model_available,
-    save_chat_to_markdown,
-    save_ollama_config,
-)
-from app.ai.schemas import ChatRequest, OllamaConfigRequest
+from app.ai.schemas import ChatRequest
 from app.ai.tools import AssistantToolbox
-from app.core.config import settings
+from app.aws.settings import aws_settings
 
 logger = logging.getLogger("routers.ai")
 
@@ -39,13 +30,9 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
         return ", ".join(parts)
 
     async def events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
-        reply, engine = "", f"Ollama ({get_ollama_model()})"
+        reply, engine = "", bedrock_engine_name()
         try:
-            if settings.AI_PROVIDER == "bedrock":
-                engine = bedrock_engine_name()
-                stream = chat_with_bedrock(req.message, req.history or [], focus_text(req), toolbox)
-            else:
-                stream = chat_with_tools(build_messages(req.message, req.history or [], focus_text(req)), toolbox)
+            stream = chat_with_bedrock(req.message, req.history or [], focus_text(req), toolbox)
             async for event in stream:
                 reply += event.get("text", "")
                 yield event
@@ -78,17 +65,7 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
 
     @router.get("/status")
     async def status():
-        return {"model": get_ollama_model(), "online": await is_model_available()}
-
-    @router.get("/config")
-    async def get_ai_config():
-        return {"host": get_ollama_host(), "model": get_ollama_model()}
-
-    @router.post("/config")
-    async def update_ai_config(req: OllamaConfigRequest):
-        if not req.model.strip() or not req.host.strip():
-            raise HTTPException(status_code=400, detail="Host and model cannot be blank.")
-        saved = save_ollama_config(req.host.strip(), req.model.strip())
-        return {"status": "success", "host": get_ollama_host(), "model": get_ollama_model(), "persisted": saved}
+        # Whether it is set up, not a live call: every call to the model is billed
+        return {"model": aws_settings.bedrock_model_id, "online": is_configured()}
 
     return router

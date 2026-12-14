@@ -3,7 +3,7 @@ import os
 import asyncpg
 from dotenv import load_dotenv
 
-load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
 
 async def clean_database():
     conn = await asyncpg.connect(

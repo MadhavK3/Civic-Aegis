@@ -20,6 +20,6 @@ Documents time-series telemetry persistence and the Assign -> Track -> Resolve a
 ## Commands
 
 ```powershell
-python backend/init_postgres.py
-python backend/clean_db.py
+python backend/scripts/init_postgres.py
+python backend/scripts/clean_db.py
 ```

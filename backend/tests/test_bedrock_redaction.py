@@ -13,7 +13,7 @@ from botocore.stub import Stubber
 
 from app.ai import bedrock
 from app.ai.bedrock import chat_with_bedrock, tool_config
-from app.ai.ollama import ModelUnavailable
+from app.ai.common import ModelUnavailable
 from app.ai.redaction import PlaceholderVault
 from app.ai.schemas import ChatMessage
 from app.ai.tools import AssistantToolbox

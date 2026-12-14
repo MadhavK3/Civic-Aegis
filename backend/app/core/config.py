@@ -1,11 +1,15 @@
 import os
 from pathlib import Path
 from typing import Optional
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 # Locate and load environment variables from backend/.env
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BACKEND_DIR / ".env")
+# The project root .env, which docker compose also reads, fills what is still unset or empty
+for _key, _value in dotenv_values(BACKEND_DIR.parent / ".env").items():
+    if _value and not os.environ.get(_key):
+        os.environ[_key] = _value
 
 
 def _get_bool(key: str, default: bool) -> bool:
@@ -63,27 +67,19 @@ class Settings:
     MQTT_USERNAME: Optional[str] = os.getenv("MQTT_USERNAME", "").strip() or None
     MQTT_PASSWORD: Optional[str] = os.getenv("MQTT_PASSWORD", "").strip() or None
     MQTT_CLIENT_ID: str = os.getenv("MQTT_CLIENT_ID", "civic-aegis_backend_ingestor")
+    # Client certificate for brokers that require one (AWS IoT Core, port 8883)
+    MQTT_CLIENT_CERT: str = os.getenv("MQTT_CLIENT_CERT", "").strip()
+    MQTT_CLIENT_KEY: str = os.getenv("MQTT_CLIENT_KEY", "").strip()
 
-    # Ollama AI Engine
-    OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
-    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
-    # A 7B model on a CPU-only machine can take minutes over a long tool-calling turn
-    OLLAMA_TIMEOUT_SEC: float = float(os.getenv("OLLAMA_TIMEOUT_SEC", "180"))
+    # Assistant chat log; the model itself is set by the BEDROCK_* values in app/aws/settings.py
     SAVE_AI_MARKDOWN: bool = _get_bool("SAVE_AI_MARKDOWN", True)
     AI_MARKDOWN_DIR: Path = BACKEND_DIR / os.getenv("AI_MARKDOWN_DIR", "data/ai_logs")
-    # ollama (local) or bedrock (AWS, placeholders only); the rule engine stays the fallback
-    AI_PROVIDER: str = os.getenv("AI_PROVIDER", "ollama").strip().lower()
 
-    # Access control: local accounts (default), alb behind the internal load balancer, off for development
-    AUTH_MODE: str = os.getenv("AUTH_MODE", "local").strip().lower()
+    # Access control: cognito accounts (default), alb behind the internal load balancer, off for development.
+    # "local" was the earlier name of the sign-in screen and still selects it.
+    AUTH_MODE: str = os.getenv("AUTH_MODE", "cognito").strip().lower().replace("local", "cognito")
     # Signs session cookies; empty creates data/auth_secret on first use
     AUTH_SECRET: str = os.getenv("AUTH_SECRET", "").strip()
-    # Sends sign-up and password reset codes; without a host they are written to the server log
-    SMTP_HOST: str = os.getenv("SMTP_HOST", "").strip()
-    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
-    SMTP_USER: str = os.getenv("SMTP_USER", "").strip()
-    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
-    SMTP_FROM: str = os.getenv("SMTP_FROM", "").strip()
     CORS_ORIGINS: list = [
         o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()
     ]

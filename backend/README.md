@@ -6,17 +6,16 @@ FastAPI service that reads sensor nodes over serial or MQTT, checks for hazards,
 
 ```
 backend/
-├── main.py                 Startup, shutdown, ingest path, health check
-├── init_postgres.py        Creates the database and tables
-├── clean_db.py             Wipes stored data
+├── scripts/                init_postgres.py (creates the schema), clean_db.py (wipes data)
 ├── app/
+│   ├── main.py             Startup, shutdown, ingest path, health check
 │   ├── core/               config (.env), hazards (limits), wire (message format), text
 │   ├── nodes/              registry of nodes and networks, board to node matching
 │   ├── protocols/          normalizer, serial_manager, serial_pool, mqtt_manager, stream_source
 │   ├── analytics/          kalman, anomaly, isolation_forest, tilt_kinematics, fusion_engine
 │   ├── forecasting/        FloodCast training and inference, see its README
 │   ├── db/                 connection, schema, buffer, and one repository per table group
-│   ├── ai/                 tools, ollama client, diagnostics (rule based fallback)
+│   ├── ai/                 tools, Bedrock client, diagnostics (rule based fallback)
 │   ├── routers/            nodes, telemetry, alerts, forecast, stream, ports, mqtt, assistant, websockets
 │   └── prompts/            assistant system prompt
 └── tests/
@@ -39,7 +38,7 @@ backend/
 ..\scripts\start-backend.ps1
 ```
 
-The start script uses `uvicorn main:app`. On Windows it selects the selector event loop, which the MQTT client needs.
+The start script uses `uvicorn app.main:app`. On Windows it selects the selector event loop, which the MQTT client needs.
 
 ## Settings
 
@@ -54,7 +53,7 @@ Copy `.env.example` to `.env`.
 | `STREAM_SOURCE` | Stream used until one is chosen in Settings, `serial` or `mqtt` |
 | `SERIAL_PORT`, `SERIAL_BAUD` | Gateway port. Blank port means auto detect |
 | `MQTT_ENABLED`, `MQTT_BROKER_HOST`, `MQTT_BROKER_PORT`, `MQTT_TOPIC`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `MQTT_CLIENT_ID` | Broker |
-| `OLLAMA_HOST`, `OLLAMA_MODEL` | Assistant model |
+| `BEDROCK_MODEL_ID`, `BEDROCK_GUARDRAIL_ID`, `BEDROCK_GUARDRAIL_VERSION` | Assistant model and its guardrail |
 | `SAVE_AI_MARKDOWN`, `AI_MARKDOWN_DIR` | Assistant logs |
 
 ## Tests

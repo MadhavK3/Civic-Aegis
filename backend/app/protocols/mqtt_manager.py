@@ -80,6 +80,8 @@ class MqttManager:
             password=self.password,
             identifier=self.client_id,
             timeout=5.0,
+            tls_params=aiomqtt.TLSParameters(certfile=settings.MQTT_CLIENT_CERT, keyfile=settings.MQTT_CLIENT_KEY)
+            if settings.MQTT_CLIENT_CERT else None,
         ) as client:
             self.client = client
             self.is_connected = True

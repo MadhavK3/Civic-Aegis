@@ -20,10 +20,10 @@ describe('assistant panel', () => {
   beforeEach(() => setLayout(makeLayout()));
 
   it('knows the page and node, and says when the model is offline', async () => {
-    stubFetch({ '/api/ai/status': { model: 'qwen2.5:7b', online: false } });
+    stubFetch({ '/api/ai/status': { model: '', online: false } });
     open();
     expect(screen.getByText('Looking at the alerts page, Node 2')).toBeTruthy();
-    expect(await screen.findByText(/qwen2.5:7b is not available/)).toBeTruthy();
+    expect(await screen.findByText(/assistant model is not set up/)).toBeTruthy();
   });
 
   it('streams a reply and sends a proposal only after Confirm', async () => {
@@ -35,13 +35,13 @@ describe('assistant panel', () => {
           { type: 'token', text: 'Ready ' },
           { type: 'token', text: 'now.' },
           { type: 'action', action: proposal },
-          { type: 'done', engine: 'Ollama (m)' }
+          { type: 'done', engine: 'Bedrock (m)' }
         ]),
       '/api/alerts/1/resolve': { status: 'success' }
     });
     open();
     ask('resolve alert 1');
-    expect(await screen.findByText('Ollama (m)')).toBeTruthy();
+    expect(await screen.findByText('Bedrock (m)')).toBeTruthy();
     expect(screen.getByText('Ready now.')).toBeTruthy();
     const resolved = () => fetchMock.mock.calls.filter(([url]) => String(url).includes('/resolve'));
     expect(resolved()).toHaveLength(0);

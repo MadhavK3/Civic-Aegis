@@ -24,7 +24,7 @@ const open = () =>
     </AuthGate>
   );
 
-const signedOut = () => reply({ mode: 'local', user: null });
+const signedOut = () => reply({ mode: 'cognito', user: null });
 const user = () => reply({ user: { name: 'Asha', email: 'asha@example.test' } });
 
 describe('sign-in gate', () => {
@@ -43,20 +43,67 @@ describe('sign-in gate', () => {
     expect(await screen.findByText('dashboard')).toBeTruthy();
   });
 
-  it('registers with the emailed code', async () => {
-    const calls = serve({ session: signedOut, register: () => reply({ status: 'code_sent' }, 202), verify: user });
-    open();
-    await screen.findByRole('heading', { name: 'Sign in' });
+  const fillDetails = () => {
     press('Create account');
     type('Full name', 'Asha');
     type('Email', 'asha@example.test');
+    type('Mobile number', '9876543210');
     type('Password', 'first-password');
-    press('Send code');
-    await screen.findByRole('heading', { name: 'Check your email' });
-    type('Code', '123456');
-    press('Verify and continue');
+    type('Confirm password', 'first-password');
+    type('Birthdate', '1990-05-17');
+    press('Create account');
+  };
+
+  it('registers with the emailed code, then the texted one', async () => {
+    const calls = serve({
+      session: signedOut,
+      register: () => reply({ status: 'code_sent' }, 202),
+      'register/confirm': () => reply({ user: { name: 'Asha', email: 'asha@example.test' }, sms: 'sent' }),
+      'register/phone/verify': () => reply({ status: 'verified' })
+    });
+    open();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fillDetails();
+
+    await screen.findByLabelText('Email code');
+    type('Email code', '123456');
+    press('Confirm email');
+    await screen.findByLabelText('Text message code');
+    expect(screen.queryByText('dashboard')).toBeNull();
+    type('Text message code', '654321');
+    press('Verify mobile number');
+
     expect(await screen.findByText('dashboard')).toBeTruthy();
-    expect(calls.at(-1)).toEqual({ path: 'verify', body: { email: 'asha@example.test', password: 'first-password', code: '123456' } });
+    expect(calls.slice(1).map((call) => call.path)).toEqual(['register', 'register/confirm', 'register/phone/verify']);
+    expect(calls.at(-1)?.body).toEqual({ code: '654321' });
+  });
+
+  it('opens the dashboard when the texted code is skipped', async () => {
+    serve({
+      session: signedOut,
+      register: () => reply({ status: 'code_sent' }, 202),
+      'register/confirm': () => reply({ user: { name: 'Asha', email: 'asha@example.test' }, sms: 'sent' })
+    });
+    open();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    fillDetails();
+    await screen.findByLabelText('Email code');
+    type('Email code', '123456');
+    press('Confirm email');
+    await screen.findByLabelText('Text message code');
+    press('Skip for now');
+    expect(await screen.findByText('dashboard')).toBeTruthy();
+  });
+
+  it('asks an unconfirmed account for its email code', async () => {
+    serve({ session: signedOut, login: () => reply({ detail: 'Confirm your email first. We sent you a new code.' }, 409) });
+    open();
+    await screen.findByRole('heading', { name: 'Sign in' });
+    type('Email', 'asha@example.test');
+    type('Password', 'first-password');
+    press('Sign in');
+    expect(await screen.findByLabelText('Email code')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('Confirm your email first. We sent you a new code.');
   });
 
   it('resets a forgotten password', async () => {

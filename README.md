@@ -1,6 +1,6 @@
 # CIVIC-AEGIS - Distributed IoT Electrocution & Structural Tilt Monitoring Network
 
-<p align="left"><a href="https://www.espressif.com/"><img src="https://img.shields.io/badge/ESP32-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32" /></a> <a href="https://mqtt.org/"><img src="https://img.shields.io/badge/MQTT-660099?style=for-the-badge&logo=eclipse-mosquitto&logoColor=white" alt="MQTT" /></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a> <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" /></a> <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" /></a> <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" /></a> <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" /></a> <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" /></a> <a href="https://ollama.ai/"><img src="https://img.shields.io/badge/Ollama_AI-000000?style=for-the-badge&logo=ollama&logoColor=white" alt="Ollama AI" /></a></p>
+<p align="left"><a href="https://www.espressif.com/"><img src="https://img.shields.io/badge/ESP32-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32" /></a> <a href="https://mqtt.org/"><img src="https://img.shields.io/badge/MQTT-660099?style=for-the-badge&logo=eclipse-mosquitto&logoColor=white" alt="MQTT" /></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a> <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" /></a> <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" /></a> <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" /></a> <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" /></a> <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" /></a></p>
 
 
 > **Live Interactive Demo:** [Civic-Aegis - AI-Powered Environmental & Infrastructure Hazard Monitoring System](https://om29dev.github.io/civic-aegis/)  
@@ -43,7 +43,7 @@
 
 ### The assistant
 
-The assistant is a panel docked beside the page. It runs on a local [Ollama](https://ollama.com) model (`qwen2.5:7b` by default) and can read the site layout, live and past readings, statistics, alerts, forecasts, water limits and system health. It never sees passwords. It can suggest assigning or resolving an alert or changing a water limit, and nothing changes until you press **Confirm**. Without Ollama it says so and answers from fixed safety rules.
+The assistant is a panel docked beside the page. It runs on an [Amazon Bedrock](https://aws.amazon.com/bedrock/) model behind a guardrail and can read the site layout, live and past readings, statistics, alerts, forecasts, water limits and system health. The model receives placeholders in place of node names, places and people, and never sees passwords. It can suggest assigning or resolving an alert or changing a water limit, and nothing changes until you press **Confirm**. Without Bedrock it says so and answers from fixed safety rules.
 
 ---
 
@@ -60,7 +60,7 @@ flowchart LR
     WS --> UI["React dashboard"]
     DB --> API["REST API"]
     API --> UI
-    API --> AI["Assistant and Ollama"]
+    API --> AI["Assistant and Bedrock"]
 ```
 
 Only one data stream is active at a time, **Serial** or **MQTT**, chosen in Settings. Only the active stream is analysed, stored, alarmed and shown. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
@@ -76,7 +76,7 @@ Only one data stream is active at a time, **Serial** or **MQTT**, chosen in Sett
 | **Python** | 3.10+ | CI uses 3.12 |
 | **Node.js** | 22.22+ or 24.15+ | CI uses 24 |
 | **PostgreSQL** | 14+ | Readings, alerts and the site layout |
-| **Ollama** | Latest | Optional, for the assistant |
+| **AWS account** | | Sign-in (Cognito) and, optionally, the assistant (Bedrock) |
 
 ### Set up
 
@@ -91,11 +91,7 @@ cd Civic-Aegis
 
 The backend script creates `backend/.venv`, copies `backend/.env.example` to `backend/.env` if you have none, and creates the database tables. Check the database password and port in `backend/.env`.
 
-For the assistant, install Ollama and download the model (about 5 GB):
-
-```powershell
-ollama pull qwen2.5:7b
-```
+For the assistant, enable a model and create a guardrail in Amazon Bedrock, then set `AWS_REGION`, `BEDROCK_MODEL_ID` and `BEDROCK_GUARDRAIL_ID` in `backend/.env`. Every question is billed to the account.
 
 ### Optional dashboard settings
 

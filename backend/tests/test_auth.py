@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, FastAPI, WebSocket
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-import main
+from app import main
 from app.auth.alb import AlbIdentityVerifier, AuthError
 from app.auth.guards import auth_state, enforce_route_policy, required_role
 from app.auth.principal import LOCAL_PRINCIPAL, Principal, role_from_groups
@@ -122,7 +122,6 @@ def test_roles_rank_admin_over_operator_over_viewer():
     ("POST", "/api/alerts/resolve-all", "operator"),
     ("POST", "/api/alerts/reset", "admin"),
     ("POST", "/api/ai/chat", "operator"),
-    ("POST", "/api/ai/config", "admin"),
     ("POST", "/api/stream", "admin"),
     ("POST", "/api/mqtt/config", "admin"),
     ("POST", "/api/ports/config", "admin"),
@@ -227,7 +226,7 @@ def test_auth_off_lets_the_local_developer_do_everything():
     client = TestClient(small_app())
     assert client.post("/api/stream").status_code == 200
     with pytest.raises(ValueError):
-        auth_state.configure("cognito")
+        auth_state.configure("password-file")
 
 
 def test_disabled_users_are_looked_up_once_and_forgotten_on_change(monkeypatch):

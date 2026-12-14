@@ -7,7 +7,9 @@ os.environ["MQTT_ENABLED"] = "false"
 os.environ["AUTH_MODE"] = "off"
 os.environ["SAVE_AI_MARKDOWN"] = "false"
 os.environ["SERIAL_PORT"] = ""
-os.environ["OLLAMA_HOST"] = "http://127.0.0.1:1"
+# Set but empty, so a developer's .env can never make a test call the real model
+os.environ["BEDROCK_MODEL_ID"] = ""
+os.environ["BEDROCK_GUARDRAIL_ID"] = ""
 os.environ["STREAM_SOURCE"] = "serial"
 os.environ["GEOCODER_URL"] = ""
 os.environ["BIGDATACLOUD_API_KEY"] = ""
@@ -37,7 +39,7 @@ def isolated_stream_selection(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_runtime_settings(tmp_path, monkeypatch):
-    """MQTT and Ollama settings saved by a test go to a throwaway file, never the operator's."""
+    """MQTT settings saved by a test go to a throwaway file, never the operator's."""
     from app.core.runtime_settings import runtime_settings
 
     monkeypatch.setattr(runtime_settings, "path", tmp_path / "runtime_settings.json")
@@ -60,7 +62,7 @@ def no_real_hardware(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def isolated_thresholds(tmp_path, monkeypatch):
-    from main import floodcast_service
+    from app.main import floodcast_service
 
     monkeypatch.setattr(floodcast_service, "thresholds_path", tmp_path / "site_thresholds.json")
     saved = floodcast_service.get_site_thresholds()

@@ -1,7 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { Filter, RefreshCw, Download, FileText, Printer } from 'lucide-react';
 import type { PoleId } from '../../types/telemetry';
-import { PoleSelectDropdown } from '../PoleSelectDropdown';
+import { PoleSelectDropdown } from '../ui/PoleSelectDropdown';
 
 export type ReportWindow = '1h' | '6h' | '24h' | '7d';
 

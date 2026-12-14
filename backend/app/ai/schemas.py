@@ -12,8 +12,3 @@ class ChatRequest(BaseModel):
     history: Optional[List[ChatMessage]] = []
     active_pole: Optional[int] = None
     page: Optional[str] = None
-
-
-class OllamaConfigRequest(BaseModel):
-    host: str
-    model: str

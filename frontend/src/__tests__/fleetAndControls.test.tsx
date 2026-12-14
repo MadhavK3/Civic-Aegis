@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FleetNodesView } from '../components/views/FleetNodesView';
-import { MarkdownContent } from '../components/MarkdownContent';
-import { PoleSelectDropdown } from '../components/PoleSelectDropdown';
+import { MarkdownContent } from '../components/assistant/MarkdownContent';
+import { PoleSelectDropdown } from '../components/ui/PoleSelectDropdown';
 import { KpiCard, SegmentedControl, Sparkline } from '../components/ui/primitives';
 import { setLayout } from '../state/nodes';
 import { makeLayout, makePacket, stubFetch } from './helpers';
