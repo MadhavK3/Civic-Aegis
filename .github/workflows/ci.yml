@@ -178,7 +178,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Config and deployment verifier unit tests
-        run: python -m pytest -q tests/test_config.py tests/test_verify_deployed.py
+        run: python -m pytest -q tests/test_lightsail.py
 
   aws-stacks:
     runs-on: ubuntu-latest
