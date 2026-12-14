@@ -11,7 +11,7 @@ def compute_tilt_angles(
     Computes pitch, roll, and total tilt deviation from 3-axis accelerometer data (in m/s^2 or g).
     - Pitch (deg): Rotation around Y axis
     - Roll (deg): Rotation around X axis
-    - Tilt Deviation (deg): Absolute angular tilt deviation from vertical (Z-axis).
+    - Tilt Deviation (deg): Angle from vertical (Z-axis), 0 upright to 180 upside down.
     """
     if ax is None or ay is None or az is None:
         return {"pitch": None, "roll": None, "tilt_angle": None}
@@ -30,8 +30,8 @@ def compute_tilt_angles(
     roll = math.atan2(-ax, az) * (180.0 / math.pi)
 
     # Total tilt angle relative to upright vertical (Z-axis aligned with gravity)
-    # cos(theta) = az / norm
-    clamped_cos = max(-1.0, min(1.0, abs(az) / norm))
+    # cos(theta) = az / norm; keep the sign so an upside-down pole reads near 180 degrees
+    clamped_cos = max(-1.0, min(1.0, az / norm))
     tilt_deviation = math.acos(clamped_cos) * (180.0 / math.pi)
 
     return {

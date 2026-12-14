@@ -46,7 +46,7 @@ class Settings:
     # Seconds between attempts to reach PostgreSQL when it was down at start-up
     DB_RETRY_MAX_SEC: float = float(os.getenv("DB_RETRY_MAX_SEC", "30"))
     # Days of telemetry and forecasts kept; 0 keeps everything
-    TELEMETRY_RETENTION_DAYS: float = float(os.getenv("TELEMETRY_RETENTION_DAYS", "90"))
+    TELEMETRY_RETENTION_DAYS: float = float(os.getenv("TELEMETRY_RETENTION_DAYS", "30"))
     FORECAST_RETENTION_DAYS: float = float(os.getenv("FORECAST_RETENTION_DAYS", "30"))
     # One stored forecast per node per this many seconds
     FORECAST_PERSIST_INTERVAL_SEC: float = float(os.getenv("FORECAST_PERSIST_INTERVAL_SEC", "60"))

@@ -66,6 +66,11 @@ class ForecastSystemStatusResponse(BaseModel):
     valid_domain_bounds: Dict[str, float] = Field(default_factory=dict)
     pole_statuses: Dict[int, ForecastStatus] = Field(default_factory=dict)
     limitations: List[str] = Field(default_factory=list)
+    experimental: bool = True
+    experimental_note: str = (
+        "Experimental: on the FloodNet test period most early warnings were false alarms. "
+        "Do not rely on it as the only flood warning."
+    )
     error: Optional[str] = None
 
 
