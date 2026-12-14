@@ -6,6 +6,8 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
+    mem_limit: 256m
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=30", "-c", "work_mem=4MB"]
     volumes:
       - pg_data:/var/lib/postgresql/data
 
@@ -23,6 +25,7 @@ services:
     volumes:
       - ./certs:/certs:ro
       - app_data:/srv/backend/data
+    mem_limit: 400m
     depends_on:
       - db
 
@@ -39,6 +42,7 @@ services:
       - ./frontend/dist:/srv:ro
       - caddy_data:/data
       - caddy_config:/config
+    mem_limit: 64m
     depends_on:
       - backend
 

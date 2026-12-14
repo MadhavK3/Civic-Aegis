@@ -1,10 +1,4 @@
 {$DOMAIN_NAME} {
-    # Every account has full control, so strangers must not create their own.
-    # Delete this block to open self sign-up.
-    handle /api/auth/register* {
-        header Content-Type application/json
-        respond `{"detail":"Registration is closed. Ask the site owner for an account."}` 403
-    }
     handle /api/* {
         reverse_proxy backend:8000
     }

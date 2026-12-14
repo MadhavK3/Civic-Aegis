@@ -5,6 +5,7 @@ and the certificates. Safe to run again after any change.
 
     python infra/scripts/deploy.py                  # deploy
     python infra/scripts/deploy.py --accounts       # only the Cognito user pool, and print its ids
+    python infra/scripts/deploy.py --delete-legacy  # deploy, then delete the old aegis-node server and its snapshot
 
 The server needs no access to GitHub. Keys and certificates are kept in ~/.civic-aegis, never in the repo.
 """
@@ -31,6 +32,8 @@ STACK = f"{PREFIX}-lightsail"
 ACCOUNTS_STACK = f"{PREFIX}-accounts"
 KEY = HOME / "deploy_key"
 REMOTE = "/opt/civic-aegis"
+LEGACY_INSTANCE = "aegis-node"
+LEGACY_SNAPSHOT = "aegis-node-before-redeploy"
 
 
 def run(*args, **kwargs) -> str:
@@ -169,7 +172,7 @@ def settings_file(out: dict, host: str, endpoint: str) -> str:
         "AUTH_MODE": "cognito", **accounts_settings(),
         "AWS_REGION": REGION, "STREAM_SOURCE": "mqtt", "SAVE_AI_MARKDOWN": "false",
         "MQTT_BROKER_HOST": endpoint, "MQTT_BROKER_PORT": "8883", "MQTT_CLIENT_ID": f"{PREFIX}-server",
-        "DB_USER": "aegis", "DB_NAME": "aegis",
+        "DB_USER": "aegis", "DB_NAME": "aegis", "TELEMETRY_RETENTION_DAYS": "30",
     }
     return "".join(f"{key}={value}\n" for key, value in values.items())
 
@@ -206,7 +209,22 @@ def wait_for_site(host: str):
     raise SystemExit(f"https://{host}/api/health did not answer. Check `docker compose logs` on the server.")
 
 
-def deploy():
+def delete_legacy(ip: str):
+    """Removes the first server and its snapshot, but only once the static IP is on the new one."""
+    attached = next((i["attachedTo"] for i in aws("lightsail", "get-static-ips")["staticIps"]
+                     if i["name"] == f"{PREFIX}-ip"), None)
+    if attached != f"{PREFIX}-web":
+        raise SystemExit(f"Static IP {ip} is attached to {attached}, not {PREFIX}-web; legacy server kept.")
+    names = {i["name"] for i in aws("lightsail", "get-instances")["instances"]}
+    if LEGACY_INSTANCE in names:
+        aws("lightsail", "delete-instance", "--instance-name", LEGACY_INSTANCE)
+    snapshots = {s["name"] for s in aws("lightsail", "get-instance-snapshots")["instanceSnapshots"]}
+    if LEGACY_SNAPSHOT in snapshots:
+        aws("lightsail", "delete-instance-snapshot", "--instance-snapshot-name", LEGACY_SNAPSHOT)
+    print(f"Deleted {LEGACY_INSTANCE} and {LEGACY_SNAPSHOT} where they existed.")
+
+
+def deploy(remove_legacy: bool = False):
     ensure_key_pair()
     cdk_deploy(ACCOUNTS_STACK)
     cdk_deploy(STACK)
@@ -225,10 +243,14 @@ def deploy():
     package.unlink()
     wait_for_site(host)
     print(f"\nDashboard: https://{host}\nHardware package: {gateway_package(endpoint)}")
+    if remove_legacy:
+        delete_legacy(ip)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accounts", action="store_true")
+    parser.add_argument("--delete-legacy", action="store_true",
+                        help="after a good deploy, delete the old aegis-node server and its snapshot")
     args = parser.parse_args()
-    deploy_accounts() if args.accounts else deploy()
+    deploy_accounts() if args.accounts else deploy(args.delete_legacy)

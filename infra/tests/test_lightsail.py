@@ -47,3 +47,21 @@ def test_people_register_themselves_and_the_backend_holds_no_secret():
     template.has_resource_properties("AWS::Cognito::UserPoolClient", {
         "GenerateSecret": False, "ExplicitAuthFlows": ["ALLOW_USER_PASSWORD_AUTH", "ALLOW_REFRESH_TOKEN_AUTH"],
     })
+
+
+def test_deploy_script_options_and_settings(monkeypatch):
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location("deploy", Path(__file__).parents[1] / "scripts" / "deploy.py")
+    deploy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(deploy)
+    monkeypatch.setattr(deploy, "accounts_settings",
+                        lambda: {"COGNITO_USER_POOL_ID": "pool", "COGNITO_CLIENT_ID": "client"})
+    lines = dict(line.split("=", 1) for line in deploy.settings_file({}, "1-2-3-4.sslip.io", "iot").splitlines())
+    assert lines["CORS_ORIGINS"] == "https://1-2-3-4.sslip.io"
+    assert lines["AUTH_MODE"] == "cognito"
+    assert lines["COGNITO_USER_POOL_ID"] == "pool"
+    assert lines["TELEMETRY_RETENTION_DAYS"] == "30"
+    assert not lines["DB_NAME"].endswith("_test")
+    assert deploy.LEGACY_INSTANCE == "aegis-node" and deploy.LEGACY_SNAPSHOT == "aegis-node-before-redeploy"

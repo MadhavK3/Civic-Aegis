@@ -105,7 +105,13 @@ Copy `frontend/.env.example` to `frontend/.env.local`. All keys are optional.
 
 ### Run
 
-In two terminals:
+One command (checks PostgreSQL and `backend/.env`, then opens both servers):
+
+```powershell
+.\scripts\start-all.ps1
+```
+
+Or in two terminals:
 
 ```powershell
 .\scripts\start-backend.ps1
