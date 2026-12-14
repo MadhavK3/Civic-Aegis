@@ -20,7 +20,7 @@ class AccountsStack(Stack):
             user_pool_name=f"{cfg.prefix}-people-v2",
             # Anyone with the dashboard's address can register; the email code proves the address
             self_sign_up_enabled=True,
-            sign_in_aliases=cognito.SignInAliases(email=True),
+            sign_in_aliases=cognito.SignInAliases(email=True, phone=True),
             sign_in_case_sensitive=False,
             auto_verify=cognito.AutoVerifiedAttrs(email=True),
             standard_attributes=cognito.StandardAttributes(
