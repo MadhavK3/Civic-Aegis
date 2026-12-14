@@ -1,0 +1,70 @@
+name: Deploy AWS
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: CDK deployment profile
+        required: true
+        default: lean
+        type: choice
+        options:
+          - lean
+          - prod
+      saml_provider_arn:
+        description: Optional IAM SAML provider ARN (leave empty for mutual TLS)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::742435394268:role/civic-aegis-github-deploy
+          aws-region: ap-south-1
+
+      - name: Install infra dependencies
+        working-directory: infra
+        run: |
+          npm ci
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build backend Lambda packages
+        working-directory: backend
+        run: |
+          mkdir -p lambdas/call_dispatcher lambdas/ingest_worker
+          cp -r app lambdas/ingest_worker/ || true
+          cp -r app lambdas/call_dispatcher/ || true
+
+      - name: CDK deploy all stacks
+        working-directory: infra
+        run: |
+          npx cdk deploy --all --require-approval never \
+            -c profile=${{ inputs.profile }} \
+            -c alb_certificate_arn=arn:aws:acm:ap-south-1:742435394268:certificate/d7e928ea-d1f2-4ea7-ad55-1054bd1394ec \
+            -c cognito_domain_prefix=civic-aegis-742435394268 \
+            -c image_tag=${{ github.sha }} \
+            -c vpn_server_certificate_arn=arn:aws:acm:ap-south-1:742435394268:certificate/5d347d8e-ff44-428d-bf43-79d4554ab9f9 \
+            -c vpn_client_root_certificate_arn=arn:aws:acm:ap-south-1:742435394268:certificate/bbf4ee07-c8b9-4890-9b32-19ee55ff6853 \
+            -c vpn_saml_provider_arn=${{ inputs.saml_provider_arn }} \
+            -c vpn_authorized_group_id=91e31d2a-b031-7076-3513-1e10fcb40fbf
