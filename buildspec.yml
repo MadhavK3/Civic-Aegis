@@ -4,6 +4,8 @@ env:
   variables:
     CDK_PROFILE: lean
     AWS_DEFAULT_REGION: ap-south-1
+    CDK_DEFAULT_ACCOUNT: "742435394268"
+    CDK_DEFAULT_REGION: ap-south-1
 
 phases:
   install:
