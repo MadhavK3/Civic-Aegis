@@ -157,6 +157,14 @@ The [CI workflow](.github/workflows/ci.yml) runs the backend tests with a covera
 
 ---
 
+## GitHub Pages Simulated Demo
+
+The repository includes an automated GitHub Pages deployment workflow (`.github/workflows/deploy-gh-pages.yml`) that builds a standalone, in-browser simulated version of the dashboard onto the `gh-pages` branch.
+
+- **Trigger**: Runs on pushes to `main` when code changes occur (ignoring `docs/**`, `**/*.md`, `LICENSE`, and `.gitignore`), or manually via `workflow_dispatch`.
+- **Simulation Top Bar**: When built with `VITE_SIMULATION_MODE=true`, a top bar displays the deployment branch (`gh-pages`), a scenario selector (`Normal Operation`, `Monsoon Flood Surge`, `Voltage Leak & Electrocution Risk`, `Structural Tilt / Pole Collapse`), and `Start` / `Pause` / `Reset` controls.
+- **Local Preview**: Run `VITE_SIMULATION_MODE=true npm run build` inside `frontend/` to test the simulated build locally.
+
 ## Project structure
 
 ```

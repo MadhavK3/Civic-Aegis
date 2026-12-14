@@ -3,6 +3,7 @@
  * here so the base address (VITE_API_URL) is set in a single place.
  */
 import { API_BASE, WS_URL } from '../constants/api';
+import { handleSimulatedApi } from '../simulation/simEngine';
 
 export { API_BASE, WS_URL };
 
@@ -54,6 +55,9 @@ interface RequestOptions extends RequestInit {
 
 /** Plain fetch against the backend. Does not throw on HTTP errors. */
 export function apiFetch(path: string, { query, json, ...init }: RequestOptions = {}): Promise<Response> {
+  if (import.meta.env.VITE_SIMULATION_MODE === 'true') {
+    return handleSimulatedApi(path);
+  }
   if (json === undefined) return fetch(apiUrl(path, query), init);
   return fetch(apiUrl(path, query), {
     ...init,

@@ -10,6 +10,7 @@ import { useDatabaseConnected, useSiteThresholds } from './hooks/useNirikshaStat
 import { collectLiveHazards, countLiveHazards } from './hooks/liveHazards';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
+import { SimulationBanner } from './components/SimulationBanner';
 import { VoltageEmergencyModal } from './components/modals/VoltageEmergencyModal';
 import { nodeLabel, useNodes } from './state/nodes';
 import { fromWireList } from './utils/wire';
@@ -251,7 +252,9 @@ export default function App() {
   })();
 
   return (
-    <div className={aiOpen ? 'nk-app nk-app--assistant' : 'nk-app'}>
+    <>
+      {import.meta.env.VITE_SIMULATION_MODE === 'true' && <SimulationBanner />}
+      <div className={aiOpen ? 'nk-app nk-app--assistant' : 'nk-app'}>
       {/* The full map and site setup take the whole window, without the sidebar or header */}
       {activeView === 'map' ? (
         <Suspense fallback={<PageLoading />}>
@@ -325,5 +328,6 @@ export default function App() {
         </Suspense>
       )}
     </div>
+    </>
   );
 }

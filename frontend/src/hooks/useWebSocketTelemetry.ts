@@ -4,6 +4,7 @@ import { trimPerPole } from '../utils/telemetrySeries';
 import { fromWire, fromWireList, isTelemetry } from '../utils/wire';
 import { fetchLayout, setLayout } from '../state/nodes';
 import { apiFetch, WS_URL } from '../api/client';
+import { subscribeSimTelemetry } from '../simulation/simEngine';
 import type { LatestByNode } from './useHazardDetection';
 import type { AlertSocketEvent } from './useAlerts';
 
@@ -130,6 +131,22 @@ export function useWebSocketTelemetry(onWsMessage?: (data: AlertSocketEvent) => 
     let reconnectTimer: ReturnType<typeof setTimeout>;
 
     const connectWebSocket = () => {
+      if (import.meta.env.VITE_SIMULATION_MODE === 'true') {
+        setWsConnected(true);
+        setSerialConnected(true);
+        fetchLayout();
+        const unsub = subscribeSimTelemetry((batch) => {
+          for (const reading of batch) {
+            packetCountRef.current += 1;
+            setLatestAny(reading);
+            setLatestByNode((prev) => ({ ...prev, [reading.pole_id]: reading }));
+            historyRef.current = trimPerPole([...historyRef.current, reading], HISTORY_PER_POLE);
+            setTelemetryHistory(historyRef.current);
+          }
+        });
+        wsRef.current = { close: unsub } as unknown as WebSocket;
+        return;
+      }
       const ws = new WebSocket(WS_URL);
       wsRef.current = ws;
 
