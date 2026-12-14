@@ -16,8 +16,8 @@ class AccountsStack(Stack):
         required = cognito.StandardAttribute(required=True, mutable=True)
         pool = cognito.UserPool(
             self,
-            "AegisPeople",
-            user_pool_name=f"{cfg.prefix}-people",
+            "AegisPeopleV2",
+            user_pool_name=f"{cfg.prefix}-people-v2",
             # Anyone with the dashboard's address can register; the email code proves the address
             self_sign_up_enabled=True,
             sign_in_aliases=cognito.SignInAliases(email=True, phone=True),
