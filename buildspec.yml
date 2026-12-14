@@ -25,7 +25,16 @@ phases:
   build:
     commands:
       - cd "$CODEBUILD_SRC_DIR/infra"
-      - eval $(aws configure export-credentials --format env)
+      - |
+        eval $(python3 -c '
+        import os, json, urllib.request
+        uri = os.environ.get("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "")
+        if uri:
+            data = json.loads(urllib.request.urlopen("http://169.254.170.2" + uri).read())
+            print(f"export AWS_ACCESS_KEY_ID={data[\"AccessKeyId\"]}")
+            print(f"export AWS_SECRET_ACCESS_KEY={data[\"SecretAccessKey\"]}")
+            print(f"export AWS_SESSION_TOKEN={data[\"Token\"]}")
+        ')
       - |
         npx cdk deploy --all --require-approval never \
           -c profile=${CDK_PROFILE} \
