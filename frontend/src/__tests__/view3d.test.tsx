@@ -126,6 +126,37 @@ describe('3D node inspection', () => {
     view.unmount();
   });
 
+  it('opens the sensor box, and Escape shuts the box before leaving the view', () => {
+    vi.useFakeTimers();
+    const { view, onClose } = mount(2);
+    act(() => void vi.advanceTimersByTime(3000));
+    const toggle = screen.getByRole('button', { name: /Open box/ });
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: /Close box/ }).getAttribute('aria-pressed')).toBe('true');
+    // The cover comes off and the boards settle while frames keep running
+    const before = gpu.frames;
+    act(() => void vi.advanceTimersByTime(4000));
+    expect(gpu.frames).toBeGreaterThan(before);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    act(() => void vi.advanceTimersByTime(700));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Open box/ })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    act(() => void vi.advanceTimersByTime(700));
+    expect(onClose).toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('opens the box at once when motion is reduced', () => {
+    const { view } = mount(3, true);
+    fireEvent.click(screen.getByRole('button', { name: /Open box/ }));
+    expect(screen.getByRole('button', { name: /Close box/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Close box/ }));
+    expect(screen.getByRole('button', { name: /Open box/ })).toBeTruthy();
+    view.unmount();
+  });
+
   it('closes at once when motion is reduced', () => {
     const { onClose } = mount(3, true);
     fireEvent.click(screen.getByRole('button', { name: /Back to map/ }));

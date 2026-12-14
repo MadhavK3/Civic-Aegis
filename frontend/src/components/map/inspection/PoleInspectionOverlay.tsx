@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Box, Tag, RotateCcw, Wifi, WifiOff, MapPin, Zap, Droplet, Activity, Gauge, Network, Clock, Plug, Radio } from 'lucide-react';
+import { ArrowLeft, Box, Package, PackageOpen, Tag, RotateCcw, Wifi, WifiOff, MapPin, Zap, Droplet, Activity, Gauge, Network, Clock, Plug, Radio } from 'lucide-react';
 import type { PoleId, PoleState, TelemetryPacket } from '../../../types/telemetry';
 import { distanceMetres, meshRoutes, networkColour, type PoleGeoConfig } from '../../../constants/mapConfig';
 import type { PoleMapStatus } from '../LeafletPoleMap';
@@ -71,6 +71,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   const [closing, setClosing] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [wholeNetwork, setWholeNetwork] = useState(true);
+  const [boxOpen, setBoxOpen] = useState(false);
   const [reducedMotion] = useState(prefersReducedMotion);
 
   const pole = poles.find((p) => p.id === poleId) ?? poles[0];
@@ -141,7 +142,13 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
     if (!host) return;
     let scene: PoleScene | null = null;
     try {
-      scene = new PoleScene(host, { reducedMotion });
+      scene = new PoleScene(host, {
+        reducedMotion,
+        onBoxChange: (open) => {
+          setBoxOpen(open);
+          if (open) setWholeNetwork(false);
+        }
+      });
       sceneRef.current = scene;
     } catch (err) {
       // oxlint-disable-next-line react/set-state-in-effect -- the failure is only known after the canvas exists
@@ -193,7 +200,10 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   useEffect(() => {
     backRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key !== 'Escape') return;
+      // Escape shuts an open sensor box first, then leaves the 3D view
+      if (sceneRef.current?.isBoxOpen) sceneRef.current.setBoxOpen(false);
+      else close();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -301,6 +311,14 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
               title="Show every node, or zoom in on this one"
             >
               <Network size={15} /> All nodes
+            </button>
+            <button
+              type="button"
+              aria-pressed={boxOpen}
+              onClick={() => sceneRef.current?.setBoxOpen(!boxOpen)}
+              title="Open the sensor box to see the boards on its zero PCB (or click the box)"
+            >
+              {boxOpen ? <PackageOpen size={15} /> : <Package size={15} />} {boxOpen ? 'Close box' : 'Open box'}
             </button>
             <button type="button" aria-pressed={showLabels} onClick={() => setShowLabels((v) => !v)} title="Component labels">
               <Tag size={15} /> Labels

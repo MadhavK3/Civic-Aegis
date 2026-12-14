@@ -7,6 +7,7 @@ import type { HardwareModule, ModuleState } from './poleHardware';
 import { MODULE_STATE_LABEL } from './poleHardware';
 import { bolts, contactShadow, crossarm, grainTexture, shadowed } from './poleParts';
 import { arc, buildNetwork, nodePosition, tag, type SceneLink, type SceneNode } from './networkLayer';
+import { BOX, EXITS, buildInterior, buildShell, easeOutBack, type Interior, type NodeLight } from './sensorBox';
 
 /*
  * Procedural model of a deployed NIRIKSHA pole. Units are metres, +y is up,
@@ -72,12 +73,15 @@ const COLOURS = {
 const POLE_HEIGHT = 7;
 const BASE_Y = 0.29;
 const ENCLOSURE_Y = 3.0;
-const ARM_Y = 1.9;
-const ARM_LENGTH = 0.62;
 const INTRO_SECONDS = 2.1;
 const NODE_CAMERA = new THREE.Vector3(4.5, 3.9, 5.9);
 const NODE_TARGET = new THREE.Vector3(0, 2.5, 0);
 const OVERHEAD = new THREE.Vector3(1.5, 46, 6);
+const DOOR_SECONDS = 0.9;
+const REVEAL_SECONDS = 1.6;
+/** Camera offset from the box when it is open, in the pole's frame */
+const BOX_VIEW = new THREE.Vector3(0.28, 0.08, 0.98);
+const MIN_DISTANCE = { pole: 4.5, box: 0.45 };
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -130,15 +134,32 @@ export class PoleScene {
   private degraded = false;
   private disposed = false;
 
-  constructor(host: HTMLElement, opts: { reducedMotion: boolean }) {
+  // Sensor box: door swing and the parts settling onto the board
+  private poseCover: ((t: number) => void) | null = null;
+  private interior: Interior | null = null;
+  private interiorLight: THREE.PointLight | null = null;
+  private boxPick: THREE.Object3D[] = [];
+  private closedTags = new THREE.Group();
+  private openTags = new THREE.Group();
+  private boxOpen = false;
+  private doorT = 0;
+  private revealT = 0;
+  private boxAnimating = false;
+  private readonly onBoxChange?: (open: boolean) => void;
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointer = new THREE.Vector2();
+  private pressAt: { x: number; y: number; t: number } | null = null;
+
+  constructor(host: HTMLElement, opts: { reducedMotion: boolean; onBoxChange?: (open: boolean) => void }) {
     this.host = host;
     this.reducedMotion = opts.reducedMotion;
+    this.onBoxChange = opts.onBoxChange;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.95;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Every shadow caster is static between rebuilds, so the map is redrawn only when one happens
@@ -166,11 +187,88 @@ export class PoleScene {
     this.controls.maxDistance = 30;
     this.controls.maxPolarAngle = 1.48;
 
+    const canvas = this.renderer.domElement;
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('pointerup', this.onPointerUp);
+    canvas.addEventListener('pointermove', this.onPointerMove);
+
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
     this.resize();
     this.playIntro();
     this.loop();
+  }
+
+  get isBoxOpen() {
+    return this.boxOpen;
+  }
+
+  /** Opens or shuts the sensor box; the camera moves in to the board, or back out to the pole. */
+  setBoxOpen(open: boolean) {
+    if (open === this.boxOpen || !this.poseCover) return;
+    this.boxOpen = open;
+    this.boxAnimating = true;
+    if (open) this.view = 'node';
+    if (this.reducedMotion) {
+      this.doorT = this.revealT = open ? 1 : 0;
+    }
+    const target = this.worldOf(new THREE.Vector3(0, ENCLOSURE_Y, this.boxZ()));
+    if (open) {
+      const offset = BOX_VIEW.clone().applyQuaternion(this.tiltGroup.quaternion);
+      this.flyTo(target.clone().add(offset), target);
+    } else {
+      this.flyTo(NODE_CAMERA, NODE_TARGET);
+    }
+    this.onBoxChange?.(open);
+  }
+
+  private flyTo(position: THREE.Vector3, target: THREE.Vector3) {
+    this.labelRenderer.domElement.classList.remove('nk-pole3d-overview');
+    this.introFrom.copy(this.camera.position);
+    this.targetFrom.copy(this.controls.target);
+    this.introTo.copy(position);
+    this.targetTo.copy(target);
+    this.controls.minDistance = Math.min(this.controls.minDistance, MIN_DISTANCE.box);
+    if (this.reducedMotion) {
+      this.introT = 1;
+      this.camera.position.copy(position);
+      this.controls.target.copy(target);
+      this.controls.minDistance = this.boxOpen ? MIN_DISTANCE.box : MIN_DISTANCE.pole;
+      return;
+    }
+    this.introT = 0;
+    this.introStartedAt = performance.now();
+    this.controls.enabled = false;
+  }
+
+  /** The box stands off the pole on a bracket far enough that its mounting plate clears the shaft */
+  private boxZ() {
+    return radiusAt(ENCLOSURE_Y) + BOX.PLATE / 2 + 0.01;
+  }
+
+  // A click is a press and release that barely moved; a drag orbits the camera instead
+  private onPointerDown = (e: PointerEvent) => {
+    this.pressAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+  };
+
+  private onPointerUp = (e: PointerEvent) => {
+    const press = this.pressAt;
+    this.pressAt = null;
+    if (!press || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6 || performance.now() - press.t > 600) return;
+    if (this.hitsBox(e)) this.setBoxOpen(!this.boxOpen);
+  };
+
+  private onPointerMove = (e: PointerEvent) => {
+    if (e.buttons !== 0) return;
+    this.renderer.domElement.style.cursor = this.hitsBox(e) ? 'pointer' : '';
+  };
+
+  private hitsBox(e: PointerEvent) {
+    if (!this.boxPick.length) return false;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(this.pointer, this.camera);
+    return this.raycaster.intersectObjects(this.boxPick, false).length > 0;
   }
 
   /** Camera travels from a map-like overhead view down to the pole. */
@@ -220,6 +318,13 @@ export class PoleScene {
     ]);
     if (sig === this.signature) return;
     this.signature = sig;
+    if (poleChanged && this.boxOpen) {
+      // Another pole: start it with its box shut
+      this.boxOpen = false;
+      this.doorT = this.revealT = 0;
+      this.controls.minDistance = MIN_DISTANCE.pole;
+      this.onBoxChange?.(false);
+    }
     this.rebuild();
     if (poleChanged) {
       this.clearFx();
@@ -261,6 +366,10 @@ export class PoleScene {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.resizeObserver.disconnect();
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener('pointerdown', this.onPointerDown);
+    canvas.removeEventListener('pointerup', this.onPointerUp);
+    canvas.removeEventListener('pointermove', this.onPointerMove);
     this.controls.dispose();
     this.clearGroup(this.tiltGroup);
     this.clearGroup(this.linkGroup);
@@ -290,8 +399,8 @@ export class PoleScene {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    this.scene.add(new THREE.HemisphereLight('#ffffff', '#aebdd0', 0.85));
-    const sun = new THREE.DirectionalLight('#ffffff', 2.1);
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#aebdd0', 0.7));
+    const sun = new THREE.DirectionalLight('#ffffff', 1.8);
     sun.position.set(7, 14, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -362,13 +471,12 @@ export class PoleScene {
 
     this.buildPoleStructure();
     this.buildEnclosure(st);
-    const labelSlots = { left: [3.45, 2.65, 1.85], right: [2.85, 1.55] };
-    for (const m of st.modules) {
-      if (m.spec.kind === 'mcu') continue;
-      this.buildModule(m, labelSlots);
-    }
+    const usb = st.modules.find((m) => m.spec.kind === 'usb');
+    if (usb) this.buildGatewayLink(usb);
 
     this.buildNetwork(st);
+    this.applyBoxPose();
+    for (const g of this.glows) g.mat.emissiveIntensity = g.base;
     this.renderer.shadowMap.needsUpdate = true;
 
     if (st.waterDepthCm !== null && st.waterDepthCm > 0) {
@@ -429,195 +537,168 @@ export class PoleScene {
 
   private buildEnclosure(st: PoleSceneState) {
     const r = radiusAt(ENCLOSURE_Y);
-    const body = new THREE.MeshStandardMaterial({ color: '#e7eaee', roughness: 0.55, metalness: 0.05 });
-    const trim = new THREE.MeshStandardMaterial({ color: '#c4cad3', roughness: 0.6 });
+    const z = this.boxZ();
     const band = new THREE.MeshStandardMaterial({ color: '#4b5563', metalness: 0.7, roughness: 0.35 });
 
-    const z = r + 0.1;
-    const box = this.mesh(new RoundedBoxGeometry(0.36, 0.46, 0.17, 3, 0.025), body);
-    box.position.set(0, ENCLOSURE_Y, z);
-    this.tiltGroup.add(box);
-
-    const lid = this.mesh(new RoundedBoxGeometry(0.33, 0.43, 0.012, 2, 0.005), trim);
-    lid.position.set(0, ENCLOSURE_Y, z + 0.09);
-    this.tiltGroup.add(lid);
-
-    const hood = this.mesh(new RoundedBoxGeometry(0.4, 0.022, 0.22, 2, 0.008), trim);
-    hood.position.set(0, ENCLOSURE_Y + 0.245, z + 0.012);
-    hood.rotation.x = 0.12;
-    this.tiltGroup.add(hood);
-
-    const antenna = this.mesh(new THREE.CapsuleGeometry(0.012, 0.18, 4, 12), band);
-    antenna.position.set(-0.205, ENCLOSURE_Y + 0.22, z);
-    this.tiltGroup.add(antenna);
-
-    for (const dy of [-0.12, 0.12]) {
-      const hinge = this.mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.06, 8), band);
-      hinge.position.set(-0.172, ENCLOSURE_Y + dy, z + 0.09);
-      this.tiltGroup.add(hinge);
-    }
-
-    for (const dy of [-0.16, 0.16]) {
+    // Two straps round the pole carry a bracket out to the back of the box
+    for (const dy of [-0.08, 0.08]) {
       const strap = this.mesh(new THREE.TorusGeometry(r + 0.006, 0.012, 8, 32), band);
       strap.rotation.x = Math.PI / 2;
       strap.position.y = ENCLOSURE_Y + dy;
       this.tiltGroup.add(strap);
     }
-    for (const dx of [-0.1, 0, 0.1]) {
-      const gland = this.mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.04, 12), band);
-      gland.position.set(dx, ENCLOSURE_Y - 0.25, z);
-      this.tiltGroup.add(gland);
+    const reach = z - BOX.D / 2 - r;
+    const bracket = this.mesh(new THREE.BoxGeometry(0.06, 0.2, reach), band);
+    bracket.position.set(0, ENCLOSURE_Y, r + reach / 2);
+    this.tiltGroup.add(bracket);
+
+    // Cover LEDs: green while packets are fresh, red once the node has gone quiet, none before any data
+    const mcu = st.modules.find((m) => m.spec.kind === 'mcu');
+    const light: NodeLight = st.online ? 'online' : mcu?.state === 'no_data' ? 'none' : 'offline';
+    const shell = buildShell(light);
+    shell.group.position.set(0, ENCLOSURE_Y, z);
+    this.tiltGroup.add(shell.group);
+    this.poseCover = shell.poseCover;
+    this.statusLed = shell.led;
+    this.boxPick = shell.pickables;
+
+    const inside = st.modules
+      .filter((m) => m.spec.kind !== 'usb')
+      .map((m) => ({
+        id: m.spec.id,
+        kind: m.spec.kind,
+        live: m.state === 'live',
+        dim: m.state === 'not_reported' || m.state === 'not_connected' || m.state === 'no_data'
+      }));
+    const interior = buildInterior(inside, { gateway: st.isRoot });
+    interior.root.position.set(0, ENCLOSURE_Y, z);
+    this.tiltGroup.add(interior.root);
+    this.interior = interior;
+    for (const [id, mats] of interior.glow) {
+      for (const mat of mats) this.glows.push({ mat, base: id === 'esp32' ? 0.4 : 0, t: 0 });
     }
 
-    // Status LED: green while packets are fresh, red once the node has gone quiet
-    const ledColour = st.online ? '#22c55e' : st.modules.find((m) => m.spec.kind === 'mcu')?.state === 'no_data' ? '#64748b' : '#dc2626';
-    const ledMat = new THREE.MeshStandardMaterial({ color: ledColour, emissive: ledColour, emissiveIntensity: st.online ? 2 : 0.6 });
-    this.statusLed = this.mesh(new THREE.SphereGeometry(0.018, 12, 12), ledMat);
-    this.statusLed.position.set(0.12, ENCLOSURE_Y + 0.17, z + 0.1);
-    this.statusLed.castShadow = false;
-    this.tiltGroup.add(this.statusLed);
+    this.interiorLight = new THREE.PointLight('#fff4e0', 0, 0.7, 1.8);
+    this.interiorLight.position.set(0, ENCLOSURE_Y + 0.12, z + 0.06);
+    this.tiltGroup.add(this.interiorLight);
 
-    const anchor = new THREE.Vector3(0, ENCLOSURE_Y + 0.23, z);
-    this.anchors.set('esp32', this.worldOf(anchor));
-    const mcu = st.modules.find((m) => m.spec.kind === 'mcu');
-    if (mcu && st.showLabels) {
-      const role = st.isRoot ? 'Gateway radio' : 'Relay radio';
-      this.addLeader(anchor, new THREE.Vector3(0.95, 3.75, z), mcu, `${role}, 2.4 GHz`);
+    const boxAt = (local: THREE.Vector3) => local.clone().add(new THREE.Vector3(0, ENCLOSURE_Y, z));
+    const sonar = interior.anchors.get('ultrasonic');
+    if (sonar) this.anchors.set('ultrasonic', this.worldOf(boxAt(sonar)));
+    this.anchors.set('esp32', this.worldOf(new THREE.Vector3(0, ENCLOSURE_Y + BOX.TOP, z)));
+
+    if (inside.some((m) => m.kind === 'voltage' || m.kind === 'meter')) this.buildProbe(z);
+
+    this.closedTags = new THREE.Group();
+    this.openTags = new THREE.Group();
+    this.tiltGroup.add(this.closedTags, this.openTags);
+    if (!st.showLabels) return;
+
+    const role = st.isRoot ? 'Gateway' : 'Relay';
+    const sensors = inside.length - 1;
+    const boxState = mcu?.state ?? 'no_data';
+    this.addTag(
+      this.closedTags,
+      new THREE.Vector3(BOX.W / 2, ENCLOSURE_Y + 0.12, z),
+      new THREE.Vector3(0.95, 3.75, z),
+      `<b>NIRIKSHA ${role.toLowerCase()} node</b><span>ESP32${sensors > 0 ? ` and ${sensors} sensor${sensors === 1 ? '' : 's'}` : ''} on one zero PCB</span><em>Click the box to open</em>`,
+      boxState,
+      'box'
+    );
+
+    // Open: one tag per board, in two columns either side of the box
+    const columns = { left: ENCLOSURE_Y + 0.17, right: ENCLOSURE_Y + 0.17 };
+    let side: 'left' | 'right' = 'right';
+    for (const m of st.modules) {
+      const at = interior.anchors.get(m.spec.id);
+      if (!at || m.spec.kind === 'usb') continue;
+      const purpose = m.spec.kind === 'mcu' ? `${role} radio, 2.4 GHz` : m.spec.purpose;
+      const y = m.spec.kind === 'ultrasonic' ? ENCLOSURE_Y - BOX.H / 2 - 0.08 : columns[side];
+      if (m.spec.kind !== 'ultrasonic') columns[side] -= 0.12;
+      const labelPos = new THREE.Vector3(side === 'left' ? -0.33 : 0.33, y, z + 0.08);
+      const value = m.state === 'live' || m.state === 'stale' ? (m.reading ? `: ${m.reading}` : '') : '';
+      this.addTag(this.openTags, boxAt(at), labelPos, `<b>${m.spec.part}</b><span>${purpose}</span><em>${MODULE_STATE_LABEL[m.state]}${value}</em>`, m.state, m.spec.id);
+      if (m.spec.kind !== 'ultrasonic') side = side === 'left' ? 'right' : 'left';
+    }
+
+    // Parts every node of this build carries; they are not in the telemetry, so they are tagged as such
+    const support: [string, string, string][] = [
+      ['power', 'Power', `18650 cell, USB-C charger${st.isRoot ? ', USB from the backend' : ''}, switch inside`],
+      ['mains', 'Mains and solar', 'AC-DC 5 V module and the panel on the top plate'],
+      ['alarm', 'Buzzer and LEDs', 'Local siren and status lights']
+    ];
+    for (const [id, title, detail] of support) {
+      const at = interior.anchors.get(id);
+      if (!at) continue;
+      const labelPos = new THREE.Vector3(side === 'left' ? -0.33 : 0.33, columns[side], z + 0.08);
+      columns[side] -= 0.12;
+      this.addTag(this.openTags, boxAt(at), labelPos, `<b>${title}</b><span>${detail}</span><em>${MODULE_STATE_LABEL.not_reported}</em>`, 'not_reported', id);
+      side = side === 'left' ? 'right' : 'left';
     }
   }
 
-  private buildModule(m: SceneModule, slots: { left: number[]; right: number[] }) {
-    const r = radiusAt(2.4);
-    const live = m.state === 'live';
-    const dim = m.state === 'not_reported' || m.state === 'not_connected' || m.state === 'no_data';
-    const pcbBlue = new THREE.MeshStandardMaterial({ color: dim ? '#5b7194' : '#1d4ed8', roughness: 0.5, emissive: '#1d4ed8', emissiveIntensity: 0 });
-    const grey = new THREE.MeshStandardMaterial({ color: dim ? '#9aa3ad' : '#d1d5db', roughness: 0.6 });
-    const metal = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.9, roughness: 0.25 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.5 });
-    if (live) this.glows.push({ mat: pcbBlue, base: 0, t: 0 });
-
-    let anchor: THREE.Vector3;
-    let side: 'left' | 'right' = 'left';
-
-    switch (m.spec.kind) {
-      case 'ultrasonic': {
-        const arm = this.mesh(new THREE.BoxGeometry(ARM_LENGTH, 0.035, 0.035), metal);
-        arm.position.set(ARM_LENGTH / 2 + radiusAt(ARM_Y) * 0.6, ARM_Y, 0);
-        this.tiltGroup.add(arm);
-        const clamp = this.mesh(new THREE.TorusGeometry(radiusAt(ARM_Y) + 0.006, 0.014, 8, 28), dark);
-        clamp.rotation.x = Math.PI / 2;
-        clamp.position.y = ARM_Y;
-        this.tiltGroup.add(clamp);
-        const x = ARM_LENGTH + radiusAt(ARM_Y) * 0.6;
-        const hood = this.mesh(new RoundedBoxGeometry(0.13, 0.05, 0.08, 2, 0.012), grey);
-        hood.position.set(x, ARM_Y - 0.02, 0);
-        this.tiltGroup.add(hood);
-        const board = this.mesh(new THREE.BoxGeometry(0.115, 0.008, 0.05), pcbBlue);
-        board.position.set(x, ARM_Y - 0.05, 0);
-        this.tiltGroup.add(board);
-        for (const dx of [-0.032, 0.032]) {
-          const can = this.mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 16), metal);
-          can.position.set(x + dx, ARM_Y - 0.07, 0);
-          this.tiltGroup.add(can);
-          const rim = this.mesh(new THREE.TorusGeometry(0.017, 0.0035, 8, 24), dark);
-          rim.rotation.x = Math.PI / 2;
-          rim.position.set(x + dx, ARM_Y - 0.086, 0);
-          this.tiltGroup.add(rim);
-        }
-        anchor = new THREE.Vector3(x, ARM_Y - 0.08, 0);
-        this.anchors.set('ultrasonic', this.worldOf(anchor));
-        side = 'right';
-        break;
-      }
-      case 'voltage':
-      case 'meter': {
-        const isMeter = m.spec.kind === 'meter';
-        const box = this.mesh(new RoundedBoxGeometry(isMeter ? 0.17 : 0.12, isMeter ? 0.24 : 0.14, 0.08, 2, 0.012), isMeter ? dark : grey);
-        const y = isMeter ? 2.3 : 2.4;
-        box.position.set(-(r + 0.06), y, 0.04);
-        this.tiltGroup.add(box);
-        const face = this.mesh(new THREE.BoxGeometry(isMeter ? 0.12 : 0.08, isMeter ? 0.07 : 0.05, 0.006), pcbBlue);
-        face.position.set(-(r + 0.06), y + (isMeter ? 0.05 : 0), 0.083);
-        this.tiltGroup.add(face);
-        if (isMeter) {
-          // Service cable up the pole with the PZEM current-transformer ring clamped around it
-          const cable = this.mesh(new THREE.CylinderGeometry(0.014, 0.014, 2.0, 10), dark);
-          cable.position.set(-(r + 0.03), 1.2, -0.06);
-          this.tiltGroup.add(cable);
-          const ct = this.mesh(new THREE.TorusGeometry(0.04, 0.014, 10, 24), dark);
-          ct.rotation.x = Math.PI / 2;
-          ct.position.set(-(r + 0.03), 1.75, -0.06);
-          this.tiltGroup.add(ct);
-        }
-        this.wireTo(new THREE.Vector3(-(r + 0.06), y + 0.08, 0.04));
-        anchor = new THREE.Vector3(-(r + 0.12), y, 0.04);
-        break;
-      }
-      case 'tilt':
-      case 'imu': {
-        const y = 2.7;
-        const board = this.mesh(new THREE.BoxGeometry(0.06, 0.05, 0.012), m.spec.kind === 'imu' ? pcbBlue : grey);
-        board.position.set(radiusAt(y) + 0.012, y, 0.05);
-        board.rotation.y = Math.PI / 2;
-        this.tiltGroup.add(board);
-        this.wireTo(new THREE.Vector3(radiusAt(y) + 0.01, y + 0.03, 0.05));
-        if (m.spec.kind === 'imu' && live) {
-          const axes = new THREE.AxesHelper(0.16);
-          axes.position.set(radiusAt(y) + 0.03, y, 0.05);
-          this.tiltGroup.add(axes);
-        }
-        anchor = new THREE.Vector3(radiusAt(y) + 0.03, y, 0.05);
-        side = 'right';
-        break;
-      }
-      case 'usb': {
-        const z = radiusAt(ENCLOSURE_Y) + 0.06;
-        const path = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0.1, ENCLOSURE_Y - 0.27, z),
-          new THREE.Vector3(0.13, ENCLOSURE_Y - 0.6, radiusAt(2) + 0.02),
-          new THREE.Vector3(0.12, 0.6, radiusAt(0.6) + 0.02),
-          new THREE.Vector3(0.2, 0.1, 0.4),
-          new THREE.Vector3(0.6, 0.05, 0.85),
-          new THREE.Vector3(1.55, 0.05, 1.45),
-          new THREE.Vector3(1.75, 0.55, 1.6)
-        ]);
-        const cable = this.mesh(new THREE.TubeGeometry(path, 80, 0.012, 8, false), dark);
-        this.tiltGroup.add(cable);
-        const paint = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.2 });
-        const cabinet = this.mesh(new RoundedBoxGeometry(0.62, 1.0, 0.42, 3, 0.03), paint);
-        cabinet.position.set(1.95, 0.5, 1.75);
-        cabinet.rotation.y = -0.6;
-        const roof = this.mesh(new RoundedBoxGeometry(0.7, 0.05, 0.5, 2, 0.015), paint);
-        roof.position.y = 0.52;
-        const handle = this.mesh(new RoundedBoxGeometry(0.03, 0.16, 0.03, 2, 0.01), dark);
-        handle.position.set(0.2, 0.05, 0.22);
-        cabinet.add(roof, handle);
-        for (let i = 0; i < 4; i++) {
-          const vent = this.mesh(new THREE.BoxGeometry(0.3, 0.012, 0.006), dark);
-          vent.position.set(-0.08, -0.22 - i * 0.04, 0.212);
-          cabinet.add(vent);
-        }
-        this.linkGroup.add(cabinet);
-        const footing = contactShadow(0.65, 0.4);
-        footing.position.set(1.95, 0.009, 1.75);
-        this.linkGroup.add(footing);
-        this.usbPath = path;
-        anchor = new THREE.Vector3(1.95, 1.0, 1.75);
-        side = 'right';
-        break;
-      }
-      default:
-        return;
+  /** Probe lead for the voltage sensor: out of the left gland, down the pole, into the ground water. */
+  private buildProbe(z: number) {
+    const dark = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.6 });
+    const steel = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.9, roughness: 0.25 });
+    const exit = new THREE.Vector3(EXITS.probe.x, ENCLOSURE_Y + EXITS.probe.y, z + EXITS.probe.z);
+    const path = new THREE.CatmullRomCurve3([
+      exit,
+      new THREE.Vector3(exit.x - 0.02, exit.y - 0.4, radiusAt(2.2) + 0.05),
+      new THREE.Vector3(-0.1, 0.8, radiusAt(0.8) + 0.03),
+      new THREE.Vector3(-0.35, 0.12, 0.55),
+      new THREE.Vector3(-0.62, 0.06, 0.78)
+    ]);
+    const cable = this.mesh(new THREE.TubeGeometry(path, 60, 0.009, 8, false), dark);
+    cable.castShadow = false;
+    this.tiltGroup.add(cable);
+    for (const dx of [-0.03, 0.03]) {
+      const rod = this.mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 10), steel);
+      rod.position.set(-0.62 + dx, 0.05, 0.78);
+      this.tiltGroup.add(rod);
     }
+  }
 
+  /** Gateway only: the USB lead from the box down to the backend computer's cabinet. */
+  private buildGatewayLink(m: SceneModule) {
+    const dark = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.5 });
+    const z = this.boxZ();
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(EXITS.lead.x, ENCLOSURE_Y + EXITS.lead.y, z + EXITS.lead.z),
+      new THREE.Vector3(EXITS.lead.x + 0.03, ENCLOSURE_Y - 0.55, radiusAt(2) + 0.04),
+      new THREE.Vector3(0.12, 0.6, radiusAt(0.6) + 0.02),
+      new THREE.Vector3(0.2, 0.1, 0.4),
+      new THREE.Vector3(0.6, 0.05, 0.85),
+      new THREE.Vector3(1.55, 0.05, 1.45),
+      new THREE.Vector3(1.75, 0.55, 1.6)
+    ]);
+    const cable = this.mesh(new THREE.TubeGeometry(path, 80, 0.012, 8, false), dark);
+    this.tiltGroup.add(cable);
+    const paint = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.2 });
+    const cabinet = this.mesh(new RoundedBoxGeometry(0.62, 1.0, 0.42, 3, 0.03), paint);
+    cabinet.position.set(1.95, 0.5, 1.75);
+    cabinet.rotation.y = -0.6;
+    const roof = this.mesh(new RoundedBoxGeometry(0.7, 0.05, 0.5, 2, 0.015), paint);
+    roof.position.y = 0.52;
+    const handle = this.mesh(new RoundedBoxGeometry(0.03, 0.16, 0.03, 2, 0.01), dark);
+    handle.position.set(0.2, 0.05, 0.22);
+    cabinet.add(roof, handle);
+    for (let i = 0; i < 4; i++) {
+      const vent = this.mesh(new THREE.BoxGeometry(0.3, 0.012, 0.006), dark);
+      vent.position.set(-0.08, -0.22 - i * 0.04, 0.212);
+      cabinet.add(vent);
+    }
+    this.linkGroup.add(cabinet);
+    const footing = contactShadow(0.65, 0.4);
+    footing.position.set(1.95, 0.009, 1.75);
+    this.linkGroup.add(footing);
+    this.usbPath = path;
+
+    const anchor = new THREE.Vector3(1.95, 1.0, 1.75);
     this.anchors.set(m.spec.id, this.worldOf(anchor));
     if (!this.state?.showLabels) return;
-    const slot = slots[side].shift() ?? anchor.y;
-    const labelPos =
-      m.spec.kind === 'usb'
-        ? new THREE.Vector3(2.4, 1.6, 2.1)
-        : new THREE.Vector3(side === 'left' ? -1.05 : ARM_LENGTH + 0.75, slot, anchor.z);
-    this.addLeader(anchor, labelPos, m, m.spec.purpose);
+    const value = m.state === 'live' || m.state === 'stale' ? (m.reading ? `: ${m.reading}` : '') : '';
+    this.addTag(this.tiltGroup, anchor, new THREE.Vector3(2.4, 1.6, 2.1), `<b>${m.spec.part}</b><span>${m.spec.purpose}</span><em>${MODULE_STATE_LABEL[m.state]}${value}</em>`, m.state, m.spec.id);
   }
 
   private buildNetwork(st: PoleSceneState) {
@@ -666,24 +747,14 @@ export class PoleScene {
     return local.clone().applyMatrix4(this.tiltGroup.matrixWorld);
   }
 
-  private wireTo(from: THREE.Vector3) {
-    const to = new THREE.Vector3(from.x * 0.4, ENCLOSURE_Y - 0.25, radiusAt(ENCLOSURE_Y) + 0.08);
-    const mid = new THREE.Vector3((from.x + to.x) / 2, (from.y + to.y) / 2, Math.max(from.z, to.z) + 0.04);
-    const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
-    const wire = this.mesh(new THREE.TubeGeometry(curve, 16, 0.006, 6, false), new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.6 }));
-    wire.castShadow = false;
-    this.tiltGroup.add(wire);
-  }
-
-  private addLeader(anchor: THREE.Vector3, labelPos: THREE.Vector3, m: SceneModule, purpose: string) {
+  /** Leader line from a part to its tag */
+  private addTag(parent: THREE.Object3D, anchor: THREE.Vector3, labelPos: THREE.Vector3, html: string, state: ModuleState, id: string) {
     const line = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints([anchor, labelPos]),
-      new THREE.LineBasicMaterial({ color: m.state === 'live' ? '#2563eb' : '#94a3b8', transparent: true, opacity: 0.7 })
+      new THREE.LineBasicMaterial({ color: state === 'live' ? '#2563eb' : '#94a3b8', transparent: true, opacity: 0.7 })
     );
-    this.tiltGroup.add(line);
-    const value = m.state === 'live' || m.state === 'stale' ? (m.reading ? `: ${m.reading}` : '') : '';
-    const html = `<b>${m.spec.part}</b><span>${purpose}</span><em>${MODULE_STATE_LABEL[m.state]}${value}</em>`;
-    this.addLabel(this.tiltGroup, labelPos, html, m.state, m.spec.id);
+    parent.add(line);
+    this.addLabel(parent, labelPos, html, state, id);
   }
 
   private addLabel(parent: THREE.Object3D, pos: THREE.Vector3, html: string, state: ModuleState, id: string) {
@@ -751,6 +822,8 @@ export class PoleScene {
 
   private disposeObject(obj: THREE.Object3D) {
     obj.traverse((o) => {
+      // A label's element is only taken off the page when the label itself is removed, not its parent
+      if (o instanceof CSS2DObject) o.element.remove();
       const mesh = o as THREE.Mesh;
       if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
       if (mesh.geometry) mesh.geometry.dispose();
@@ -785,7 +858,7 @@ export class PoleScene {
     const fog = this.scene.fog as THREE.Fog;
     fog.near = distance + this.radius * 1.5 + 23;
     fog.far = fog.near * 2 + 16;
-    const near = THREE.MathUtils.clamp(distance * 0.02, 0.1, 5);
+    const near = THREE.MathUtils.clamp(distance * 0.02, 0.02, 5);
     const far = fog.far + distance;
     if (Math.abs(near - this.camera.near) < near * 0.2 && Math.abs(far - this.camera.far) < far * 0.2) return;
     this.camera.near = near;
@@ -811,6 +884,52 @@ export class PoleScene {
     this.resize();
   }
 
+  /** Opening: the door swings, then the boards settle onto the zero PCB in turn and the wires draw in. Shutting reverses it. */
+  private animateBox(dt: number) {
+    if (!this.boxAnimating) return;
+    if (!this.reducedMotion) {
+      if (this.boxOpen) {
+        this.doorT = Math.min(1, this.doorT + dt / DOOR_SECONDS);
+        if (this.doorT > 0.45) this.revealT = Math.min(1, this.revealT + dt / REVEAL_SECONDS);
+      } else {
+        this.revealT = Math.max(0, this.revealT - (dt / REVEAL_SECONDS) * 2.2);
+        if (this.revealT < 0.5) this.doorT = Math.max(0, this.doorT - dt / DOOR_SECONDS);
+      }
+    }
+    this.applyBoxPose();
+    this.renderer.shadowMap.needsUpdate = true;
+    const settled = this.boxOpen ? this.doorT >= 1 && this.revealT >= 1 : this.doorT <= 0 && this.revealT <= 0;
+    if (settled) this.boxAnimating = false;
+  }
+
+  private applyBoxPose() {
+    this.poseCover?.(this.doorT);
+    const interior = this.interior;
+    if (interior) {
+      // Nothing inside is drawn while the door is shut
+      interior.inside.visible = this.doorT > 0;
+      const elapsed = this.revealT * REVEAL_SECONDS;
+      for (const p of interior.parts) {
+        const k = THREE.MathUtils.clamp((elapsed - p.order * 0.14) / 0.5, 0, 1);
+        const e = k === 0 ? 0 : easeOutBack(k);
+        p.object.visible = k > 0;
+        p.object.position.z = p.restZ + (1 - e) * 26;
+        p.object.scale.setScalar(Math.max(0.001, 0.55 + 0.45 * e));
+      }
+      const wireK = THREE.MathUtils.clamp((this.revealT - 0.45) / 0.5, 0, 1);
+      for (const w of interior.wires) {
+        const count = w.userData.indexCount as number;
+        w.geometry.setDrawRange(0, Math.floor((count * wireK) / 3) * 3);
+      }
+    }
+    if (this.interiorLight) this.interiorLight.intensity = 0.3 * this.doorT;
+    // Labels are page elements: each one has to be hidden itself, hiding the group is not enough
+    const closed = this.doorT === 0;
+    const open = this.revealT >= 0.85;
+    for (const o of this.closedTags.children) o.visible = closed;
+    for (const o of this.openTags.children) o.visible = open;
+  }
+
   // ---------------------------------------------------------------- loop
 
   private loop = () => {
@@ -827,8 +946,12 @@ export class PoleScene {
       const k = easeInOutCubic(this.introT);
       this.camera.position.lerpVectors(this.introFrom, this.introTo, k);
       this.controls.target.lerpVectors(this.targetFrom, this.targetTo, k);
-      if (this.introT >= 1) this.controls.enabled = true;
+      if (this.introT >= 1) {
+        this.controls.enabled = true;
+        this.controls.minDistance = this.boxOpen ? MIN_DISTANCE.box : MIN_DISTANCE.pole;
+      }
     }
+    this.animateBox(dt);
     this.controls.update(dt);
     this.fitDepthRange();
     for (const beacon of this.beacons.values()) {
@@ -843,7 +966,7 @@ export class PoleScene {
     for (const g of this.glows) {
       if (g.t <= 0) continue;
       g.t = Math.max(0, g.t - dt * 1.4);
-      g.mat.emissiveIntensity = g.t * 1.5;
+      g.mat.emissiveIntensity = g.base + g.t * 1.5;
     }
 
     if (this.water) {
