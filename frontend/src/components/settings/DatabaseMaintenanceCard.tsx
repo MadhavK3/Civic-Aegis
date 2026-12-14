@@ -54,7 +54,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
             Database Maintenance & Credentials
           </h3>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
-            PostgreSQL asyncpg batch storage credentials
+            Amazon RDS PostgreSQL (asyncpg batch storage)
           </span>
         </div>
       </div>
@@ -63,7 +63,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '10px' }}>
           <div>
             <label style={{ fontSize: '11px', fontWeight: '600', color: '#475569', display: 'block', marginBottom: '4px' }}>
-              Host
+              RDS Endpoint
             </label>
             <input
               type="text"
@@ -77,7 +77,7 @@ export const DatabaseMaintenanceCard: React.FC<DatabaseMaintenanceCardProps> = (
                 border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff'
               }}
-              placeholder="Database host"
+              placeholder="e.g. mydb.123456.ap-south-1.rds.amazonaws.com"
               required
             />
           </div>

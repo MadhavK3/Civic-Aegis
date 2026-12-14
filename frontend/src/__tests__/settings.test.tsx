@@ -97,7 +97,7 @@ describe('Settings', () => {
     expect(screen.getByText(/No COM Ports Detected/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /MQTT/ }));
     expect((await screen.findByRole('alert')).textContent).toContain('Could not switch');
-    fireEvent.change(screen.getByPlaceholderText('Database host'), { target: { value: 'db' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. mydb.123456.ap-south-1.rds.amazonaws.com'), { target: { value: 'db' } });
     const form = screen.getByRole('button', { name: /Save & Reconnect DB/ }).closest('form')!;
     fireEvent.submit(form);
     expect(await screen.findByText('Refused by server')).toBeTruthy();
