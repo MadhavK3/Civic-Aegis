@@ -25,8 +25,10 @@
 | Dashboard | Live map |
 | :---: | :---: |
 | ![Dashboard with three nodes, live water levels and the sensor map](docs/screenshots/dashboard.png) | ![Live map with mesh links, coverage and node telemetry](docs/screenshots/map.png) |
-| **Voltage emergency** | **Alerts** |
-| ![Electrical hazard dialog with the siren controls](docs/screenshots/voltage-emergency.png) | ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.png) |
+| **Voltage emergency (critical SOS)** | **Pole down** |
+| ![Critical SOS dialog with the voltage, tilt and water readings of the pole](docs/screenshots/voltage-emergency.png) | ![Pole down banner across the top of every page](docs/screenshots/pole-down-banner.png) |
+| **Alerts** | **Sensor box opened** |
+| ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.png) | ![The NIRIKSHA box with its cover off: the zero PCB with the ESP32 and sensors](docs/screenshots/inspection-3d-open.png) |
 | **Fleet nodes** | **Node comparison** |
 | ![Fleet nodes with each sensor's status](docs/screenshots/fleet.png) | ![Two nodes compared side by side](docs/screenshots/compare.png) |
 | **Telemetry history** | **Reports** |

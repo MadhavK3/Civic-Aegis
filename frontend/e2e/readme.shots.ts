@@ -19,6 +19,9 @@ const shoot = async (page: Page, name: string) => {
   await page.waitForLoadState('networkidle').catch(() => undefined);
   await page.waitForTimeout(2_500);
   await page.screenshot({ path: `${OUT}/${name}.png` });
+  // Full-length copies for reviewing whole pages, when asked for
+  const full = process.env.SHOTS_FULL_DIR;
+  if (full) await page.screenshot({ path: `${full}/${name}.png`, fullPage: true });
 };
 
 const scenario = async (page: Page, name: string) => {
@@ -80,6 +83,11 @@ test('README screenshots', async ({ page, context }) => {
       if ((await allNodes.getAttribute('aria-pressed')) === 'true') await allNodes.click();
       await page.waitForTimeout(5_000);
       await shoot(page, 'inspection-3d');
+      await page.getByRole('button', { name: 'Open box' }).click();
+      await page.waitForTimeout(4_000);
+      await shoot(page, 'inspection-3d-open');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(2_500);
       await page.keyboard.press('Escape');
     }
   }
@@ -94,5 +102,16 @@ test('README screenshots', async ({ page, context }) => {
   await page.goto('/alerts');
   await expect(page.getByRole('heading', { level: 1, name: 'Alerts & Hazards' })).toBeVisible();
   await shoot(page, 'alerts');
+
+  // A fallen pole: the SOS dialog, then the banner that stays across every page
+  await scenario(page, 'normal');
+  await page.goto('/');
+  await scenario(page, 'pole_down');
+  await expect(alarm).toBeVisible();
+  await shoot(page, 'pole-down');
+  await page.keyboard.press('Escape');
+  await expect(alarm).toBeHidden();
+  await expect(page.getByText(/Pole Down \(Tilt Switch Triggered\)/)).toBeVisible();
+  await shoot(page, 'pole-down-banner');
   await scenario(page, 'normal');
 });
