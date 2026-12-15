@@ -285,3 +285,20 @@ def test_chat_falls_back_to_rules_and_reports_failures(monkeypatch):
 def test_model_status(monkeypatch, configured):
     monkeypatch.setattr(ai_assistant, "is_configured", lambda: configured)
     assert assistant_client().get("/api/ai/status").json()["online"] is configured
+
+
+def test_forecast_evaluation_comes_with_its_meaning(monkeypatch, tmp_path):
+    from app.forecasting import warning_skill
+
+    report = tmp_path / "audit.json"
+    monkeypatch.setattr(warning_skill, "AUDIT_REPORT_PATH", report)
+    missing = asyncio.run(toolbox().run("get_forecast_evaluation", {}, []))
+    assert "error" in missing and "false_warnings" in missing["definitions"]
+
+    events = {"crossings_scored": 10, "warned_in_advance": 4, "warning_episodes": 8, "false_warning_episodes": 2,
+              "false_warning_ratio": 0.25, "detection_rate": 0.4, "lead_time_minutes": {"median": 7}}
+    report.write_text(json.dumps({"events": {"chrono_test": {"10cm": {
+        "v2_rolling": events, "v1_as_deployed": {"detection_rate": 0.3}}}}}), encoding="utf-8")
+    found = asyncio.run(toolbox().run("get_forecast_evaluation", {"threshold_cm": 10}, []))
+    assert found["false_warning_episodes"] == 2 and found["median_lead_time_minutes"] == 7
+    assert "median_lead_time_minutes" in found["definitions"]

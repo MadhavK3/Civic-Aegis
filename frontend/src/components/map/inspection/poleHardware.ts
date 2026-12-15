@@ -24,7 +24,7 @@ const MCU = (purpose: string): HardwareModule => ({
 });
 
 const SENSOR_MODULES: Record<SensorKind, HardwareModule> = {
-  water_depth: { id: 'hcsr04', kind: 'ultrasonic', part: 'HC-SR04', purpose: 'Water depth (ultrasonic)', sensorKeys: ['water_depth'] },
+  water_depth: { id: 'hcsr04', kind: 'ultrasonic', part: 'JSN-SR04T', purpose: 'Water depth (ultrasonic)', sensorKeys: ['water_depth'] },
   voltage: { id: 'zmpt101b', kind: 'voltage', part: 'ZMPT101B', purpose: 'Voltage in the water', sensorKeys: ['voltage'] },
   power_meter: { id: 'pzem', kind: 'meter', part: 'PZEM-004T', purpose: 'Voltage, current and power', sensorKeys: ['voltage', 'current', 'power'] },
   tilt_switch: { id: 'sw520d', kind: 'tilt', part: 'SW-520D', purpose: 'Tilt switch', sensorKeys: ['tilt'] },

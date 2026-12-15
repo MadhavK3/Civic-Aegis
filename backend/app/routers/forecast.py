@@ -2,17 +2,14 @@
 API Router for NIRIKSHA FloodCast predictive water-level forecasting.
 """
 
-import json
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.db.forecasts_repo import get_recent_forecasts
-from app.forecasting.model_loader import DEFAULT_MODEL_DIR
+from app.forecasting.warning_skill import AUDIT_REPORT_PATH, warning_skill_summary
 from app.nodes import node_registry
-
-AUDIT_REPORT_PATH = DEFAULT_MODEL_DIR / "audit_report.json"
 
 
 class SiteThresholdRequest(BaseModel):
@@ -61,33 +58,10 @@ def create_forecast_router(floodcast_service):
         Offline early-warning skill from models/floodcast/audit_report.json (FloodNet
         test period, not live NIRIKSHA telemetry). 404 when the audit has not been run.
         """
-        if not AUDIT_REPORT_PATH.exists():
-            raise HTTPException(status_code=404, detail="FloodCast audit report not generated. Run `python -m app.forecasting.audit`.")
         try:
-            report = json.loads(AUDIT_REPORT_PATH.read_text(encoding="utf-8"))
-            events = report["events"]["chrono_test"][f"{threshold_cm}cm"]
-            current, previous = events["v2_rolling"], events["v1_as_deployed"]
-        except (KeyError, ValueError, OSError) as exc:
-            raise HTTPException(status_code=404, detail=f"No evaluation for {threshold_cm} cm: {exc}") from exc
-
-        lead = current.get("lead_time_minutes") or {}
-        prev_rate = previous.get("detection_rate")
-        rate = current.get("detection_rate")
-        return {
-            "source": "Offline replay on FloodNet chronological test period",
-            "threshold_cm": threshold_cm,
-            "crossings_scored": current["crossings_scored"],
-            "crossings_warned": current["warned_in_advance"],
-            "detection_rate": rate,
-            "warning_episodes": current["warning_episodes"],
-            "false_warning_episodes": current["false_warning_episodes"],
-            "false_warning_ratio": current["false_warning_ratio"],
-            "median_lead_time_minutes": lead.get("median"),
-            "previous_model_detection_rate": prev_rate,
-            "detection_rate_change_points": (
-                round((rate - prev_rate) * 100, 1) if rate is not None and prev_rate is not None else None
-            ),
-        }
+            return warning_skill_summary(threshold_cm, AUDIT_REPORT_PATH)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @router.get("/{pole_id}")
     async def get_pole_forecast(pole_id: int):

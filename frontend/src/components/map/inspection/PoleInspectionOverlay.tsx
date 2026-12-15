@@ -316,7 +316,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
               type="button"
               aria-pressed={boxOpen}
               onClick={() => sceneRef.current?.setBoxOpen(!boxOpen)}
-              title="Open the sensor box to see the boards on its zero PCB (or click the box)"
+              title="Open the sensor box to see the boards inside (or click the box)"
             >
               {boxOpen ? <PackageOpen size={15} /> : <Package size={15} />} {boxOpen ? 'Close box' : 'Open box'}
             </button>

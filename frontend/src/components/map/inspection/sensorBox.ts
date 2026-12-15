@@ -4,56 +4,48 @@ import type { ModuleKind } from './poleHardware';
 /*
  * The NIRIKSHA node enclosure and everything inside it, built in millimetres
  * and scaled as one group so the case and the boards keep their true sizes.
- * The case follows the CAD model: a charcoal body with chamfered corners, a
- * front cover held by four screws, a neck and square mounting plate on top.
- * Inside is the bench build: one zero PCB carrying the ESP32 DevKit and the
- * sensor boards, turned so the HC-SR04 looks down through the floor port.
+ * The case is the white and orange design: chamfered corners, orange accents
+ * and black vents down both sides, a front cover held by four screws into
+ * brass inserts, two cable glands in the floor, and a black neck and square
+ * mounting plate on top carrying the solar panel. The boards are fixed
+ * straight to the back wall, laid out as in the bench build: the mains module
+ * and fuse across the top, the 18650 holder down the left, the charger, boost
+ * and regulator in a row, the ESP32 in the middle with the sonar driver to its
+ * left and the voltage transformer to its right, the LEDs and buzzer below,
+ * and the mercury tilt switch along the floor.
  */
 
 /** Metres per millimetre */
 export const MM = 0.0022;
-/** Case dimensions from the CAD model, millimetres */
-const CASE = { w: 120, h: 200, d: 75, wall: 3, cover: 4, chamfer: 10, neckR: 22, neckH: 28, plate: 110, plateT: 8 };
+/** Case dimensions, millimetres */
+const CASE = { w: 130, h: 170, d: 62, wall: 3, cover: 4, chamfer: 12, neckR: 22, neckH: 28, plate: 110, plateT: 8 };
+/** Solar panel on the mounting plate: size, frame depth, forward tilt and the height of its front edge above the plate */
+const PANEL = { w: 116, d: 100, t: 3, tilt: 0.2, rise: 6 };
+/** Top face of the mounting plate, box millimetres */
+const PLATE_TOP = CASE.h / 2 + CASE.neckH + CASE.plateT;
 export const BOX = {
   W: CASE.w * MM,
   H: CASE.h * MM,
   D: CASE.d * MM,
-  /** Height from the box centre to the top of the mounting plate */
-  TOP: (CASE.h / 2 + CASE.neckH + CASE.plateT) * MM,
+  /** Height from the box centre to the top of the solar panel */
+  TOP: (PLATE_TOP + PANEL.rise + PANEL.d * Math.sin(PANEL.tilt) + PANEL.t) * MM,
   /** Depth of the mounting plate, which sets how far the box stands off the pole */
   PLATE: CASE.plate * MM
 } as const;
 const INNER_HALF_H = CASE.h / 2 - CASE.wall;
-const INNER_HALF_W = CASE.w / 2 - CASE.wall;
 const BACK_Z = -CASE.d / 2 + CASE.wall;
-/** The bench build: a 100 x 90 mm zero PCB, laid out as in the photo with the HC-SR04 on its right edge */
-const BOARD = { w: 100, h: 90, standoff: 11, thick: 1.6 };
-const BOARD_TOP = BACK_Z + BOARD.standoff + BOARD.thick;
+/** Boards sit on short standoffs off the back wall */
+const BED = BACK_Z + 2;
 const FLOOR_Y = -INNER_HALF_H;
-/**
- * The board hangs a quarter turn clockwise so the HC-SR04 edge faces the ground,
- * its centre this far below the middle of the box.
- */
-const BOARD_CY = -34.4;
-/** HC-SR04 on the board: centre along the edge, transducer height above the board */
-const SONAR = { y: -13.5, z: 10 };
-/** Openings in the case, box millimetres */
-const OPENINGS = {
-  port: { x: SONAR.y, z: BOARD_TOP + SONAR.z, r: 22 },
-  probe: { x: 32, z: 16, r: 4 },
-  gland: { y: -80, z: 4, r: 7.5 },
-  usbC: { y: -34 + BOARD_CY, z: BOARD_TOP + 3.2 },
-  rocker: { y: 76, z: BOARD_TOP + 20 },
-  sound: { y: 32, z: BOARD_TOP + 8, r: 3.5 }
-};
+/** Cable glands in the floor: mains, probe and USB on the left, the sonar transducer on the right */
+const GLAND = { left: -34, right: 8, z: 0 };
+/** Where the solar lead comes down the neck into the case */
+const ROOF_PORT = new THREE.Vector3(0, CASE.h / 2, 0);
 /** Where cables leave the case, metres from the box centre */
 export const EXITS = {
-  probe: new THREE.Vector3(OPENINGS.probe.x, -CASE.h / 2 - 2, OPENINGS.probe.z).multiplyScalar(MM),
-  lead: new THREE.Vector3(CASE.w / 2 + 2, OPENINGS.gland.y, OPENINGS.gland.z).multiplyScalar(MM)
+  probe: new THREE.Vector3(GLAND.left - 2, -CASE.h / 2 - 14, GLAND.z).multiplyScalar(MM),
+  lead: new THREE.Vector3(GLAND.left + 2, -CASE.h / 2 - 14, GLAND.z).multiplyScalar(MM)
 };
-const METER_AT = new THREE.Vector3(-14, 70, BACK_Z + 4);
-/** Mains AC-DC module, upright on the back wall at the top right */
-const ACDC_AT = new THREE.Vector3(44, 42, BACK_Z);
 
 export interface InteriorModule {
   id: string;
@@ -94,6 +86,8 @@ export type NodeLight = 'online' | 'offline' | 'none';
 
 // ------------------------------------------------------------------ helpers
 
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+
 const std = (color: string, roughness = 0.6, metalness = 0, emissive?: string) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, ...(emissive ? { emissive, emissiveIntensity: 0 } : {}) });
 
@@ -114,19 +108,27 @@ const post = (r: number, height: number, mat: THREE.Material, x = 0, y = 0, base
   return mesh;
 };
 
-const label = (text: string, w: number, h: number, ink = '#1f2937', paper = 'rgba(0,0,0,0)') => {
+/** Cylinder lying along x or y, centre at (x, y, z) */
+const rod = (r: number, length: number, mat: THREE.Material, axis: 'x' | 'y', x: number, y: number, z: number, segments = 20) => {
+  const mesh = part(new THREE.CylinderGeometry(r, r, length, segments), mat, x, y, z);
+  if (axis === 'x') mesh.rotation.z = Math.PI / 2;
+  return mesh;
+};
+
+/** Printed text on a flat plane facing +z; several lines share the height */
+const label = (lines: string | string[], w: number, h: number, ink = '#1f2937', weight = 600) => {
+  const rows = Array.isArray(lines) ? lines : [lines];
   const canvas = document.createElement('canvas');
   canvas.width = 256;
-  canvas.height = Math.round((256 * h) / w);
+  canvas.height = Math.max(16, Math.round((256 * h) / w));
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const line = canvas.height / rows.length;
     ctx.fillStyle = ink;
-    ctx.font = `600 ${Math.round(canvas.height * 0.42)}px Inter, system-ui, sans-serif`;
+    ctx.font = `${weight} ${Math.round(line * 0.72)}px Inter, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+    rows.forEach((text, i) => ctx.fillText(text, canvas.width / 2, line * (i + 0.5), canvas.width - 8));
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -146,10 +148,14 @@ const pins = (count: number, mat: THREE.Material, x0: number, y: number, base: n
   return mesh;
 };
 
+/** Silver plated mounting holes in the corners of a breakout board */
+const mountingHoles = (g: THREE.Group, w: number, h: number, top: number, mat: THREE.Material, inset = 2.6) => {
+  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    g.add(post(1.5, 0.08, mat, sx * (w / 2 - inset), sy * (h / 2 - inset), top, 14));
+  }
+};
+
 const MATERIALS = () => ({
-  phenolic: std('#c39453', 0.82),
-  copper: std('#d58b47', 0.32, 0.9),
-  hole: std('#2a1d10', 0.9),
   black: std('#17191e', 0.55),
   header: std('#121316', 0.7),
   gold: std('#d6b14a', 0.28, 1),
@@ -159,48 +165,55 @@ const MATERIALS = () => ({
   white: std('#eef0f2', 0.5),
   green: std('#2f8f4e', 0.5),
   blueTerm: std('#2a64c8', 0.5),
+  trimpot: std('#2b5fd9', 0.45),
   tape: std('#e7c35a', 0.6),
   core: std('#3a3f46', 0.4, 0.6),
   capSleeve: std('#20356f', 0.45),
   standoff: std('#c7a44a', 0.35, 0.9),
+  nylon: std('#f4f5f6', 0.55),
+  glass: new THREE.MeshPhysicalMaterial({ color: '#e2e8f0', roughness: 0.05, transmission: 0.7, transparent: true, opacity: 0.5, depthWrite: false }),
   redLed: std('#ef4444', 0.3, 0, '#ef4444'),
   blueLed: std('#3b82f6', 0.3, 0, '#3b82f6')
 });
 type Mats = ReturnType<typeof MATERIALS>;
 
-const pcb = (colour: string, dim: boolean) => std(dim ? '#6f7c8f' : colour, 0.5, 0, colour);
+const pcb = (colour: string, dim: boolean, glow = colour) => std(dim ? '#6f7c8f' : colour, 0.5, 0, glow);
+const BREAKOUT_BLUE = '#1d4fb0';
 
 // ------------------------------------------------------------------ boards
 
-/** ESP32 DevKit V1 (51 x 28 mm) plugged into two female headers. Origin on the perfboard. */
+/**
+ * ESP32 DevKit with the WROOM-32U (external antenna socket) on a black
+ * expansion board (40 x 72 mm) with a header row down each side.
+ * Origin at the centre of the expansion board, on its underside.
+ */
 function devkit(m: Mats, board: THREE.MeshStandardMaterial) {
   const g = new THREE.Group();
-  const lift = 8.5;
-  for (const y of [-12.73, 12.73]) {
-    g.add(block(38.1, 2.54, lift, m.header, 0, y, 0));
-  }
+  g.add(block(40, 72, 1.6, std('#15171c', 0.6), 0, 0, 0));
+  for (const x of [-17, 17]) g.add(pins(19, m.gold, -22.86, x, 1.6, 6, 'y'));
+  for (const x of [-11.4, 11.4]) g.add(block(2.54, 48, 8.5, m.header, x, -3, 1.6));
+  const lift = 10.1;
   const top = lift + 1.6;
-  g.add(block(51, 28, 1.6, board, 0, 0, lift));
-  // WROOM module at the left end with its PCB antenna hanging past the shield
-  g.add(block(25.5, 18, 0.8, m.black, -12.75, 0, top));
-  g.add(block(5.5, 15, 0.05, m.gold, -22.4, 0, top + 0.8));
-  g.add(block(17.5, 16, 2.6, m.silver, -9.9, 0, top + 0.8));
-  const can = label('ESP-WROOM-32', 14, 5, '#5b6470');
-  can.position.set(-9.9, 0, top + 3.45);
+  g.add(block(28, 52, 1.6, board, 0, -3, lift));
+  g.add(block(18, 25.5, 0.8, m.black, 0, 10, top));
+  g.add(block(16, 17.5, 2.6, m.silver, 0, 7.5, top + 0.8));
+  const can = label(['ESPRESSIF', 'ESP32-WROOM-32U'], 13, 6, '#4b5563');
+  can.position.set(0, 7.5, top + 3.45);
   g.add(can);
-  g.add(block(7.5, 5.6, 2.8, m.silver, 22.3, 0, top));
-  g.add(block(5, 5, 1, m.black, 11, 2, top));
-  g.add(block(6.5, 3.5, 1.6, m.black, 16, -8, top));
-  for (const y of [-9.5, 9.5]) {
-    g.add(block(4.2, 3.2, 1.2, m.silver, 21, y, top));
-    g.add(post(0.9, 1.4, m.black, 21, y, top + 1.2, 10));
+  // u.FL socket for the external antenna where the 32D would have its printed one
+  g.add(post(1.3, 1.2, m.gold, 6, 19.5, top + 0.8, 12));
+  g.add(block(9, 7.5, 3.2, m.silver, 0, -27, top));
+  for (const x of [-8.5, 8.5]) {
+    g.add(block(4.2, 3.2, 1.2, m.silver, x, -23, top));
+    g.add(post(0.9, 1.4, m.black, x, -23, top + 1.2, 10));
   }
-  g.add(block(1.6, 0.9, 0.6, m.redLed, 6, -10.5, top));
-  const blue = block(1.6, 0.9, 0.6, m.blueLed, 6, 10.5, top);
+  g.add(block(5, 5, 1, m.black, 0, -12, top));
+  g.add(block(3.5, 6.5, 1.6, m.black, -8, -14, top));
+  g.add(block(1.6, 0.9, 0.6, m.redLed, -6, -18, top));
+  const blue = block(1.6, 0.9, 0.6, m.blueLed, 6, -18, top);
   g.add(blue);
-  g.add(pins(15, m.gold, -17.78, -12.73, top - 0.6, 1.4));
-  g.add(pins(15, m.gold, -17.78, 12.73, top - 0.6, 1.4));
-  return { group: g, height: top + 3.4, led: blue.material as THREE.MeshStandardMaterial };
+  for (const x of [-12.7, 12.7]) g.add(pins(19, m.gold, -25.86, x, top - 0.6, 1.4, 'y'));
+  return { group: g, height: top + 3.4, led: blue.material as THREE.MeshStandardMaterial, usb: new THREE.Vector3(0, -31, top + 1.6) };
 }
 
 /** ZMPT101B voltage transformer module (49 x 19 mm) */
@@ -210,15 +223,19 @@ function zmpt(m: Mats, board: THREE.MeshStandardMaterial) {
   const top = lift + 1.6;
   g.add(pins(3, m.gold, -1.27 * 2, 22, 0, lift + 1.6, 'y'));
   g.add(block(49, 19, 1.6, board, 0, 0, lift));
-  g.add(block(19.5, 17, 16, std('#25324a', 0.45), -7, 0, top));
-  g.add(block(15, 0.4, 9, m.white, -7, -8.7, top + 3.5));
-  g.add(block(9.5, 9.5, 5, std('#2f6fe0', 0.45), 11, 2, top));
+  g.add(block(19.5, 17, 16, std('#2f6fe0', 0.4), -7, 0, top));
+  const print = label('ZMPT101B', 15, 4, '#dbeafe');
+  print.rotation.z = Math.PI / 2;
+  print.position.set(-7, 0, top + 16.05);
+  g.add(print);
+  g.add(block(9.5, 9.5, 5, m.trimpot, 11, 2, top));
   g.add(post(1.6, 1.2, m.brass, 11, 2, top + 5, 12));
   g.add(block(5, 4, 1.5, m.black, 13, -6.5, top));
   g.add(block(7.5, 10, 10, m.green, -20.5, 0, top));
   for (const y of [-2.5, 2.5]) g.add(post(1.6, 1, m.silver, -20.5, y, top + 10, 10));
   g.add(block(1.6, 0.9, 0.6, m.redLed, 18, 7, top));
-  return { group: g, height: top + 16, terminal: new THREE.Vector3(-20.5, 0, top + 10) };
+  mountingHoles(g, 49, 19, top, m.silver);
+  return { group: g, height: top + 16, terminal: new THREE.Vector3(-20.5, 0, top + 10), header: (k: number) => new THREE.Vector3(22, k * 2.54, 5) };
 }
 
 /** PZEM-004T v3 energy meter (73 x 40 mm) */
@@ -236,7 +253,7 @@ function pzem(m: Mats, board: THREE.MeshStandardMaterial) {
   for (const y of [-12, -4]) g.add(block(4.5, 6.5, 3.5, m.white, 26, y, top));
   g.add(post(3.2, 9, m.capSleeve, 6, -12, top, 16));
   g.add(block(1.6, 0.9, 0.6, m.redLed, 30, 14, top));
-  return { group: g, height: top + 13, terminal: new THREE.Vector3(-29, 0, top + 12) };
+  return { group: g, height: top + 13, terminal: new THREE.Vector3(-29, 0, top + 12), header: (k: number) => new THREE.Vector3(33.5, k * 2.54, 5) };
 }
 
 /** GY-521 breakout with the MPU6050 (21 x 16 mm) */
@@ -248,229 +265,214 @@ function gy521(m: Mats, board: THREE.MeshStandardMaterial) {
   g.add(block(21, 16, 1.6, board, 0, 0, lift));
   g.add(block(4, 4, 0.9, m.black, 0, 1.5, top));
   g.add(block(3, 3, 1.1, m.black, -6, 4.5, top));
-  for (const x of [-7.5, 7.5]) g.add(post(1.5, 0.05, m.copper, x, 5.5, top, 12));
   g.add(block(1.6, 0.9, 0.6, m.redLed, 6, -3, top));
-  return { group: g, height: top + 1.1 };
+  mountingHoles(g, 21, 16, top, m.silver, 2.2);
+  return { group: g, height: top + 1.1, header: (i: number) => new THREE.Vector3(-8.89 + i * 2.54, -6.7, 5) };
 }
 
-/** KY-020 style module carrying the SW-520D ball tilt switch (25 x 15 mm) */
-function ky020(m: Mats, board: THREE.MeshStandardMaterial) {
+/** SW-520D mercury tilt switch on its black breakout (34 x 14 mm), glass tube lying along the board */
+function mercurySwitch(m: Mats, board: THREE.MeshStandardMaterial) {
   const g = new THREE.Group();
-  const lift = 2.5;
-  const top = lift + 1.6;
-  g.add(pins(3, m.gold, -2.54, 11, 0, lift + 1.6, 'y'));
-  g.add(block(25, 15, 1.6, board, 0, 0, lift));
-  const sw = post(3, 12, std('#3d4248', 0.35, 0.6), -4, 0, top + 1.5, 18);
-  g.add(sw);
-  for (const y of [-1.3, 1.3]) g.add(block(0.5, 0.5, 1.5, m.silver, -4, y, top));
-  g.add(block(3.2, 1.6, 0.6, m.black, 5, 4, top));
-  g.add(block(1.6, 0.9, 0.6, m.redLed, 5, -4, top));
-  return { group: g, height: top + 13.5 };
-}
-
-/**
- * HC-SR04 (45 x 20 mm) soldered upright along the right edge of the board,
- * transducers pointing out past the edge (down, once the board is in the box).
- */
-function hcsr04Edge(m: Mats, board: THREE.MeshStandardMaterial) {
-  const g = new THREE.Group();
-  const x0 = BOARD.w / 2 + 1;
-  g.add(part(new THREE.BoxGeometry(1.6, 45, 20), board, x0 + 0.8, SONAR.y, 10));
-  for (const dy of [-13, 13]) {
-    const can = part(new THREE.CylinderGeometry(8, 8, 12, 28), m.silver, x0 + 1.6 + 6, SONAR.y + dy, SONAR.z);
-    can.rotation.z = Math.PI / 2;
-    const grille = part(new THREE.CylinderGeometry(6.8, 6.8, 0.3, 24), m.mesh, x0 + 1.6 + 12.1, SONAR.y + dy, SONAR.z);
-    grille.rotation.z = Math.PI / 2;
-    g.add(can, grille);
-  }
-  g.add(part(new THREE.BoxGeometry(3.5, 11, 4.5), m.silver, x0 - 1.8, SONAR.y, 12));
-  for (const dy of [-6, 0, 6]) g.add(part(new THREE.BoxGeometry(1.5, 4, 5), m.black, x0 - 0.8, SONAR.y + dy, 6));
-  const pinsAt = [-3.81, -1.27, 1.27, 3.81].map((dy) => new THREE.Vector3(x0 - 1, SONAR.y + dy, 1.5));
-  for (const p of pinsAt) g.add(part(new THREE.BoxGeometry(2.6, 0.64, 0.64), m.gold, p.x, p.y, p.z));
-  return { group: g, pins: pinsAt };
-}
-
-/** RCWL-1655 board (37 x 33 mm), mounted face down and raised over the ESP32 as on the bench build */
-function rcwl1655(m: Mats) {
-  const g = new THREE.Group();
-  const lift = 15;
-  for (const [x, y] of [[-15, -13], [15, -13], [-15, 13], [15, 13]] as const) g.add(post(1.2, lift, m.gold, x, y, 0, 6));
-  g.add(block(37, 33, 1.6, std('#1d4fa8', 0.5), 0, 0, lift));
-  g.add(block(8, 5.5, 6, m.white, 2, -2, lift + 1.6));
-  for (let i = 0; i < 3; i++) g.add(block(0.5, 0.5, 4, m.gold, 0.5 + i * 1.5, -2, lift + 3));
-  g.add(block(1.5, 1.5, 1, m.black, 9, -2, lift + 1.6));
-  for (const [x, y] of [[-11, 4], [-8, 1], [-11, -2], [-8, -5]] as const) g.add(post(0.9, 0.3, m.silver, x, y, lift + 1.6, 8));
-  const print = label('RCWL-1655', 16, 4, '#e2e8f0');
-  print.position.set(4, -10, lift + 1.65);
+  const top = 1.6;
+  g.add(block(34, 14, 1.6, board, 0, 0, 0));
+  g.add(rod(2.6, 16, m.glass, 'x', -5, 2, top + 3));
+  g.add(rod(1.6, 1.6, m.silver, 'x', -5, 2, top + 3, 12));
+  for (const x of [-13.5, 3.5]) g.add(rod(2.7, 1.2, m.silver, 'x', x, 2, top + 3, 14));
+  const print = label(['Mercury Sensor', 'SW-520D'], 18, 5, '#f8fafc');
+  print.position.set(-5, -3.6, top + 0.05);
   g.add(print);
-  return { group: g, height: lift + 7.6, jst: new THREE.Vector3(2, -2, lift + 7.6) };
+  g.add(block(3.2, 1.6, 0.6, m.black, 9, 3, top));
+  g.add(block(1.6, 0.9, 0.6, m.redLed, 9, -3, top));
+  for (const y of [-2.54, 0, 2.54]) g.add(block(6, 0.64, 0.64, m.gold, 15.5, y, top + 1.2));
+  g.add(block(2.54, 7.6, 2.5, m.header, 13, 0, top));
+  mountingHoles(g, 34, 14, top, m.silver, 2);
+  return { group: g, height: top + 6, header: (k: number) => new THREE.Vector3(18, (k - 1) * 2.54, top + 1.2) };
 }
 
-/** USB-C Li-ion charger module, TP4056 type (17 x 28 mm, standing on its long edge in the photo) */
+/** JSN-SR04T driver board (22 x 42 mm): the transducer itself hangs under the box on its cable */
+function jsnBoard(m: Mats, board: THREE.MeshStandardMaterial) {
+  const g = new THREE.Group();
+  const lift = 2;
+  const top = lift + 1.6;
+  for (const x of [-9, 9]) g.add(post(1.2, lift, m.standoff, x, 18, 0, 6));
+  g.add(block(22, 42, 1.6, board, 0, 0, lift));
+  // White JST socket for the transducer lead
+  g.add(block(10, 6, 6, m.nylon, 0, 13, top));
+  g.add(block(7, 3, 4, m.header, 0, 13, top + 2.5));
+  g.add(block(5, 5, 1.2, m.black, -3, 3, top));
+  g.add(block(3.5, 7, 1.4, m.black, 5, 2, top));
+  g.add(block(6, 2.5, 2.5, m.silver, -4, -6, top));
+  g.add(block(5, 5, 3.5, m.trimpot, 5, -7, top));
+  g.add(post(1.1, 0.6, m.silver, 5, -7, top + 3.5, 12));
+  g.add(post(2.2, 5, m.capSleeve, -6, 8, top, 14));
+  const print = label('JSN-SR04T-V3.0', 18, 3.4, '#e2e8f0');
+  print.position.set(0, -13, top + 0.05);
+  g.add(print);
+  g.add(pins(4, m.gold, -3.81, -18.5, top, 3));
+  mountingHoles(g, 22, 42, top, m.silver);
+  return {
+    group: g,
+    height: top + 8.5,
+    socket: new THREE.Vector3(0, 13, top + 6),
+    header: (i: number) => new THREE.Vector3(-3.81 + i * 2.54, -18.5, top + 3)
+  };
+}
+
+/** TP4056 Li-ion charger (24 x 20 mm), micro USB on its left edge */
 function tp4056(m: Mats) {
   const g = new THREE.Group();
-  g.add(block(17, 28, 1.6, std('#1d5cc4', 0.5), 0, 0, 0));
-  g.add(block(9, 7.5, 3.2, m.silver, 0, 11.5, 1.6));
-  g.add(block(5, 4, 1.4, m.black, 0, 1, 1.6));
-  g.add(block(3, 3, 1, m.black, -4, -6, 1.6));
-  g.add(block(1.6, 0.9, 0.6, m.redLed, 5, 5, 1.6));
-  g.add(block(1.6, 0.9, 0.6, m.blueLed, 5, 2, 1.6));
-  for (const [x, y] of [[-6, -12.5], [6, -12.5], [-6, -9], [6, -9]] as const) g.add(post(1, 0.4, m.silver, x, y, 1.6, 8));
-  return { group: g, height: 4.8, usb: new THREE.Vector3(0, 15, 3.2), bat: new THREE.Vector3(-6, -12.5, 2), out: new THREE.Vector3(6, -12.5, 2) };
+  const top = 1.6;
+  g.add(block(24, 20, 1.6, std(BREAKOUT_BLUE, 0.5), 0, 0, 0));
+  g.add(block(6, 8, 2.8, m.silver, -9.5, 0, top));
+  g.add(block(5, 4, 1.4, m.black, 1, 0, top));
+  g.add(block(3, 3, 1, m.black, 5, -5, top));
+  g.add(block(1.6, 0.9, 0.6, m.redLed, 6, 5, top));
+  g.add(block(1.6, 0.9, 0.6, m.blueLed, 6, 7, top));
+  for (const [x, y] of [[-9, -8], [-9, 8], [10, -8], [10, -3], [10, 3], [10, 8]] as const) g.add(post(1, 0.4, m.silver, x, y, top, 8));
+  return {
+    group: g,
+    inPlus: new THREE.Vector3(-9, 8, top + 0.4),
+    inMinus: new THREE.Vector3(-9, -8, top + 0.4),
+    batPlus: new THREE.Vector3(10, 8, top + 0.4),
+    batMinus: new THREE.Vector3(10, -8, top + 0.4),
+    out: new THREE.Vector3(10, 3, top + 0.4)
+  };
 }
 
-/** Pink 18650 cell lying on the board, glued down */
-function cell18650() {
+/** MT3608 boost converter (36 x 17 mm) with its trimmer and screw terminals */
+function mt3608(m: Mats) {
   const g = new THREE.Group();
-  const body = part(new THREE.CylinderGeometry(9, 9, 63, 28), std('#d98cc8', 0.35), 0, 0, 9);
-  g.add(body);
-  const top = part(new THREE.CylinderGeometry(3, 3, 1.4, 16), std('#cfd4da', 0.25, 0.9), 0, 32.2, 9);
-  const base = part(new THREE.CylinderGeometry(8.4, 8.4, 0.8, 24), std('#cfd4da', 0.25, 0.9), 0, -31.9, 9);
-  g.add(top, base);
-  return { group: g, height: 18, plus: new THREE.Vector3(0, 33, 9), minus: new THREE.Vector3(0, -32.5, 9) };
-}
-
-/** White sticker with a QR-like pattern (fixed, so every render looks the same) */
-function qrSticker(w: number, h: number) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 84;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, 84, 84);
-    ctx.fillStyle = '#0f172a';
-    let seed = 7;
-    for (let y = 0; y < 21; y++) {
-      for (let x = 0; x < 21; x++) {
-        seed = (seed * 1103515245 + 12345) % 2147483648;
-        const finder = (x < 7 || x > 13) && y < 7 ? true : x < 7 && y > 13;
-        const on = finder ? (x % 6 === 0 || y % 6 === 0 || (x % 7 > 1 && x % 7 < 5 && y % 7 > 1 && y % 7 < 5)) : seed % 3 === 0;
-        if (on) ctx.fillRect(x * 4, y * 4, 4, 4);
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
-}
-
-/** Small black DC-DC converter with its QR sticker */
-function dcdc(m: Mats) {
-  const g = new THREE.Group();
-  const lift = 6;
-  g.add(block(22, 20, lift, m.header, 0, 0, 0));
-  g.add(block(22, 20, 1.6, std('#121418', 0.6), 0, 0, lift));
-  const sticker = qrSticker(12, 12);
-  sticker.position.set(-3, 2, lift + 1.65);
-  g.add(sticker);
-  g.add(block(5, 5, 3.5, std('#2b2f36', 0.5, 0.3), 6, -5, lift + 1.6));
-  return { group: g, height: lift + 5, vin: new THREE.Vector3(-10, -9, lift + 1.6), vout: new THREE.Vector3(10, -9, lift + 1.6) };
-}
-
-/** Hi-Link HLK-PM01 style mains to 5 V module (34 x 20 x 15 mm), standing on its end */
-function acdcModule(m: Mats) {
-  const g = new THREE.Group();
-  g.add(block(20, 34, 15, m.header, 0, 0, 0));
-  const print = label('HLK-PM01  AC-DC 5V', 30, 6, '#e2e8f0');
-  print.rotation.z = Math.PI / 2;
-  print.position.set(0, 0, 15.05);
+  const top = 1.6;
+  g.add(block(36, 17, 1.6, std(BREAKOUT_BLUE, 0.5), 0, 0, 0));
+  g.add(block(9.5, 9.5, 5, m.trimpot, 2, 0, top));
+  g.add(post(1.6, 1.2, m.brass, 2, 0, top + 5, 12));
+  g.add(block(6, 6, 3.5, std('#2b2f36', 0.5, 0.3), -8, 2, top));
+  g.add(block(3, 2, 1, m.black, -8, -5, top));
+  for (const [x, y] of [[-15, -5.5], [-15, 5.5], [15, -5.5], [15, 5.5]] as const) g.add(post(2, 1.6, m.silver, x, y, top, 10));
+  const print = label('MT3608', 12, 3.2, '#f8fafc');
+  print.position.set(8, -6, top + 0.05);
   g.add(print);
-  for (const x of [-5, 5]) {
-    g.add(block(0.8, 4, 0.8, m.gold, x, 18.5, 7));
-    g.add(block(0.8, 4, 0.8, m.gold, x, -18.5, 7));
-  }
-  return { group: g, ac: new THREE.Vector3(0, 20, 7.5), dc: new THREE.Vector3(0, -20, 7.5) };
+  return { group: g, vin: new THREE.Vector3(-15, 5.5, top + 1.6), vout: new THREE.Vector3(15, 5.5, top + 1.6) };
 }
 
-/** Round piezo buzzer, about 28 mm across */
+/** AMS1117 3.3 V regulator breakout (20 x 16 mm) */
+function ams1117(m: Mats) {
+  const g = new THREE.Group();
+  const top = 1.6;
+  g.add(block(20, 16, 1.6, std(BREAKOUT_BLUE, 0.5), 0, 0, 0));
+  g.add(block(6.5, 7, 1.6, m.black, 0, 1, top));
+  g.add(block(3.2, 1.6, 0.3, m.silver, 0, 5.2, top));
+  for (const x of [-6.5, 6.5]) g.add(post(2.2, 4, m.black, x, 2, top, 14));
+  for (const [x, y] of [[-7.5, -5.5], [7.5, -5.5]] as const) g.add(post(1.6, 1.4, m.silver, x, y, top, 10));
+  const print = label('AMS1117', 10, 2.8, '#f8fafc');
+  print.position.set(0, -4, top + 0.05);
+  g.add(print);
+  return { group: g, vin: new THREE.Vector3(-7.5, -5.5, top + 1.4), vout: new THREE.Vector3(7.5, -5.5, top + 1.4) };
+}
+
+/** Hi-Link HLK-PM01 mains to 5 V module (34 x 20 x 15 mm), lying flat */
+function hlkPm01(m: Mats) {
+  const g = new THREE.Group();
+  g.add(block(34, 20, 15, m.header, 0, 0, 0));
+  const print = label(['Hi-Link  HLK-PM01', '100-240Vac  5V 3W'], 26, 9, '#e5e7eb');
+  print.position.set(1, 0, 15.05);
+  g.add(print);
+  const marks = label(['~AC', '', '~AC'], 5, 12, '#cbd5e1');
+  marks.position.set(-14, 0, 15.05);
+  const out = label(['+Vo', '', '-Vo'], 5, 12, '#cbd5e1');
+  out.position.set(14.5, 0, 15.05);
+  g.add(marks, out);
+  return { group: g, ac: new THREE.Vector3(-17, 0, 7.5), vPlus: new THREE.Vector3(17, 5, 7.5), vMinus: new THREE.Vector3(17, -5, 7.5) };
+}
+
+/** Panel fuse holder: black base, glass cartridge between two clips */
+function fuseHolder(m: Mats) {
+  const g = new THREE.Group();
+  g.add(block(30, 11, 4, m.header, 0, 0, 0));
+  for (const x of [-10, 10]) {
+    g.add(block(5, 8, 5, m.silver, x, 0, 4));
+    g.add(post(1.8, 1.2, m.silver, x + (x < 0 ? -4.5 : 4.5), 0, 4, 10));
+  }
+  g.add(rod(2.6, 20, m.glass, 'x', 0, 0, 8.5));
+  g.add(rod(0.3, 18, m.silver, 'x', 0, 0, 8.5, 6));
+  for (const x of [-9, 9]) g.add(rod(2.8, 4.5, m.silver, 'x', x, 0, 8.5, 16));
+  return { group: g, a: new THREE.Vector3(-14.5, 0, 5.2), b: new THREE.Vector3(14.5, 0, 5.2) };
+}
+
+/** Single 18650 holder with a blue-wrapped cell, standing up the left wall */
+function batteryPack(m: Mats) {
+  const g = new THREE.Group();
+  g.add(block(22, 80, 2, m.header, 0, 0, 0));
+  for (const y of [-38.5, 38.5]) g.add(block(22, 3, 13, m.header, 0, y, 0));
+  for (const x of [-10, 10]) g.add(block(2, 74, 6, m.header, x, 0, 2));
+  g.add(rod(9, 65, std('#2563eb', 0.35, 0.05), 'y', 0, 0, 11));
+  g.add(rod(3, 1.4, m.silver, 'y', 0, 33.2, 11, 16));
+  g.add(rod(8.4, 0.8, m.silver, 'y', 0, -32.9, 11, 24));
+  const print = label('18650  3.7V', 34, 6, '#f8fafc', 700);
+  print.rotation.z = -Math.PI / 2;
+  print.position.set(0, -4, 20.1);
+  const plus = label('+', 6, 6, '#f8fafc', 800);
+  plus.position.set(0, 24, 20.1);
+  g.add(print, plus);
+  return { group: g, plus: new THREE.Vector3(0, 40, 7), minus: new THREE.Vector3(0, -40, 7) };
+}
+
+/** Round piezo buzzer, about 24 mm across */
 function buzzer(m: Mats) {
   const g = new THREE.Group();
-  g.add(post(14, 15, m.header, 0, 0, 0, 36));
-  g.add(post(2.2, 0.4, std('#050506', 0.9), 0, 0, 15, 16));
+  g.add(post(12, 12, m.header, 0, 0, 0, 36));
+  g.add(post(2, 0.4, std('#050506', 0.9), 0, 0, 12, 16));
   return g;
 }
 
-/** 5 mm LED on flying leads, heat-shrink over the joints */
-function led5mm(colour: string, sleeve: string) {
+/** 5 mm LED on its legs, with the series resistor beside it */
+function led5mm(m: Mats, colour: string) {
   const g = new THREE.Group();
   const lens = std(colour, 0.15, 0, colour);
   lens.transparent = true;
   lens.opacity = 0.85;
   lens.emissiveIntensity = 0.5;
-  g.add(post(2.5, 6, lens, 0, 0, 3, 16));
-  const dome = part(new THREE.SphereGeometry(2.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lens, 0, 0, 9);
+  for (const x of [-1.27, 1.27]) g.add(post(0.25, 6, m.silver, x, 0, 0, 6));
+  g.add(post(2.9, 1, lens, 0, 0, 6, 16));
+  g.add(post(2.5, 5, lens, 0, 0, 7, 16));
+  const dome = part(new THREE.SphereGeometry(2.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), lens, 0, 0, 12);
   dome.rotation.x = Math.PI / 2;
   g.add(dome);
-  g.add(post(2.9, 1, lens, 0, 0, 2.5, 16));
-  g.add(post(1.6, 8, std(sleeve, 0.6), 0, 0, -6, 12));
+  g.add(rod(1.1, 6, std('#d9b27c', 0.6), 'x', -9, 0, 2.5, 10));
+  g.add(rod(0.25, 12, m.silver, 'x', -9, 0, 2.5, 6));
+  for (const x of [-10.5, -8.5, -7]) g.add(rod(1.15, 0.6, std(x < -9 ? '#7c2d12' : '#111827', 0.5), 'x', x, 0, 2.5, 10));
   return { group: g, lens };
 }
 
-/** Red rocker power switch through the right-hand wall of the box */
-function rocker(m: Mats) {
-  const g = new THREE.Group();
-  g.add(part(new THREE.BoxGeometry(18, 13, 11), m.header, -9, 0, 0));
-  g.add(part(new THREE.BoxGeometry(2, 15, 21), m.header, 1, 0, 0));
-  const paddle = part(new THREE.BoxGeometry(4, 11, 17), std('#dc2626', 0.4), 3.5, 0, 0);
-  paddle.rotation.y = 0.18;
-  g.add(paddle);
-  for (const z of [-3, 3]) g.add(part(new THREE.BoxGeometry(6, 0.6, 2.5), m.silver, -20, 0, z));
-  return g;
-}
-
-/** Translucent blobs of hot glue */
-function glue(points: [number, number, number, number][]) {
-  const mat = new THREE.MeshPhysicalMaterial({ color: '#f1f5f9', roughness: 0.15, transmission: 0.6, transparent: true, opacity: 0.55, depthWrite: false });
-  const g = new THREE.Group();
-  for (const [x, y, z, r] of points) {
-    const blob = part(new THREE.SphereGeometry(r, 12, 8), mat, x, y, z);
-    blob.scale.set(1.2, 0.9, 0.55);
-    g.add(blob);
-  }
-  return g;
-}
-
-/** Perforated board: copper ring pads on a 2.54 mm grid, two instanced draws */
-function perfboard(m: Mats) {
-  const g = new THREE.Group();
-  g.add(block(BOARD.w, BOARD.h, BOARD.thick, m.phenolic, 0, 0, -BOARD.thick));
-  const cols = Math.floor((BOARD.w - 5) / 2.54);
-  const rows = Math.floor((BOARD.h - 5) / 2.54);
-  const pads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.95, 10), m.copper, cols * rows);
-  const holes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.42, 8), m.hole, cols * rows);
-  const mat = new THREE.Matrix4();
-  let i = 0;
-  for (let c = 0; c < cols; c++) {
-    for (let r = 0; r < rows; r++) {
-      const x = (c - (cols - 1) / 2) * 2.54;
-      const y = (r - (rows - 1) / 2) * 2.54;
-      mat.makeTranslation(x, y, 0.02);
-      pads.setMatrixAt(i, mat);
-      mat.makeTranslation(x, y, 0.04);
-      holes.setMatrixAt(i, mat);
-      i += 1;
-    }
-  }
-  g.add(pads, holes);
-  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    g.add(post(2.4, BOARD.standoff, m.standoff, x * (BOARD.w / 2 - 4), y * (BOARD.h / 2 - 4), -BOARD.thick - BOARD.standoff, 6));
-    g.add(post(2.6, 1.2, m.silver, x * (BOARD.w / 2 - 4), y * (BOARD.h / 2 - 4), 0, 6));
-  }
-  return g;
+/** Nylon cable tie head, cinched on a bundle */
+function tieHead(m: Mats, x: number, y: number, z: number, turn = 0) {
+  const t = block(3.5, 4.5, 3, m.nylon, x, y, z);
+  t.rotation.z = turn;
+  return t;
 }
 
 // ------------------------------------------------------------------ interior
 
-/** Where each fitted board sits on the zero PCB, board millimetres (as on the bench build) */
-const SLOTS: Partial<Record<ModuleKind, { x: number; y: number; turn?: number }>> = {
-  mcu: { x: -36, y: 14, turn: Math.PI / 2 },
-  voltage: { x: -22, y: -12 },
-  imu: { x: 10, y: -32 },
-  tilt: { x: -30, y: -36 }
-};
+/** Where each part sits, box millimetres, and its turn about the box's depth axis */
+const LAYOUT = {
+  acdc: { x: -8, y: 63 },
+  fuse: { x: 34, y: 61 },
+  battery: { x: -46, y: 0 },
+  charger: { x: -20, y: 36 },
+  boost: { x: 8, y: 36 },
+  ldo: { x: 37, y: 36 },
+  mcu: { x: 10, y: -12 },
+  ultrasonic: { x: -22, y: -16 },
+  voltage: { x: 46, y: -4, turn: -Math.PI / 2 },
+  meter: { x: 40, y: -8, turn: -Math.PI / 2, raise: 24 },
+  imu: { x: -20, y: 15 },
+  tilt: { x: -20, y: -66 },
+  buzzer: { x: 26, y: -61 },
+  greenLed: { x: 50, y: -38 },
+  redLed: { x: 50, y: -50 }
+} as const;
 
-const WIRE_COLOURS = ['#dc2626', '#111827', '#dc2626', '#111827', '#f59e0b', '#16a34a', '#2563eb', '#a855f7'];
+const WIRE_COLOURS = ['#dc2626', '#111827', '#f59e0b', '#16a34a', '#2563eb', '#a855f7', '#facc15'];
 
 function wire(points: THREE.Vector3[], colour: string, radius = 0.55) {
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
@@ -479,7 +481,7 @@ function wire(points: THREE.Vector3[], colour: string, radius = 0.55) {
   return mesh;
 }
 
-/** Two leads twisted round each other along a path, like the red and yellow pair on the bench build */
+/** Two leads twisted round each other along a path */
 function twistedPair(points: THREE.Vector3[], colours: [string, string], radius = 0.75) {
   const path = new THREE.CatmullRomCurve3(points, false, 'centripetal');
   const frames = path.computeFrenetFrames(80, false);
@@ -494,27 +496,26 @@ function twistedPair(points: THREE.Vector3[], colours: [string, string], radius 
   });
 }
 
+/** Cable gland: hex body and domed cap, axis y, the nut face on y = 0 pointing -y */
+function gland(mat: THREE.Material, dark: THREE.Material, r: number) {
+  const g = new THREE.Group();
+  const nut = part(new THREE.CylinderGeometry(r + 3.5, r + 3.5, 5, 6), mat, 0, -2.5, 0);
+  const cap = part(new THREE.CylinderGeometry(r + 1.2, r + 2.6, 7, 20), mat, 0, -8.5, 0);
+  const bore = part(new THREE.CircleGeometry(r, 16), dark, 0, -12.05, 0);
+  bore.rotation.x = Math.PI / 2;
+  g.add(nut, cap, bore);
+  return g;
+}
+
 export function buildInterior(modules: InteriorModule[], opts: { gateway: boolean }): Interior {
   const m = MATERIALS();
-  // Power LEDs are always lit; the blue one on the ESP32 blinks when a packet goes out
+  // Power LEDs on the boards are always lit; the blue one on the ESP32 blinks when a packet goes out
   m.redLed.emissiveIntensity = 1.2;
+  m.blueLed.emissiveIntensity = 0.6;
   const root = new THREE.Group();
   root.scale.setScalar(MM);
   const inside = new THREE.Group();
   root.add(inside);
-
-  // The board, turned so the HC-SR04 edge faces the ground
-  const board = perfboard(m);
-  board.position.set(0, BOARD_CY, BOARD_TOP);
-  board.rotation.z = -Math.PI / 2;
-  board.updateMatrix();
-  inside.add(board);
-  const edge = new THREE.Group();
-  edge.position.copy(board.position);
-  edge.rotation.copy(board.rotation);
-  root.add(edge);
-  /** Board millimetres to box millimetres */
-  const toBox = (v: THREE.Vector3) => v.clone().applyMatrix4(board.matrix);
 
   const parts: InteriorPart[] = [];
   const wires: THREE.Mesh[] = [];
@@ -522,208 +523,192 @@ export function buildInterior(modules: InteriorModule[], opts: { gateway: boolea
   const glow = new Map<string, THREE.MeshStandardMaterial[]>();
   const metres = (v: THREE.Vector3) => v.clone().multiplyScalar(MM);
   let order = 0;
-  const place = (object: THREE.Object3D, x: number, y: number, z = 0, turn = 0) => {
-    object.position.set(x, y, z);
-    object.rotation.z = turn;
-    board.add(object);
-    parts.push({ object, restZ: z, order: order++ });
-  };
 
-  // ESP32 header pins, right-hand row, top to bottom; wires land on the pads beside them
-  const esp = SLOTS.mcu!;
-  let nextPin = 0;
-  const espPin = () => toBox(new THREE.Vector3(esp.x + 15.3, esp.y + 17.78 - (nextPin++ % 15) * 2.54, 0.6));
-  const run = (from: THREE.Vector3, to: THREE.Vector3, lift = 10, colour = WIRE_COLOURS[wires.length % WIRE_COLOURS.length]) => {
-    const mid = from.clone().lerp(to, 0.5).setZ(Math.max(from.z, to.z) + lift);
-    const w = wire([from, from.clone().setZ(from.z + 3), mid, to.clone().setZ(to.z + 3), to], colour);
+  /** Fix a part to the back wall; returns a map from its own millimetres to box millimetres */
+  const fit = (object: THREE.Object3D, at: { x: number; y: number }, turn = 0, base = BED) => {
+    object.position.set(at.x, at.y, base);
+    object.rotation.z = turn;
+    inside.add(object);
+    parts.push({ object, restZ: base, order: order++ });
+    return (v: THREE.Vector3) => v.clone().applyAxisAngle(Z_AXIS, turn).add(new THREE.Vector3(at.x, at.y, base));
+  };
+  const lay = (w: THREE.Mesh) => {
     wires.push(w);
     inside.add(w);
   };
+  const run = (from: THREE.Vector3, to: THREE.Vector3, lift = 8, colour = WIRE_COLOURS[wires.length % WIRE_COLOURS.length], radius = 0.55) => {
+    const mid = from.clone().lerp(to, 0.5).setZ(Math.max(from.z, to.z) + lift);
+    lay(wire([from, from.clone().setZ(from.z + 3), mid, to.clone().setZ(to.z + 3), to], colour, radius));
+  };
 
+  // ESP32 first: every sensor wires back to its header rows
   const mcu = modules.find((mod) => mod.kind === 'mcu');
-  for (const mod of [...modules].sort((a, b) => Number(b.kind === 'mcu') - Number(a.kind === 'mcu'))) {
-    const colour = mod.kind === 'mcu' ? '#141820' : mod.kind === 'meter' ? '#1f6b3c' : '#1d5cc4';
-    const boardMat = pcb(colour, mod.dim);
+  const espMat = pcb('#141820', mcu?.dim ?? false);
+  const esp = devkit(m, espMat);
+  const espAt = fit(esp.group, LAYOUT.mcu);
+  const pinUsed = { left: 0, right: 0 };
+  const espPin = (side: 'left' | 'right') => espAt(new THREE.Vector3(side === 'left' ? -17 : 17, 22 - pinUsed[side]++ * 2.54, 8));
+  if (mcu) {
+    anchors.set(mcu.id, metres(espAt(new THREE.Vector3(0, 0, esp.height))));
+    glow.set(mcu.id, mcu.live ? [espMat, esp.led] : []);
+  }
+
+  for (const mod of modules) {
+    const colour = mod.kind === 'meter' ? '#1f6b3c' : mod.kind === 'tilt' ? '#15171c' : BREAKOUT_BLUE;
+    const boardMat = pcb(colour, mod.dim, mod.kind === 'tilt' ? '#64748b' : colour);
     const glowing: THREE.MeshStandardMaterial[] = [boardMat];
-    const slot = SLOTS[mod.kind];
-    let height = 0;
-    let headers: THREE.Vector3[] = [];
 
     switch (mod.kind) {
-      case 'mcu': {
-        const b = devkit(m, boardMat);
-        glowing.push(b.led);
-        place(b.group, slot!.x, slot!.y, 0, slot!.turn);
-        height = b.height;
-        break;
-      }
       case 'voltage':
       case 'meter': {
+        let to: (v: THREE.Vector3) => THREE.Vector3;
         let term: THREE.Vector3;
         let centre: THREE.Vector3;
+        let headers: THREE.Vector3[];
         if (mod.kind === 'voltage') {
           const b = zmpt(m, boardMat);
-          place(b.group, slot!.x, slot!.y);
-          headers = [-1, 0, 1].map((k) => toBox(new THREE.Vector3(slot!.x + 22, slot!.y + k * 2.54, 5)));
-          term = toBox(b.terminal.clone().add(new THREE.Vector3(slot!.x, slot!.y, 0)));
-          centre = toBox(new THREE.Vector3(slot!.x, slot!.y, b.height));
+          to = fit(b.group, LAYOUT.voltage, LAYOUT.voltage.turn);
+          term = to(b.terminal);
+          centre = to(new THREE.Vector3(0, 0, b.height));
+          headers = [-1, 0, 1].map((k) => to(b.header(k)));
         } else {
-          // The meter is too big for the zero PCB: it sits on its own pillars in the space above it
+          // The meter is too big to lie on the back wall: it stands on pillars over the ESP32
           const b = pzem(m, boardMat);
-          b.group.position.copy(METER_AT);
-          inside.add(b.group);
-          parts.push({ object: b.group, restZ: METER_AT.z, order: order++ });
-          for (const [x, y] of [[-33, -17], [33, -17], [-33, 17], [33, 17]] as const) inside.add(post(1.6, METER_AT.z - BACK_Z, m.standoff, METER_AT.x + x, METER_AT.y + y, BACK_Z, 6));
-          headers = [-1, 0, 1].map((k) => new THREE.Vector3(METER_AT.x + 33.5, METER_AT.y + k * 2.54, METER_AT.z + 5));
-          term = b.terminal.clone().add(METER_AT);
-          centre = METER_AT.clone().setZ(METER_AT.z + b.height);
-          // Mains feed in through the side gland, through the current transformer, up to the terminal block
-          const ct = new THREE.Mesh(new THREE.TorusGeometry(8, 3.2, 12, 28), m.black);
-          ct.position.set(INNER_HALF_W - 12, OPENINGS.gland.y + 8, OPENINGS.gland.z);
-          ct.rotation.x = Math.PI / 2;
-          inside.add(ct);
-          const base = new THREE.Vector3(INNER_HALF_W + 3, OPENINGS.gland.y, OPENINGS.gland.z);
-          const feed = wire([base, ct.position.clone().setY(ct.position.y - 6), ct.position.clone().setY(ct.position.y + 8), new THREE.Vector3(INNER_HALF_W - 6, 30, BOARD_TOP + 30), term.clone().setZ(term.z + 8), term], '#475569', 2);
-          wires.push(feed);
-          inside.add(feed);
+          const base = BED + LAYOUT.meter.raise;
+          to = fit(b.group, LAYOUT.meter, LAYOUT.meter.turn, base);
+          for (const [x, y] of [[-33, -17], [33, -17], [-33, 17], [33, 17]] as const) {
+            const p = to(new THREE.Vector3(x, y, 0));
+            inside.add(post(1.6, base - BACK_Z, m.standoff, p.x, p.y, BACK_Z, 6));
+          }
+          term = to(b.terminal);
+          centre = to(new THREE.Vector3(0, 0, b.height));
+          headers = [-1, 0, 1].map((k) => to(b.header(k)));
         }
-        height = 0;
-        // Probe leads: a twisted red and yellow pair from the screw terminal out through the floor
-        const exit = new THREE.Vector3(OPENINGS.probe.x, FLOOR_Y - 3, OPENINGS.probe.z);
-        for (const w of twistedPair([term, term.clone().setZ(term.z + 6), new THREE.Vector3(term.x + 10, FLOOR_Y + 30, BOARD_TOP + 26), exit.clone().setY(FLOOR_Y + 8), exit], ['#dc2626', '#facc15'])) {
-          wires.push(w);
-          inside.add(w);
-        }
-        for (const h of headers) run(h, espPin());
-        anchors.set(mod.id, centre.multiplyScalar(MM));
+        // Probe leads: a twisted red and yellow pair from the screw terminal down to the left gland
+        const exit = new THREE.Vector3(GLAND.left - 2, FLOOR_Y - 3, GLAND.z);
+        for (const w of twistedPair([term, term.clone().setZ(term.z + 6), new THREE.Vector3(term.x - 6, -30, BED + 26), new THREE.Vector3(-4, -58, BED + 20), exit.clone().setY(FLOOR_Y + 10), exit], ['#dc2626', '#facc15'])) lay(w);
+        for (const h of headers) run(h, espPin('right'), 10);
+        anchors.set(mod.id, metres(centre));
         glow.set(mod.id, mod.live ? glowing : []);
-        continue;
+        break;
       }
       case 'imu': {
         const b = gy521(m, boardMat);
-        place(b.group, slot!.x, slot!.y);
-        height = b.height;
-        headers = [0, 1, 2, 3].map((i) => toBox(new THREE.Vector3(slot!.x - 8.89 + i * 2.54, slot!.y - 6.7, 5)));
+        const to = fit(b.group, LAYOUT.imu);
+        for (let i = 0; i < 4; i++) run(to(b.header(i)), espPin('left'), 8);
+        anchors.set(mod.id, metres(to(new THREE.Vector3(0, 0, b.height))));
+        glow.set(mod.id, mod.live ? glowing : []);
         break;
       }
       case 'tilt': {
-        const b = ky020(m, boardMat);
-        place(b.group, slot!.x, slot!.y);
-        height = b.height;
-        headers = [-1, 0, 1].map((k) => toBox(new THREE.Vector3(slot!.x + 11, slot!.y + k * 2.54, 5)));
+        const b = mercurySwitch(m, boardMat);
+        const to = fit(b.group, LAYOUT.tilt);
+        for (let k = 0; k < 3; k++) run(to(b.header(k)), espPin('left'), 12);
+        anchors.set(mod.id, metres(to(new THREE.Vector3(-5, 2, b.height))));
+        glow.set(mod.id, mod.live ? glowing : []);
         break;
       }
       case 'ultrasonic': {
-        // Stays drawn with the door shut: its transducers stick out under the box
-        const b = hcsr04Edge(m, boardMat);
-        edge.add(b.group);
-        for (const p of b.pins) run(toBox(p), espPin(), 14);
-        anchors.set(mod.id, metres(toBox(new THREE.Vector3(BOARD.w / 2 + 2, SONAR.y, 20))));
-        anchors.set('ultrasonic', metres(toBox(new THREE.Vector3(BOARD.w / 2 + 16, SONAR.y, SONAR.z))));
+        const b = jsnBoard(m, boardMat);
+        const to = fit(b.group, LAYOUT.ultrasonic);
+        for (let i = 0; i < 4; i++) run(to(b.header(i)), espPin('left'), 6);
+        // Transducer lead from the JST socket down to the right-hand gland
+        const socket = to(b.socket);
+        lay(wire([socket, socket.clone().setZ(socket.z + 6), new THREE.Vector3(-14, -44, BED + 22), new THREE.Vector3(GLAND.right, -66, BED + 12), new THREE.Vector3(GLAND.right, FLOOR_Y - 3, GLAND.z)], '#111827', 1.6));
+        // The waterproof transducer stays drawn with the door shut: it hangs under the box looking down
+        const outside = new THREE.Group();
+        const bottom = -CASE.h / 2 - 12;
+        const head = -CASE.h / 2 - 36;
+        outside.add(part(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(GLAND.right, bottom, GLAND.z), new THREE.Vector3(GLAND.right, head + 10, GLAND.z)), 4, 1.6, 8, false), std('#111827', 0.6)));
+        const housing = std('#1c1f24', 0.5);
+        outside.add(part(new THREE.CylinderGeometry(9, 9, 6, 24), housing, GLAND.right, head + 7, GLAND.z));
+        outside.add(part(new THREE.CylinderGeometry(11.5, 11.5, 14, 32), housing, GLAND.right, head - 3, GLAND.z));
+        const face = part(new THREE.CircleGeometry(10.5, 32), std('#2b2f36', 0.85), GLAND.right, head - 10.05, GLAND.z);
+        face.rotation.x = Math.PI / 2;
+        outside.add(face);
+        root.add(outside);
+        anchors.set(mod.id, metres(to(new THREE.Vector3(0, 0, b.height))));
+        anchors.set('ultrasonic', metres(new THREE.Vector3(GLAND.right, head - 10, GLAND.z)));
         glow.set(mod.id, mod.live ? glowing : []);
-        continue;
+        break;
       }
       default:
-        continue;
+        break;
     }
-
-    for (const h of headers) run(h, espPin());
-    const centre = new THREE.Vector3(slot!.x, slot!.y, height);
-    anchors.set(mod.id, metres(toBox(centre)));
-    glow.set(mod.id, mod.live ? glowing : []);
   }
 
-  // Parts every node of this build carries, whatever sensors are fitted
-  const rcwl = rcwl1655(m);
-  place(rcwl.group, -12, 24);
-  run(toBox(rcwl.jst.clone().add(new THREE.Vector3(-12, 24, 0))), espPin(), 6, '#dc2626');
-
+  // Power: mains through the fuse into the AC-DC module, solar and the 18650 on the charger,
+  // then the boost to 5 V and the regulator down to 3.3 V for the ESP32
+  const acdc = hlkPm01(m);
+  const acdcAt = fit(acdc.group, LAYOUT.acdc);
+  const fuse = fuseHolder(m);
+  const fuseAt = fit(fuse.group, LAYOUT.fuse);
+  const cell = batteryPack(m);
+  const cellAt = fit(cell.group, LAYOUT.battery);
   const charger = tp4056(m);
-  place(charger.group, 34, 30);
-  const cell = cell18650();
-  place(cell.group, 36, -19);
-  const conv = dcdc(m);
-  place(conv.group, 14, -6);
-  const at = (v: THREE.Vector3, x: number, y: number) => toBox(v.clone().add(new THREE.Vector3(x, y, 0)));
-  run(at(charger.bat, 34, 30), at(cell.plus, 36, -19), 6, '#dc2626');
-  run(at(charger.bat, 32, 30), at(cell.minus, 36, -19), 9, '#111827');
+  const chargerAt = fit(charger.group, LAYOUT.charger);
+  const boost = mt3608(m);
+  const boostAt = fit(boost.group, LAYOUT.boost);
+  const ldo = ams1117(m);
+  const ldoAt = fit(ldo.group, LAYOUT.ldo);
 
-  // Power switch inside the box, on a bracket off the right wall, paddle to the front
-  const sw = rocker(m);
-  sw.position.set(INNER_HALF_W - 14, OPENINGS.rocker.y, OPENINGS.rocker.z);
-  sw.rotation.y = -Math.PI / 2;
-  inside.add(sw);
-  parts.push({ object: sw, restZ: sw.position.z, order: order++ });
-  inside.add(block(14, 4, OPENINGS.rocker.z - BACK_Z - 20, m.header, INNER_HALF_W - 14, OPENINGS.rocker.y - 9, BACK_Z));
-  const swPin = new THREE.Vector3(INNER_HALF_W - 14, OPENINGS.rocker.y, OPENINGS.rocker.z - 20);
-  run(at(charger.out, 34, 30), swPin, 8, '#dc2626');
-  run(swPin.clone().setZ(swPin.z - 3), at(conv.vin, 14, -6), 10, '#dc2626');
-  run(at(conv.vout, 14, -6), espPin(), 8, '#dc2626');
+  const glandIn = new THREE.Vector3(GLAND.left + 3, FLOOR_Y + 2, GLAND.z);
+  const acPins = acdcAt(acdc.ac);
+  for (const w of twistedPair([glandIn, glandIn.clone().setY(FLOOR_Y + 14), new THREE.Vector3(-30, -20, BED + 24), new THREE.Vector3(-30, 40, BED + 24), acPins.clone().setX(acPins.x - 4).setZ(acPins.z + 4), acPins], ['#92400e', '#1d4ed8'], 0.9)) lay(w);
+  run(acdcAt(acdc.vPlus), fuseAt(fuse.a), 4, '#dc2626');
+  run(fuseAt(fuse.b), chargerAt(charger.inPlus), 14, '#dc2626');
+  run(acdcAt(acdc.vMinus), chargerAt(charger.inMinus), 10, '#111827');
+  run(cellAt(cell.plus), chargerAt(charger.batPlus), 8, '#dc2626');
+  run(cellAt(cell.minus), chargerAt(charger.batMinus), 16, '#111827');
+  run(chargerAt(charger.out), boostAt(boost.vin), 4, '#dc2626');
+  run(boostAt(boost.vout), ldoAt(ldo.vin), 4, '#dc2626');
+  run(ldoAt(ldo.vout), espPin('right'), 10, '#dc2626');
+  run(chargerAt(charger.batMinus), espPin('left'), 12, '#111827');
+  // Solar lead down the neck, red and black to the charger input
+  const roofIn = ROOF_PORT.clone().setY(INNER_HALF_H + 2);
+  for (const [colour, pin, dx] of [['#dc2626', charger.inPlus, 0], ['#111827', charger.inMinus, 2]] as const) {
+    const to = chargerAt(pin);
+    lay(wire([roofIn.clone().setX(roofIn.x + dx), roofIn.clone().setX(roofIn.x + dx).setY(INNER_HALF_H - 8), new THREE.Vector3(20, 52, BED + 28), new THREE.Vector3(-14, 50, BED + 18), to.clone().setZ(to.z + 4), to], colour, 0.7));
+  }
 
-  // Buzzer and the two status LEDs hang on their leads above the board
+  // Siren and status lights below the ESP32
   const horn = buzzer(m);
-  horn.position.set(-35, OPENINGS.sound.y, BOARD_TOP + 1);
-  inside.add(horn);
-  parts.push({ object: horn, restZ: horn.position.z, order: order++ });
-  run(horn.position.clone().add(new THREE.Vector3(8, -10, 8)), espPin(), 14, '#111827');
-  run(horn.position.clone().add(new THREE.Vector3(10, -9, 10)), espPin(), 16, '#dc2626');
+  const hornAt = fit(horn, LAYOUT.buzzer);
+  run(hornAt(new THREE.Vector3(-6, 8, 12)), espPin('right'), 10, '#dc2626');
+  run(hornAt(new THREE.Vector3(-8, 6, 12)), espPin('left'), 12, '#111827');
   const leds: THREE.MeshStandardMaterial[] = [];
-  for (const [x, colour, sleeve] of [[5, '#22c55e', '#15803d'], [13, '#ef4444', '#dc2626']] as const) {
-    const l = led5mm(colour, sleeve);
-    l.group.position.set(x, 30, BOARD_TOP + 8);
-    inside.add(l.group);
-    parts.push({ object: l.group, restZ: l.group.position.z, order: order++ });
+  for (const [at, colour] of [[LAYOUT.greenLed, '#22c55e'], [LAYOUT.redLed, '#ef4444']] as const) {
+    const l = led5mm(m, colour);
+    const to = fit(l.group, at);
     leds.push(l.lens);
-    run(l.group.position.clone().setZ(BOARD_TOP + 2), espPin(), 8, sleeve);
+    run(to(new THREE.Vector3(-12, 0, 2.5)), espPin('right'), 8, colour === '#22c55e' ? '#16a34a' : '#dc2626');
   }
   if (mcu?.live) glow.set('status-leds', leds);
 
-  // Mains in: the AC-DC module on the back wall, fed through the side gland by a twisted brown and blue pair
-  const acdc = acdcModule(m);
-  acdc.group.position.copy(ACDC_AT);
-  inside.add(acdc.group);
-  parts.push({ object: acdc.group, restZ: ACDC_AT.z, order: order++ });
-  const glandIn = new THREE.Vector3(INNER_HALF_W + 3, OPENINGS.gland.y, OPENINGS.gland.z);
-  const acPins = acdc.ac.clone().add(ACDC_AT);
-  for (const w of twistedPair([glandIn, glandIn.clone().setX(INNER_HALF_W - 8), new THREE.Vector3(INNER_HALF_W - 6, -30, BOARD_TOP + 22), acPins.clone().setZ(acPins.z + 6), acPins], ['#92400e', '#1d4ed8'], 0.9)) {
-    wires.push(w);
-    inside.add(w);
-  }
-  run(acdc.dc.clone().add(ACDC_AT), at(charger.usb, 34, 30), 10, '#dc2626');
-  // Solar panel lead down through the neck to the charger
-  const roofIn = new THREE.Vector3(6, INNER_HALF_H + 2, 0);
-  const solar = wire([roofIn, roofIn.clone().setY(INNER_HALF_H - 12), new THREE.Vector3(30, 40, BOARD_TOP + 30), at(charger.usb, 30, 30).setZ(BOARD_TOP + 10), at(charger.usb, 30, 30)], '#111827', 0.9);
-  wires.push(solar);
-  inside.add(solar);
-
-  // A gateway's USB lead to the backend leaves by the side gland; the charger's USB-C port lines up with its slot in the wall
+  // A gateway's USB lead to the backend leaves through the left gland
   if (opts.gateway) {
-    const from = toBox(new THREE.Vector3(esp.x, esp.y + 28, 11.5));
-    const exit = new THREE.Vector3(INNER_HALF_W + 3, OPENINGS.gland.y, OPENINGS.gland.z);
-    const lead = wire([from, from.clone().setZ(from.z + 6), new THREE.Vector3(INNER_HALF_W - 8, -40, BOARD_TOP + 24), exit.clone().setX(INNER_HALF_W - 10), exit], '#1f2937', 1.5);
-    wires.push(lead);
-    inside.add(lead);
+    const from = espAt(esp.usb);
+    const exit = new THREE.Vector3(GLAND.left + 2, FLOOR_Y - 3, GLAND.z);
+    lay(wire([from, from.clone().setY(from.y - 6).setZ(from.z + 4), new THREE.Vector3(-8, -60, BED + 16), exit.clone().setY(FLOOR_Y + 10), exit], '#1f2937', 1.5));
   }
 
-  inside.add(glue([
-    [toBox(new THREE.Vector3(26, 44, 1)).x, toBox(new THREE.Vector3(26, 44, 1)).y, BOARD_TOP + 1, 3],
-    [toBox(new THREE.Vector3(42, 16, 1)).x, toBox(new THREE.Vector3(42, 16, 1)).y, BOARD_TOP + 2, 3.5],
-    [toBox(new THREE.Vector3(28, -40, 1)).x, toBox(new THREE.Vector3(28, -40, 1)).y, BOARD_TOP + 3, 4],
-    [toBox(new THREE.Vector3(48, 4, 1)).x, toBox(new THREE.Vector3(48, 4, 1)).y, BOARD_TOP + 2, 3],
-    [toBox(new THREE.Vector3(-28, 40, 16)).x, toBox(new THREE.Vector3(-28, 40, 16)).y, BOARD_TOP + 16, 2.5],
-    [toBox(new THREE.Vector3(4, 8, 16)).x, toBox(new THREE.Vector3(4, 8, 16)).y, BOARD_TOP + 16, 2.5]
-  ]));
+  for (const [x, y, z, turn] of [[-30, 0, BED + 22, 0], [-30, 30, BED + 22, 0], [GLAND.left + 2, FLOOR_Y + 12, BED + 14, Math.PI / 2], [-4, 52, BED + 18, 0.4]] as const) {
+    inside.add(tieHead(m, x, y, z, turn));
+  }
 
-  anchors.set('power', metres(toBox(new THREE.Vector3(36, 10, 18))));
-  anchors.set('mains', metres(ACDC_AT.clone().setZ(ACDC_AT.z + 15)));
-  anchors.set('alarm', metres(horn.position.clone().setZ(horn.position.z + 15)));
+  anchors.set('power', metres(cellAt(new THREE.Vector3(0, 10, 20))));
+  anchors.set('mains', metres(acdcAt(new THREE.Vector3(0, 0, 15))));
+  anchors.set('alarm', metres(hornAt(new THREE.Vector3(0, 0, 12))));
   return { root, inside, parts, wires, anchors, glow };
 }
 
 // ------------------------------------------------------------------ shell
 
-const CHARCOAL = '#2a2d33';
-const ORANGE = '#f97316';
+const PLA_WHITE = '#eceef0';
+const CHARCOAL = '#202328';
+const ORANGE = '#f7891f';
+const NAVY = '#1b2a4e';
+const BLUE = '#1d6fd8';
 
 /** Rectangle with chamfered corners, centred on the origin */
 function chamferRect(w: number, h: number, c: number) {
@@ -740,120 +725,277 @@ function chamferRect(w: number, h: number, c: number) {
   return s;
 }
 
-const rectShape = (x0: number, y0: number, x1: number, y1: number) => {
-  const s = new THREE.Shape();
-  s.moveTo(x0, y0);
-  s.lineTo(x1, y0);
-  s.lineTo(x1, y1);
-  s.lineTo(x0, y1);
-  s.closePath();
-  return s;
-};
-const roundHole = (x: number, y: number, r: number) => new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true);
-const slotHole = (x: number, y: number, w: number, h: number) => {
-  const p = new THREE.Path();
-  p.moveTo(x - w / 2, y - h / 2);
-  p.lineTo(x - w / 2, y + h / 2);
-  p.lineTo(x + w / 2, y + h / 2);
-  p.lineTo(x + w / 2, y - h / 2);
-  p.closePath();
-  return p;
-};
 const slab = (shape: THREE.Shape, depth: number, mat: THREE.Material) =>
-  new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 28 }), mat);
+  new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 16 }), mat);
 
-/** Monocrystalline cells with their silver busbars */
-function solarCells(w: number, h: number) {
+/** Small monocrystalline panel: two columns of cell strips split by a silver busbar */
+function solarFace(w: number, h: number) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  canvas.width = 256;
+  canvas.height = Math.round((256 * h) / w);
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#c7ccd3';
-    ctx.fillRect(0, 0, 256, 256);
-    const n = 4;
-    const cell = 256 / n;
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        ctx.fillStyle = '#16264a';
-        ctx.fillRect(i * cell + 3, j * cell + 3, cell - 6, cell - 6);
-        ctx.fillStyle = 'rgba(203, 213, 225, 0.75)';
-        for (const k of [0.33, 0.66]) ctx.fillRect(i * cell + 3, j * cell + cell * k, cell - 6, 1.5);
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.fillStyle = '#0b0d12';
+    ctx.fillRect(0, 0, W, H);
+    const pad = 10;
+    const strips = 11;
+    const sh = (H - pad * 2) / strips;
+    for (const [x0, x1] of [[pad, W / 2 - 3], [W / 2 + 3, W - pad]] as const) {
+      for (let i = 0; i < strips; i++) {
+        const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+        grad.addColorStop(0, '#1e3a6b');
+        grad.addColorStop(1, '#2b4d86');
+        ctx.fillStyle = grad;
+        ctx.fillRect(x0, pad + i * sh + 1, x1 - x0, sh - 2);
       }
     }
+    ctx.fillStyle = '#d7dde5';
+    ctx.fillRect(W / 2 - 1.5, pad, 3, H - pad * 2);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  // A basic material, so the texture is released with the mesh when the scene rebuilds
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  tex.anisotropy = 4;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08 }));
 }
 
-/** The branding sticker on the front cover, drawn once to a canvas */
-function brandingSticker(w: number, h: number) {
+/** Where the two indicator windows sit on the cover, as fractions of the artwork */
+const WINDOWS = [
+  { u: 0.355, v: 0.928, colour: '#22c55e' },
+  { u: 0.645, v: 0.928, colour: '#ef4444' }
+];
+
+/** The printed front cover artwork, drawn once to a canvas */
+function coverArt(w: number, h: number) {
   const canvas = document.createElement('canvas');
-  canvas.width = 480;
-  canvas.height = Math.round((480 * h) / w);
+  canvas.width = 512;
+  canvas.height = Math.round((512 * h) / w);
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
   if (ctx) {
-    const c = (CASE.chamfer / w) * W;
-    const outline = (inset: number) => {
-      ctx.beginPath();
-      ctx.moveTo(c + inset, inset);
-      ctx.lineTo(W - c - inset, inset);
-      ctx.lineTo(W - inset, c + inset);
-      ctx.lineTo(W - inset, H - c - inset);
-      ctx.lineTo(W - c - inset, H - inset);
-      ctx.lineTo(c + inset, H - inset);
-      ctx.lineTo(inset, H - c - inset);
-      ctx.lineTo(inset, c + inset);
-      ctx.closePath();
-    };
-    outline(0);
-    ctx.fillStyle = '#1d2026';
-    ctx.fill();
-    // Orange brackets running up each side from the chamfered corners
-    ctx.strokeStyle = ORANGE;
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'square';
-    const run = H * 0.22;
-    for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
-      const x = sx ? W - 16 : 16;
-      const y = sy ? H - 16 : 16;
-      const dx = sx ? -1 : 1;
-      const dy = sy ? -1 : 1;
-      ctx.beginPath();
-      ctx.moveTo(x + dx * (c + 20), y);
-      ctx.lineTo(x + dx * c * 0.7, y);
-      ctx.lineTo(x, y + dy * c * 0.7);
-      ctx.lineTo(x, y + dy * run);
-      ctx.stroke();
-    }
-    // Cloud with an alert mark
     const cx = W / 2;
-    const cy = H * 0.33;
-    ctx.lineWidth = 10;
+    const C = (CASE.chamfer / w) * W;
+    const font = (weight: string | number, size: number, italic = false) => `${italic ? 'italic ' : ''}${weight} ${Math.round(size)}px Inter, system-ui, sans-serif`;
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(cx - 38, cy + 8, 30, Math.PI * 0.5, Math.PI * 1.45);
-    ctx.arc(cx, cy - 16, 42, Math.PI * 1.12, Math.PI * 1.9);
-    ctx.arc(cx + 44, cy + 10, 28, Math.PI * 1.55, Math.PI * 0.5);
+    ctx.moveTo(C, 0);
+    ctx.lineTo(W - C, 0);
+    ctx.lineTo(W, C);
+    ctx.lineTo(W, H - C);
+    ctx.lineTo(W - C, H);
+    ctx.lineTo(C, H);
+    ctx.lineTo(0, H - C);
+    ctx.lineTo(0, C);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = '#f8f9fa';
+    ctx.fillRect(0, 0, W, H);
+
+    // Orange frame with clipped corners
+    const inset = 20;
+    const c = 30;
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 8;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(inset + c, inset);
+    ctx.lineTo(W - inset - c, inset);
+    ctx.lineTo(W - inset, inset + c);
+    ctx.lineTo(W - inset, H - inset);
+    ctx.moveTo(inset, H - inset);
+    ctx.lineTo(inset, inset + c);
     ctx.closePath();
     ctx.stroke();
-    ctx.fillStyle = ORANGE;
-    ctx.fillRect(cx - 5, cy - 14, 10, 28);
-    ctx.fillRect(cx - 5, cy + 22, 10, 10);
+
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = `800 ${Math.round(W * 0.15)}px Inter, system-ui, sans-serif`;
-    ctx.fillText('NIRIKSHA', cx, H * 0.52);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = `500 ${Math.round(W * 0.052)}px Inter, system-ui, sans-serif`;
-    ['IoT-Based Environmental', 'Hazard Detection', 'with Early Warning'].forEach((line, i) => ctx.fillText(line, cx, H * 0.6 + i * W * 0.07));
-    // Recess for the three status LEDs
-    ctx.fillStyle = '#121418';
+    ctx.textBaseline = 'middle';
+
+    // Maker mark
+    const markY = H * 0.085;
+    ctx.fillStyle = NAVY;
+    ctx.font = font(900, W * 0.08, true);
+    ctx.fillText('H', W * 0.3, markY);
+    ctx.fillStyle = ORANGE;
+    ctx.fillRect(W * 0.3 + 4, markY - 4, 14, 8);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(W * 0.36, markY - 18, 2, 36);
+    ctx.fillStyle = NAVY;
+    ctx.font = font(600, W * 0.042);
+    ctx.letterSpacing = '5px';
+    ctx.fillText('HUSTLERS™', W * 0.58, markY);
+    ctx.letterSpacing = '0px';
+
+    // Pole emblem: signal arcs, waves, the pole and a bolt inside orange brackets
+    const ey = H * 0.25;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 9;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + side * 42, ey - 48);
+      ctx.lineTo(cx + side * 70, ey - 48);
+      ctx.quadraticCurveTo(cx + side * 86, ey - 48, cx + side * 86, ey - 32);
+      ctx.lineTo(cx + side * 86, ey + 24);
+      ctx.quadraticCurveTo(cx + side * 86, ey + 40, cx + side * 70, ey + 40);
+      ctx.lineTo(cx + side * 42, ey + 40);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 6;
+    for (const r of [12, 24, 36]) {
+      ctx.beginPath();
+      ctx.arc(cx, ey - 50, r, Math.PI * 1.22, Math.PI * 1.78);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.roundRect(cx - W * 0.2, H * 0.84, W * 0.4, H * 0.07, 18);
+    ctx.moveTo(cx, ey - 44);
+    ctx.lineTo(cx, ey + 62);
+    ctx.moveTo(cx - 34, ey - 26);
+    ctx.lineTo(cx + 34, ey - 26);
+    ctx.moveTo(cx - 22, ey - 10);
+    ctx.lineTo(cx + 22, ey - 10);
+    ctx.moveTo(cx - 18, ey + 62);
+    ctx.lineTo(cx, ey + 18);
+    ctx.lineTo(cx + 18, ey + 62);
+    ctx.stroke();
+    const waves = (x: number, y: number, span: number, rows: number, gap: number) => {
+      ctx.strokeStyle = BLUE;
+      ctx.lineWidth = 5;
+      for (let i = 0; i < rows; i++) {
+        ctx.beginPath();
+        for (let k = 0; k <= 16; k++) {
+          const px = x - span / 2 + (span * k) / 16;
+          const py = y + i * gap + Math.sin((k / 16) * Math.PI * 3) * 4;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+    };
+    waves(cx - 52, ey + 2, 40, 3, 12);
+    const bolt = (x: number, y: number, s: number) => {
+      ctx.fillStyle = ORANGE;
+      ctx.beginPath();
+      ctx.moveTo(x + 4 * s, y - 22 * s);
+      ctx.lineTo(x - 10 * s, y + 3 * s);
+      ctx.lineTo(x - 1 * s, y + 3 * s);
+      ctx.lineTo(x - 5 * s, y + 22 * s);
+      ctx.lineTo(x + 10 * s, y - 4 * s);
+      ctx.lineTo(x + 1 * s, y - 4 * s);
+      ctx.closePath();
+      ctx.fill();
+    };
+    bolt(cx + 52, ey + 10, 1.1);
+
+    // Name and tagline
+    ctx.fillStyle = NAVY;
+    ctx.font = font(900, W * 0.14);
+    ctx.fillText('NIRIKSHA', cx, H * 0.43);
+    const nameEnd = cx + ctx.measureText('NIRIKSHA').width / 2;
+    ctx.font = font(600, W * 0.035);
+    ctx.fillText('®', nameEnd + 10, H * 0.395);
+    ctx.font = font(600, W * 0.031);
+    ctx.letterSpacing = '2px';
+    ctx.fillText('INTELLIGENT POLE MONITORING SYSTEM', cx, H * 0.49, W - 70);
+    ctx.letterSpacing = '0px';
+    ctx.fillStyle = ORANGE;
+    ctx.fillRect(cx - 38, H * 0.52, 76, 4);
+
+    // The three things it watches
+    const fy = H * 0.585;
+    const cols = [W * 0.24, W * 0.5, W * 0.76];
+    waves(cols[0], fy - 12, 42, 3, 10);
+    bolt(cols[1], fy, 0.85);
+    ctx.strokeStyle = NAVY;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cols[2], fy - 22);
+    ctx.lineTo(cols[2], fy + 20);
+    ctx.moveTo(cols[2] - 20, fy - 14);
+    ctx.lineTo(cols[2] + 20, fy - 14);
+    ctx.moveTo(cols[2] - 13, fy - 4);
+    ctx.lineTo(cols[2] + 13, fy - 4);
+    ctx.stroke();
+    ctx.fillStyle = NAVY;
+    ctx.font = font(500, W * 0.034);
+    const captions = [['Flood', 'Detection'], ['Electrocution', 'Risk'], ['Pole Structure', 'Health']];
+    captions.forEach(([a, b], i) => {
+      ctx.fillText(a, cols[i], H * 0.64);
+      ctx.fillText(b, cols[i], H * 0.67);
+    });
+    ctx.fillStyle = '#94a3b8';
+    for (const x of [W * 0.37, W * 0.63]) ctx.fillRect(x - 1, H * 0.56, 2, H * 0.115);
+
+    // Edge AI | Mesh Network banner
+    const by = H * 0.705;
+    const bh = H * 0.05;
+    ctx.fillStyle = NAVY;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.17, by);
+    ctx.lineTo(W * 0.86, by);
+    ctx.lineTo(W * 0.83, by + bh);
+    ctx.lineTo(W * 0.14, by + bh);
+    ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = ORANGE;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.14, by);
+    ctx.lineTo(W * 0.19, by);
+    ctx.lineTo(W * 0.16, by + bh);
+    ctx.lineTo(W * 0.11, by + bh);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(700, W * 0.04, true);
+    ctx.fillText('Edge AI   |   Mesh Network', W * 0.52, by + bh / 2);
+
+    // Navy foot with the orange wave, the two indicator windows and their captions
+    const wave = (y0: number) => {
+      ctx.beginPath();
+      ctx.moveTo(0, y0 + H * 0.02);
+      ctx.bezierCurveTo(W * 0.3, y0 - H * 0.04, W * 0.6, y0 + H * 0.06, W, y0 - H * 0.01);
+    };
+    wave(H * 0.8);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fillStyle = NAVY;
+    ctx.fill();
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 7;
+    wave(H * 0.793);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = font(700, W * 0.036);
+    ctx.fillText('POWER', W * WINDOWS[0].u, H * 0.885);
+    ctx.fillText('ALERT', W * WINDOWS[1].u, H * 0.885);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(W * WINDOWS[0].u, H * 0.85, 11, Math.PI * 1.65, Math.PI * 1.35);
+    ctx.moveTo(W * WINDOWS[0].u, H * 0.83);
+    ctx.lineTo(W * WINDOWS[0].u, H * 0.85);
+    ctx.stroke();
+    ctx.strokeStyle = ORANGE;
+    ctx.beginPath();
+    ctx.moveTo(W * WINDOWS[1].u - 11, H * 0.862);
+    ctx.quadraticCurveTo(W * WINDOWS[1].u - 11, H * 0.83, W * WINDOWS[1].u, H * 0.83);
+    ctx.quadraticCurveTo(W * WINDOWS[1].u + 11, H * 0.83, W * WINDOWS[1].u + 11, H * 0.862);
+    ctx.closePath();
+    ctx.stroke();
+    for (const win of WINDOWS) {
+      ctx.fillStyle = '#05070c';
+      ctx.beginPath();
+      ctx.arc(W * win.u, H * win.v, W * 0.034, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -863,13 +1005,13 @@ function brandingSticker(w: number, h: number) {
 
 function screw(steel: THREE.Material, slotMat: THREE.Material) {
   const g = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 2, 20), steel);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 1.6, 20), steel);
   head.rotation.x = Math.PI / 2;
-  head.position.z = 1;
+  head.position.z = 0.8;
   g.add(head);
   for (const turn of [0, Math.PI / 2]) {
-    const cut = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.8, 0.6), slotMat);
-    cut.position.z = 2.05;
+    const cut = new THREE.Mesh(new THREE.BoxGeometry(4, 0.7, 0.5), slotMat);
+    cut.position.z = 1.65;
     cut.rotation.z = turn;
     g.add(cut);
   }
@@ -880,12 +1022,14 @@ function screw(steel: THREE.Material, slotMat: THREE.Material) {
 export function buildShell(light: NodeLight): Shell {
   const group = new THREE.Group();
   group.scale.setScalar(MM);
-  const body = std(CHARCOAL, 0.62, 0.08);
-  const coverMat = std('#30343b', 0.55, 0.08);
-  const accent = std(ORANGE, 0.45);
+  const body = std(PLA_WHITE, 0.72);
+  const coverMat = std('#f3f4f5', 0.68);
   const dark = std('#0b0c0f', 0.9);
-  const steel = std('#9aa3ad', 0.3, 0.9);
+  const steel = std('#b8bec6', 0.3, 0.9);
+  const brass = std('#c9a227', 0.3, 0.9);
   const { w, h, d, wall, chamfer: c } = CASE;
+  const accent = std(ORANGE, 0.45);
+  const black = std(CHARCOAL, 0.6, 0.08);
   const pickables: THREE.Mesh[] = [];
   const add = (mesh: THREE.Mesh, pick = true) => {
     mesh.castShadow = true;
@@ -895,126 +1039,131 @@ export function buildShell(light: NodeLight): Shell {
     return mesh;
   };
 
-  // Back
+  // Back plate and the rounded wall ring standing on it
   const back = add(slab(chamferRect(w, h, c), wall, body));
   back.position.z = -d / 2;
+  const ringShape = chamferRect(w, h, c);
+  ringShape.holes.push(chamferRect(w - wall * 2, h - wall * 2, c - wall * 0.4));
+  const ring = add(slab(ringShape, d - wall, body));
+  ring.position.z = -d / 2 + wall;
 
-  // Right wall (as seen from the front): vents, USB-C charging slot and the mains cable gland
-  const right = rectShape(-d / 2, -(h / 2 - c), d / 2, h / 2 - c);
-  for (let i = 0; i < 5; i++) right.holes.push(slotHole(2, 4 + i * 8, 26, 3));
-  right.holes.push(slotHole(OPENINGS.usbC.z, OPENINGS.usbC.y, 9.5, 3.8));
-  right.holes.push(roundHole(OPENINGS.gland.z, OPENINGS.gland.y, OPENINGS.gland.r));
-  const rightWall = add(slab(right, wall, body));
-  rightWall.rotation.y = -Math.PI / 2;
-  rightWall.position.x = w / 2;
-
-  // Left wall: sound hole for the buzzer, ringed in orange
-  const left = rectShape(-d / 2, -(h / 2 - c), d / 2, h / 2 - c);
-  left.holes.push(roundHole(OPENINGS.sound.z, OPENINGS.sound.y, OPENINGS.sound.r));
-  const leftWall = add(slab(left, wall, body));
-  leftWall.rotation.y = -Math.PI / 2;
-  leftWall.position.x = -w / 2 + wall;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(OPENINGS.sound.r + 1.6, 1.1, 8, 24), accent);
-  ring.rotation.y = Math.PI / 2;
-  ring.position.set(-w / 2 - 0.3, OPENINGS.sound.y, OPENINGS.sound.z);
-  group.add(ring);
-
-  // Floor: the ultrasonic port and the probe lead hole
-  const floor = rectShape(-(w / 2 - c), -d / 2, w / 2 - c, d / 2);
-  floor.holes.push(roundHole(OPENINGS.port.x, OPENINGS.port.z, OPENINGS.port.r));
-  floor.holes.push(roundHole(OPENINGS.probe.x, OPENINGS.probe.z, OPENINGS.probe.r));
-  const floorSlab = add(slab(floor, wall, body));
-  floorSlab.rotation.x = Math.PI / 2;
-  floorSlab.position.y = -h / 2 + wall;
-
-  // Roof, with the cable passage into the neck
-  const roof = rectShape(-(w / 2 - c), -d / 2, w / 2 - c, d / 2);
-  roof.holes.push(roundHole(0, 0, 10));
-  const roofSlab = add(slab(roof, wall, body));
-  roofSlab.rotation.x = Math.PI / 2;
-  roofSlab.position.y = h / 2;
-
-  // Chamfered corners
-  for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
-    const strip = add(new THREE.Mesh(new THREE.BoxGeometry(c * Math.SQRT2, wall, d), body));
-    strip.position.set(sx * (w / 2 - c / 2 - wall * 0.35), sy * (h / 2 - c / 2 - wall * 0.35), 0);
-    strip.rotation.z = sx * sy > 0 ? -Math.PI / 4 : Math.PI / 4;
+  // Both side walls: black vent slots between orange accent bars; a charging port on the right, a ringed sound port on the left
+  for (const side of [-1, 1]) {
+    const x = side * (w / 2 + 0.06);
+    for (let i = 0; i < 6; i++) {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3, 22), black);
+      slot.position.set(x, 8 + i * 7, -4);
+      group.add(slot);
+    }
+    for (const y of [1, -1]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1, 34, 5), accent);
+      bar.position.set(side * (w / 2 + 0.3), y * (h / 2 - c - 19), d / 2 - 8);
+      group.add(bar);
+      const kick = new THREE.Mesh(new THREE.BoxGeometry(1, 12, 5), accent);
+      kick.position.set(side * (w / 2 + 0.3), y * (h / 2 - c - 2), d / 2 - 14);
+      kick.rotation.x = y * -0.55;
+      group.add(kick);
+    }
   }
+  const usbPort = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9.5, 3.8), dark);
+  usbPort.position.set(w / 2 + 0.1, -22, 4);
+  group.add(usbPort);
+  const soundPort = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.6, 20), dark);
+  soundPort.rotation.z = Math.PI / 2;
+  soundPort.position.set(-w / 2 - 0.1, -6, 6);
+  const soundRing = new THREE.Mesh(new THREE.TorusGeometry(5.2, 1.1, 8, 24), accent);
+  soundRing.rotation.y = Math.PI / 2;
+  soundRing.position.set(-w / 2 - 0.3, -6, 6);
+  group.add(soundPort, soundRing);
 
-  // Screw bosses for the cover
+  // Screw bosses in the corners, each with a brass insert
   const bosses = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => [sx * (w / 2 - 11), sy * (h / 2 - 11)] as const);
   for (const [x, y] of bosses) {
-    const boss = add(new THREE.Mesh(new THREE.CylinderGeometry(5, 5, d - wall - 1, 18), body), false);
+    const boss = add(new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, d - wall - 1, 18), body), false);
     boss.rotation.x = Math.PI / 2;
     boss.position.set(x, y, wall / 2 - 0.5);
-    const hole = new THREE.Mesh(new THREE.CircleGeometry(1.7, 12), dark);
-    hole.position.set(x, y, d / 2 - 0.9);
+    const insert = add(new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 1.2, 16), brass), false);
+    insert.rotation.x = Math.PI / 2;
+    insert.position.set(x, y, d / 2 - 1.3);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(1.5, 12), dark);
+    hole.position.set(x, y, d / 2 - 0.65);
     group.add(hole);
   }
 
-  // Neck and square mounting plate on top, orange ring where the neck meets the case
-  const neck = add(new THREE.Mesh(new THREE.CylinderGeometry(CASE.neckR, CASE.neckR, CASE.neckH, 40), body));
+  // Two white nylon glands in the floor, with the mains cable through the left one
+  for (const x of [GLAND.left, GLAND.right]) {
+    const g = gland(body, dark, x === GLAND.left ? 5 : 3.5);
+    g.position.set(x, -h / 2, GLAND.z);
+    group.add(g);
+    const nut = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 3, 6), body);
+    nut.position.set(x, -h / 2 + wall + 1.5, GLAND.z);
+    group.add(nut);
+  }
+  const mains = new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(GLAND.left, -h / 2 - 10, GLAND.z), new THREE.Vector3(GLAND.left - 2, -h / 2 - 40, GLAND.z + 4), new THREE.Vector3(GLAND.left - 10, -h / 2 - 90, GLAND.z - 20)]), 20, 3.2, 10, false),
+    std('#1f2328', 0.6)
+  );
+  group.add(mains);
+
+  // Black neck and square mounting plate on top, orange ring where the neck meets the case
+  const neck = add(new THREE.Mesh(new THREE.CylinderGeometry(CASE.neckR, CASE.neckR, CASE.neckH, 40), black));
   neck.position.y = h / 2 + CASE.neckH / 2;
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(CASE.neckR + 1, CASE.neckR + 1, 3.5, 40), accent);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(CASE.neckR + 1.2, CASE.neckR + 1.2, 3.5, 40), accent);
   collar.position.y = h / 2 + 1.75;
   group.add(collar);
   for (const x of [-9, 9]) {
     const port = new THREE.Mesh(new THREE.CircleGeometry(4.5, 16), dark);
-    port.position.set(x, h / 2 + CASE.neckH * 0.55, CASE.neckR + 0.05);
+    port.position.set(x, h / 2 + CASE.neckH * 0.55, Math.sqrt(CASE.neckR ** 2 - x ** 2) + 0.05);
+    port.rotation.y = Math.asin(x / CASE.neckR);
     group.add(port);
   }
-  const plate = add(slab(chamferRect(CASE.plate, CASE.plate, 10), CASE.plateT, body));
+  const plate = add(slab(chamferRect(CASE.plate, CASE.plate, 10), CASE.plateT, black));
   plate.rotation.x = Math.PI / 2;
-  plate.position.y = h / 2 + CASE.neckH + CASE.plateT;
+  plate.position.y = PLATE_TOP;
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
     const bolt = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 1.4, 12), steel);
-    bolt.position.set(sx * 42, h / 2 + CASE.neckH + CASE.plateT + 0.7, sz * 42);
+    bolt.position.set(sx * 44, PLATE_TOP + 0.7, sz * 44);
     group.add(bolt);
   }
 
-  // Solar panel on the mounting plate, its lead dropping into one of the neck ports
-  const top = h / 2 + CASE.neckH + CASE.plateT;
-  const frame = add(new THREE.Mesh(new THREE.BoxGeometry(100, 3, 100), steel), false);
-  frame.position.y = top + 1.5;
-  const cells = solarCells(96, 96);
-  cells.rotation.x = -Math.PI / 2;
-  cells.position.y = top + 3.05;
-  group.add(cells);
-  const solarLead = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(9, top - 1, 40), new THREE.Vector3(10, top - 8, 32), new THREE.Vector3(9, h / 2 + CASE.neckH * 0.55, CASE.neckR + 6), new THREE.Vector3(9, h / 2 + CASE.neckH * 0.55, CASE.neckR - 1)]), 20, 1.2, 6, false),
-    std('#111827', 0.6)
-  );
-  group.add(solarLead);
-
-  // Weatherproofing: rubber gasket round the cover seam, sealed glands, a plug over the charging slot
-  const rubber = std('#15171b', 0.95);
-  const seal = chamferRect(w + 1, h + 1, c);
-  seal.holes.push(chamferRect(w - 7, h - 7, c - 2));
-  const gasket = slab(seal, 1.6, rubber);
-  gasket.position.z = d / 2 - 0.6;
-  group.add(gasket);
-  const glandNut = (at: THREE.Vector3, axis: 'x' | 'y', r: number) => {
-    const nut = new THREE.Mesh(new THREE.CylinderGeometry(r + 3.5, r + 3.5, 5, 6), rubber);
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r + 1, r + 2.5, 6, 16), rubber);
-    const g = new THREE.Group();
-    nut.position.y = -2.5;
-    cap.position.y = -8;
-    g.add(nut, cap);
-    if (axis === 'x') g.rotation.z = Math.PI / 2;
-    else g.rotation.z = 0;
-    g.position.copy(at);
-    group.add(g);
+  // Solar panel on two risers across the plate, tipped forward to the sun; its lead drops into a neck port
+  const riser = (x: number) => {
+    const s = new THREE.Shape();
+    const half = CASE.plate / 2 - 8;
+    const at = (z: number) => PANEL.rise + (PANEL.d / 2 - z) * Math.sin(PANEL.tilt);
+    s.moveTo(-half, 0);
+    s.lineTo(half, 0);
+    s.lineTo(half, at(half));
+    s.lineTo(-half, at(-half));
+    s.closePath();
+    const m = add(new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 6, bevelEnabled: false }), black), false);
+    m.rotation.y = -Math.PI / 2;
+    m.position.set(x + 3, PLATE_TOP, 0);
   };
-  glandNut(new THREE.Vector3(w / 2, OPENINGS.gland.y, OPENINGS.gland.z), 'x', 4);
-  glandNut(new THREE.Vector3(OPENINGS.probe.x, -h / 2, OPENINGS.probe.z), 'y', 2.5);
-  const plug = new THREE.Mesh(new THREE.BoxGeometry(1.6, 8, 14), rubber);
-  plug.position.set(w / 2 + 0.8, OPENINGS.usbC.y, OPENINGS.usbC.z);
-  group.add(plug);
-  const tab = new THREE.Mesh(new THREE.BoxGeometry(1.2, 10, 3), rubber);
-  tab.position.set(w / 2 + 0.6, OPENINGS.usbC.y - 8, OPENINGS.usbC.z);
-  group.add(tab);
+  riser(-CASE.plate / 2 + 12);
+  riser(CASE.plate / 2 - 12);
+  const panel = new THREE.Group();
+  panel.position.set(0, PLATE_TOP + PANEL.rise + (PANEL.d / 2) * Math.sin(PANEL.tilt), 0);
+  panel.rotation.x = PANEL.tilt;
+  group.add(panel);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(PANEL.w, PANEL.t, PANEL.d), std('#111318', 0.4, 0.2));
+  frame.position.y = PANEL.t / 2;
+  frame.castShadow = true;
+  panel.add(frame);
+  pickables.push(frame);
+  const face = solarFace(PANEL.w - 3, PANEL.d - 3);
+  face.rotation.x = -Math.PI / 2;
+  face.position.y = PANEL.t + 0.05;
+  panel.add(face);
+  panel.updateMatrix();
+  const leadTop = new THREE.Vector3(9, -0.5, PANEL.d / 2 - 6).applyMatrix4(panel.matrix);
+  const portAt = new THREE.Vector3(9, h / 2 + CASE.neckH * 0.55, CASE.neckR - 1);
+  group.add(new THREE.Mesh(
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3([leadTop, leadTop.clone().add(new THREE.Vector3(1, -4, -2)), new THREE.Vector3(10, PLATE_TOP - CASE.plateT - 6, CASE.neckR + 10), portAt.clone().setZ(CASE.neckR + 5), portAt]), 24, 1.2, 6, false),
+    std('#111827', 0.6)
+  ));
 
-  // Front cover with the branding, the three status LEDs and its four screws
+  // Front cover with the printed artwork, two indicator windows and its four screws
   const cover = new THREE.Group();
   cover.position.z = d / 2;
   group.add(cover);
@@ -1022,16 +1171,17 @@ export function buildShell(light: NodeLight): Shell {
   coverSlab.castShadow = true;
   cover.add(coverSlab);
   pickables.push(coverSlab);
-  const sticker = brandingSticker(w - 8, h - 8);
-  sticker.position.z = CASE.cover + 0.05;
-  cover.add(sticker);
-  const lit = { online: 0, none: -1, offline: 2 }[light];
+  const art = coverArt(w, h);
+  art.position.z = CASE.cover + 0.05;
+  cover.add(art);
+  const lit = { online: 0, none: -1, offline: 1 }[light];
   let led: THREE.Mesh | null = null;
-  ['#22c55e', '#facc15', '#ef4444'].forEach((colour, i) => {
+  WINDOWS.forEach((win, i) => {
     const on = i === lit;
-    const mat = new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: on ? 1.8 : 0.08, roughness: 0.2 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), mat);
-    bulb.position.set((i - 1) * 11, -h / 2 + 26, CASE.cover);
+    const mat = new THREE.MeshStandardMaterial({ color: win.colour, emissive: win.colour, emissiveIntensity: on ? 1.8 : 0.05, roughness: 0.2 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(3.4, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+    bulb.rotation.x = Math.PI / 2;
+    bulb.position.set((win.u - 0.5) * w, (0.5 - win.v) * h, CASE.cover - 0.6);
     cover.add(bulb);
     if (on || (!led && i === 0)) led = bulb;
   });

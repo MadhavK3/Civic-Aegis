@@ -601,7 +601,7 @@ export class PoleScene {
       this.closedTags,
       new THREE.Vector3(BOX.W / 2, ENCLOSURE_Y + 0.12, z),
       new THREE.Vector3(0.95, 3.75, z),
-      `<b>NIRIKSHA ${role.toLowerCase()} node</b><span>ESP32${sensors > 0 ? ` and ${sensors} sensor${sensors === 1 ? '' : 's'}` : ''} on one zero PCB</span><em>Click the box to open</em>`,
+      `<b>NIRIKSHA ${role.toLowerCase()} node</b><span>ESP32${sensors > 0 ? ` and ${sensors} sensor${sensors === 1 ? '' : 's'}` : ''} in the case</span><em>Click the box to open</em>`,
       boxState,
       'box'
     );
@@ -623,8 +623,8 @@ export class PoleScene {
 
     // Parts every node of this build carries; they are not in the telemetry, so they are tagged as such
     const support: [string, string, string][] = [
-      ['power', 'Power', `18650 cell, USB-C charger${st.isRoot ? ', USB from the backend' : ''}, switch inside`],
-      ['mains', 'Mains and solar', 'AC-DC 5 V module and the panel on the top plate'],
+      ['power', 'Power', `18650 cell, TP4056 charger, MT3608 boost, AMS1117 3.3 V${st.isRoot ? ', USB from the backend' : ''}`],
+      ['mains', 'Mains and solar', 'HLK-PM01 AC-DC 5 V behind a fuse, solar panel on the top plate'],
       ['alarm', 'Buzzer and LEDs', 'Local siren and status lights']
     ];
     for (const [id, title, detail] of support) {
@@ -884,7 +884,7 @@ export class PoleScene {
     this.resize();
   }
 
-  /** Opening: the door swings, then the boards settle onto the zero PCB in turn and the wires draw in. Shutting reverses it. */
+  /** Opening: the door swings, then the boards settle onto the back wall in turn and the wires draw in. Shutting reverses it. */
   private animateBox(dt: number) {
     if (!this.boxAnimating) return;
     if (!this.reducedMotion) {

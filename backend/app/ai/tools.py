@@ -10,6 +10,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from app.core.wire import iso_utc, to_wire
 from app.db import get_alerts, get_recent_telemetry, get_telemetry_series, get_telemetry_stats
+from app.forecasting.warning_skill import DEFINITIONS, warning_skill_summary
 from app.nodes import NodeRegistry
 from app.protocols.stream_source import stream_selector
 
@@ -38,6 +39,10 @@ TOOL_DEFINITIONS = [
     _tool("get_alerts", "Alerts with their status and assignee.",
           {**_NODE, "status": {"type": "string", "enum": ["OPEN", "RESOLVED", "ALL"]}}),
     _tool("get_forecast", "Water level forecast for one node.", _NODE, ["node"]),
+    _tool("get_forecast_evaluation",
+          "How well the water forecast warns before floods, as on the Analytics Overview card: crossings warned, "
+          "false warnings, median lead time and change from the previous model. Includes what each number means.",
+          {"threshold_cm": {"type": "integer", "description": "Water depth threshold in cm, default 10"}}),
     _tool("get_water_limits", "Water depth warning limit set for each node, in cm."),
     _tool("get_system_health", "Backend, database, serial, MQTT and data stream status."),
     _tool("propose_assign_alert", "Ask the operator to confirm assigning an alert to a person or team.",
@@ -136,6 +141,13 @@ class AssistantToolbox:
 
     async def _tool_get_forecast(self, args, actions):
         return self.forecaster.get_pole_forecast(self._uid(args["node"])).model_dump(by_alias=True)
+
+    async def _tool_get_forecast_evaluation(self, args, actions):
+        try:
+            summary = warning_skill_summary(int(args.get("threshold_cm") or 10))
+        except LookupError as exc:
+            return {"error": str(exc), "definitions": DEFINITIONS}
+        return {**summary, "definitions": DEFINITIONS}
 
     async def _tool_get_water_limits(self, args, actions):
         return {node.number: self.forecaster.limit_for(node.uid) for node in self.registry.nodes()}
