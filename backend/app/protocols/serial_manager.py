@@ -163,4 +163,5 @@ class SerialManager:
     def stop(self):
         """Stops the ingestion loop and closes the port."""
         self.is_running = False
+        self.is_connected = False
         self._close_serial()

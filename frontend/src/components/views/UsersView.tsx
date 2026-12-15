@@ -264,7 +264,7 @@ export const UsersView: React.FC = () => {
                 <input
                   id="me-phone"
                   className="nk-input"
-                  value={me.phone ?? (me.phone_last4 ? `•••• ${me.phone_last4}` : 'Not set')}
+                  value={me.phone ?? (me.phone_last4 ? `**** ${me.phone_last4}` : 'Not set')}
                   disabled
                 />
               </div>
