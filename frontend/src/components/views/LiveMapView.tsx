@@ -92,7 +92,7 @@ export const LiveMapView: React.FC<LiveMapViewProps> = ({
         {selected && (
           <div className="nk-fullmap__side">
             <NodeChips
-              nodes={nodes.filter((n) => n.placed)}
+              nodes={nodes.filter((n) => n.placed && n.network === selected.network)}
               conditions={conditions}
               selectedPoleId={selected.id}
               onSelectPole={onSelectPole}

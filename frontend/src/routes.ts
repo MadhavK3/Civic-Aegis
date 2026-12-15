@@ -8,7 +8,8 @@ export type ActiveView =
   | 'reports'
   | 'setup'
   | 'alerts'
-  | 'settings';
+  | 'settings'
+  | 'account';
 
 export const VIEW_PATH: Record<ActiveView, string> = {
   dashboard: '/',
@@ -19,7 +20,8 @@ export const VIEW_PATH: Record<ActiveView, string> = {
   history: '/history',
   reports: '/reports',
   setup: '/setup',
-  settings: '/settings'
+  settings: '/settings',
+  account: '/account'
 };
 
 const BY_PATH = new Map(Object.entries(VIEW_PATH).map(([view, path]) => [path, view as ActiveView]));

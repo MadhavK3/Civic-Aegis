@@ -12,6 +12,7 @@ from app.auth.guards import AdminUser, require_role
 from app.auth.principal import ADMIN
 from app.aws.envelope import get_cipher
 from app.notify import repo
+from app.notify.notifier import get_notifier
 from app.notify.phone import last4, to_e164
 
 from .users import CodeBody, send_verification, service_errors
@@ -104,5 +105,34 @@ def create_call_contacts_router():
     async def confirm_code(contact_id: uuid.UUID, body: CodeBody, principal: AdminUser):
         with service_errors():
             return {"contact": await repo.check_code(principal, "contact", contact_id, body.code)}
+
+    @router.post("/{contact_id}/aws-verify", dependencies=[Depends(admin)])
+    async def aws_verify_contact(contact_id: uuid.UUID, channel: str = "VOICE"):
+        with service_errors():
+            sealed = await repo.contact_phone_cipher(contact_id)
+            if sealed is None:
+                raise HTTPException(status_code=404, detail="No such contact.")
+            try:
+                result = await get_notifier().start_destination_verification(get_cipher().decrypt(sealed), channel=channel)
+            except Exception as exc:
+                if "INVALID_IDENTITY_FOR_DESTINATION_COUNTRY" in str(exc):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="AWS cannot send a verification call to this country from the configured origination number.",
+                    ) from exc
+                raise HTTPException(
+                    status_code=502,
+                    detail="AWS destination verification could not be started.",
+                ) from exc
+            return result
+
+    @router.post("/{contact_id}/aws-confirm", dependencies=[Depends(admin)])
+    async def aws_confirm_contact(contact_id: uuid.UUID, body: CodeBody):
+        with service_errors():
+            sealed = await repo.contact_phone_cipher(contact_id)
+            if sealed is None:
+                raise HTTPException(status_code=404, detail="No such contact.")
+            status = await get_notifier().confirm_destination_verification(get_cipher().decrypt(sealed), body.code)
+            return {"status": status}
 
     return router

@@ -22,6 +22,7 @@ import { NODE_PARAM, pathFor, viewForPath, type ActiveView } from './routes';
 // Each page is its own chunk, fetched the first time it is opened
 const DashboardOverview = lazy(() => import('./components/dashboard/overview/DashboardOverview').then((mod) => ({ default: mod.DashboardOverview })));
 const SettingsView = lazy(() => import('./components/views/SettingsView').then((mod) => ({ default: mod.SettingsView })));
+const UsersView = lazy(() => import('./components/views/UsersView').then((mod) => ({ default: mod.UsersView })));
 const FleetNodesView = lazy(() => import('./components/views/FleetNodesView').then((mod) => ({ default: mod.FleetNodesView })));
 const AlertsHistoryView = lazy(() => import('./components/views/AlertsHistoryView').then((mod) => ({ default: mod.AlertsHistoryView })));
 const CompareDashboardView = lazy(() => import('./components/views/CompareDashboardView').then((mod) => ({ default: mod.CompareDashboardView })));
@@ -242,6 +243,8 @@ export default function App() {
             onResolveSelected={resolveSelectedAlerts}
           />
         );
+      case 'account':
+        return <UsersView />;
       case 'settings':
         return (
           <SettingsView
@@ -308,6 +311,7 @@ export default function App() {
                   scanPorts();
                 }}
                 onNavigateSettings={() => go('settings')}
+                onNavigateAccount={() => go('account')}
               />
 
               {silentBanner}

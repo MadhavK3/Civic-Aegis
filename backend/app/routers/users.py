@@ -67,6 +67,22 @@ async def send_verification(kind: str, target_id: uuid.UUID, phone: str):
     try:
         await get_notifier().call(phone, spoken_code(code))
     except Exception as exc:
+        if "ConflictException" in type(exc).__name__ or "DESTINATION_PHONE_NUMBER_NOT_VERIFIED" in str(exc):
+            logger.info(f"Destination ***{phone[-4:]} not verified in AWS sandbox; starting AWS verification.")
+            try:
+                await get_notifier().start_destination_verification(phone, channel="VOICE")
+            except Exception as ver_exc:
+                logger.warning(f"AWS destination verification for ***{phone[-4:]} failed: {type(ver_exc).__name__}: {ver_exc}")
+                if "INVALID_IDENTITY_FOR_DESTINATION_COUNTRY" in str(ver_exc):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="AWS cannot send a verification call to this country from the configured origination number.",
+                    ) from ver_exc
+                raise HTTPException(
+                    status_code=502,
+                    detail="AWS destination verification could not be started.",
+                ) from ver_exc
+            return
         logger.warning(f"Verification call to ***{phone[-4:]} failed: {type(exc).__name__}")
         raise HTTPException(status_code=502, detail="The verification call could not be placed.") from exc
 
@@ -78,7 +94,10 @@ def create_users_router():
     @router.get("/me")
     async def me(principal: CurrentUser):
         with service_errors():
-            return {"user": await repo.ensure_user(principal), "role": principal.role}
+            user = await repo.ensure_user(principal)
+            sealed = await repo.user_phone_cipher(uuid.UUID(user["id"]))
+            user["phone"] = get_cipher().decrypt(sealed) if sealed else None
+            return {"user": user, "role": principal.role}
 
     @router.patch("/me")
     async def update_me(body: OwnSettings, principal: CurrentUser):

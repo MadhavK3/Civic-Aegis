@@ -8,6 +8,7 @@ export interface AppUser {
   email: string | null;
   display_name: string;
   role: UserRole;
+  phone?: string | null;
   phone_last4?: string | null;
   phone_verified?: boolean;
   call_enabled: boolean;

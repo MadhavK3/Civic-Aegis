@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings, LogOut } from 'lucide-react';
+import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings, LogOut, UserCog } from 'lucide-react';
 import type { PersistentAlert } from '../../types/telemetry';
 import { nodeLabel, useNodes } from '../../state/nodes';
 import type { ActiveView } from '../../routes';
@@ -25,6 +25,7 @@ export interface HeaderProps {
   onRefresh?: () => void;
   onNavigateAlerts?: () => void;
   onNavigateSettings?: () => void;
+  onNavigateAccount?: () => void;
   onOpenAi?: () => void;
 }
 
@@ -37,7 +38,8 @@ const VIEW_TITLE: Record<ActiveView, string> = {
   history: 'Telemetry History',
   reports: 'Reports & Audits',
   setup: 'Site Setup',
-  settings: 'Settings'
+  settings: 'Settings',
+  account: 'Account'
 };
 
 const formatUpdated = (epochSeconds: number): string => {
@@ -58,6 +60,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRefresh,
   onNavigateAlerts,
   onNavigateSettings,
+  onNavigateAccount,
   onOpenAi
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
@@ -250,6 +253,19 @@ export const Header: React.FC<HeaderProps> = ({
                 <div style={{ padding: '8px 10px', fontSize: '12px', color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>
                   {user?.email || 'Sign-in is off'}
                 </div>
+                {onNavigateAccount && (
+                  <button
+                    type="button"
+                    className="nk-icon-btn"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      onNavigateAccount();
+                    }}
+                    style={{ width: '100%', justifyContent: 'flex-start', gap: '8px', padding: '9px 10px', fontSize: '13px', color: colors.text, borderRadius: '8px' }}
+                  >
+                    <UserCog size={15} /> Manage
+                  </button>
+                )}
                 {onNavigateSettings && (
                   <button
                     type="button"

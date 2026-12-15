@@ -257,107 +257,59 @@ export const UsersView: React.FC = () => {
       {error && <Callout tone="critical">{error}</Callout>}
       {notice && <Callout tone="info">{notice}</Callout>}
 
-      <div className="nk-grid-2">
-        {me && (
-          <section className="nk-card nk-section" style={{ padding: '20px' }}>
-            <div className="nk-section__head" style={{ justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
-                  <UserCheck size={16} />
-                </span>
-                <div>
-                  <h3 className="nk-section__title">Your Account</h3>
-                  <span className="nk-muted" style={{ fontSize: '11.5px' }}>Profile details and role</span>
-                </div>
-              </div>
-              <Badge tone="neutral">{me.role}</Badge>
-            </div>
-            <form onSubmit={handleSaveMe} className="nk-stack" style={{ gap: '12px' }}>
-              <div className="nk-grid-2">
-                <div className="nk-field">
-                  <label className="nk-label" htmlFor="me-display-name">Display Name</label>
-                  <input
-                    id="me-display-name"
-                    className="nk-input"
-                    value={myDisplayName}
-                    onChange={(e) => setMyDisplayName(e.target.value)}
-                    placeholder="Your name"
-                  />
-                </div>
-                <div className="nk-field">
-                  <label className="nk-label" htmlFor="me-email">Email</label>
-                  <input
-                    id="me-email"
-                    className="nk-input"
-                    value={me.email ?? ''}
-                    disabled
-                  />
-                </div>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                <Button type="submit" disabled={savingMe}>
-                  {savingMe ? 'Saving...' : 'Save Details'}
-                </Button>
-              </div>
-            </form>
-          </section>
-        )}
-
+      {me && (
         <section className="nk-card nk-section" style={{ padding: '20px' }}>
-          <div className="nk-section__head" style={{ justifyContent: 'flex-start', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
-            <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
-              <UserPlus size={16} />
-            </span>
-            <div>
-              <h3 className="nk-section__title">Add User</h3>
-              <span className="nk-muted" style={{ fontSize: '11.5px' }}>Invite a new operator, viewer, or admin</span>
+          <div className="nk-section__head" style={{ justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
+                <UserCheck size={16} />
+              </span>
+              <div>
+                <h3 className="nk-section__title">Your Account</h3>
+                <span className="nk-muted" style={{ fontSize: '11.5px' }}>Profile details and role</span>
+              </div>
             </div>
+            <Badge tone="neutral">{me.role}</Badge>
           </div>
-          <form onSubmit={handleCreate} className="nk-stack" style={{ gap: '12px' }}>
-            <div className="nk-grid-2">
+          <form onSubmit={handleSaveMe} className="nk-stack" style={{ gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
               <div className="nk-field">
-                <label className="nk-label" htmlFor="add-user-email">Email</label>
+                <label className="nk-label" htmlFor="me-display-name">Display Name</label>
                 <input
-                  id="add-user-email"
+                  id="me-display-name"
                   className="nk-input"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="jdoe@example.com"
+                  value={myDisplayName}
+                  onChange={(e) => setMyDisplayName(e.target.value)}
+                  placeholder="Your name"
                 />
               </div>
               <div className="nk-field">
-                <label className="nk-label" htmlFor="add-user-name">Display Name</label>
+                <label className="nk-label" htmlFor="me-email">Email</label>
                 <input
-                  id="add-user-name"
+                  id="me-email"
                   className="nk-input"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Jane Doe"
+                  value={me.email ?? ''}
+                  disabled
+                />
+              </div>
+              <div className="nk-field">
+                <label className="nk-label" htmlFor="me-phone">Phone Number</label>
+                <input
+                  id="me-phone"
+                  className="nk-input"
+                  value={me.phone ?? (me.phone_last4 ? `•••• ${me.phone_last4}` : 'Not set')}
+                  disabled
                 />
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px' }}>
-              <div className="nk-field" style={{ flex: 1, maxWidth: '180px' }}>
-                <label className="nk-label" htmlFor="add-user-role">Role</label>
-                <select
-                  id="add-user-role"
-                  className="nk-select"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                >
-                  <option value="viewer">Viewer</option>
-                  <option value="operator">Operator</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? 'Adding...' : 'Add User'}
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <Button type="submit" disabled={savingMe}>
+                {savingMe ? 'Saving...' : 'Save Details'}
               </Button>
             </div>
           </form>
         </section>
-      </div>
+      )}
 
       <section className="nk-card nk-section" style={{ padding: '20px' }}>
         <div className="nk-section__head" style={{ justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>

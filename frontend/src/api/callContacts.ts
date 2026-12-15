@@ -22,11 +22,15 @@ export const createCallContact = (body: CreateCallContactInput): Promise<CallCon
   apiJson('/api/call-contacts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      label: body.label,
+      phone: body.phone_e164,
+      network_ids: body.network_ids,
+    }),
   });
 
 export const verifyCallContact = (contactId: string, code: string): Promise<CallContact> =>
-  apiJson(`/api/call-contacts/${encodeURIComponent(contactId)}/verify`, {
+  apiJson(`/api/call-contacts/${encodeURIComponent(contactId)}/confirm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code }),
@@ -42,4 +46,22 @@ export const setCallContactEnabled = (contactId: string, enabled: boolean): Prom
 export const deleteCallContact = (contactId: string): Promise<{ deleted: boolean }> =>
   apiJson(`/api/call-contacts/${encodeURIComponent(contactId)}`, {
     method: 'DELETE',
+  });
+
+export const startAwsVerifyContact = (
+  contactId: string,
+  channel: 'VOICE' | 'TEXT' = 'VOICE'
+): Promise<{ status: string; verified_destination_number_id: string }> =>
+  apiJson(`/api/call-contacts/${encodeURIComponent(contactId)}/aws-verify?channel=${channel}`, {
+    method: 'POST',
+  });
+
+export const confirmAwsVerifyContact = (
+  contactId: string,
+  code: string
+): Promise<{ status: string }> =>
+  apiJson(`/api/call-contacts/${encodeURIComponent(contactId)}/aws-confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
   });

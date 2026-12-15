@@ -6,15 +6,23 @@ import {
   listCallContacts,
   setCallContactEnabled,
   verifyCallContact,
+  startAwsVerifyContact,
+  confirmAwsVerifyContact,
   type CallContact,
 } from '../../api/callContacts';
 import { Badge, Button, Callout } from '../ui/primitives';
+
+const COUNTRY_OPTIONS = [
+  { code: 'IN', label: 'India (+91)', dial: '+91', placeholder: '9876543210' },
+  { code: 'US', label: 'United States (+1)', dial: '+1', placeholder: '4155551234' },
+] as const;
 
 export const CallListView: React.FC = () => {
   const [contacts, setContacts] = useState<CallContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
+  const [country, setCountry] = useState<'IN' | 'US'>('IN');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [codes, setCodes] = useState<Record<string, string>>({});
@@ -49,18 +57,25 @@ export const CallListView: React.FC = () => {
     };
   }, []);
 
+  const selectedCountry = COUNTRY_OPTIONS.find((c) => c.code === country) ?? COUNTRY_OPTIONS[0];
+
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!label.trim() || !phone.trim()) {
+    const rawPhone = phone.trim();
+    if (!label.trim() || !rawPhone) {
       setError('Label and phone number are required.');
       return;
     }
+    const cleaned = rawPhone.replace(/[\s()-]/g, '');
+    const phoneE164 = cleaned.startsWith('+')
+      ? cleaned
+      : `${selectedCountry.dial}${cleaned.replace(/\D/g, '')}`;
     setSubmitting(true);
     setError(null);
     try {
       await createCallContact({
         label: label.trim(),
-        phone_e164: phone.trim(),
+        phone_e164: phoneE164,
         network_ids: [],
       });
       setLabel('');
@@ -85,6 +100,30 @@ export const CallListView: React.FC = () => {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed');
+    }
+  };
+
+  const handleAwsVerify = async (contactId: string) => {
+    setError(null);
+    try {
+      await startAwsVerifyContact(contactId, 'VOICE');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send AWS verification code');
+    }
+  };
+
+  const handleAwsConfirm = async (contactId: string) => {
+    const code = (codes[contactId] ?? '').trim();
+    if (!code) {
+      setError('Enter the AWS verification code first.');
+      return;
+    }
+    setError(null);
+    try {
+      await confirmAwsVerifyContact(contactId, code);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AWS confirmation failed');
     }
   };
 
@@ -147,14 +186,30 @@ export const CallListView: React.FC = () => {
               />
             </div>
             <div className="nk-field">
-              <label className="nk-label" htmlFor="call-list-phone">Phone (E.164)</label>
-              <input
-                id="call-list-phone"
-                className="nk-input"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+919876543210"
-              />
+              <label className="nk-label" htmlFor="call-list-phone">Phone Number</label>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <select
+                  aria-label="Country"
+                  className="nk-input"
+                  style={{ width: 'auto', minWidth: '150px' }}
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value as 'IN' | 'US')}
+                >
+                  {COUNTRY_OPTIONS.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  id="call-list-phone"
+                  className="nk-input"
+                  style={{ flex: 1 }}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder={selectedCountry.placeholder}
+                />
+              </div>
             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
@@ -210,6 +265,8 @@ export const CallListView: React.FC = () => {
                             placeholder="Code"
                           />
                           <Button variant="secondary" onClick={() => void handleVerify(c.id)}>Verify</Button>
+                          <Button variant="secondary" onClick={() => void handleAwsVerify(c.id)}>AWS OTP</Button>
+                          <Button variant="secondary" onClick={() => void handleAwsConfirm(c.id)}>AWS Confirm</Button>
                         </div>
                       )}
                     </td>
