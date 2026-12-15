@@ -2,6 +2,7 @@
 Single source of truth for which telemetry stream feeds the system.
 Exactly one of serial or MQTT is ingested at any moment.
 """
+import asyncio
 import json
 import logging
 import os
@@ -46,7 +47,20 @@ class StreamSelector:
             self.path.write_text(json.dumps({"stream": stream}), encoding="utf-8")
         except OSError as exc:
             logger.warning(f"Could not persist stream selection: {exc}")
+        try:
+            loop = asyncio.get_running_loop()
+            from app.db.settings_repo import set_setting
+            loop.create_task(set_setting("stream_source", {"stream": stream}))
+        except RuntimeError:
+            pass
         return stream
+
+    async def load_from_db(self) -> str:
+        from app.db.settings_repo import get_setting
+        saved = await get_setting("stream_source")
+        if saved and saved.get("stream") in STREAMS:
+            self._active = saved["stream"]
+        return self.active
 
     def reload(self):
         self._active = None

@@ -51,6 +51,12 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -71,10 +77,16 @@ jobs:
         run: ruff check .
 
       - name: Tests and coverage
+        env:
+          REDIS_URL: redis://localhost:6379/0
         run: python -m pytest -o faulthandler_timeout=60 --cov=app --cov-report=term-missing --cov-fail-under=85
 
       - name: Stream isolation checks
         run: python -m pytest -v tests/test_stream_isolation.py
+
+      - name: Validate Docker Compose & Nginx config
+        working-directory: .
+        run: docker compose -f docker-compose.yml config -q
 
   frontend:
     needs: changes
@@ -129,6 +141,12 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

@@ -24,7 +24,7 @@
 
 | Dashboard | Live map |
 | :---: | :---: |
-| ![Dashboard with three nodes, live water levels and the sensor map](docs/screenshots/dashboard.webp) | ![Live map with mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
+| ![Dashboard with six mesh nodes, live water levels and the sensor map](docs/screenshots/dashboard.webp) | ![Live map with 6-node mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
 | **Voltage emergency (critical SOS)** | **Alerts** |
 | ![Critical SOS dialog with the voltage, tilt and water readings of the pole](docs/screenshots/voltage-emergency.webp) | ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) |
 | **3D pole inspection** | **Sensor box opened** |
@@ -33,8 +33,8 @@
 | ![Fleet nodes with each sensor's status](docs/screenshots/fleet.webp) | ![Two nodes compared side by side](docs/screenshots/compare.webp) |
 | **Telemetry history** | **Reports** |
 | ![Telemetry history with search, sort and date range](docs/screenshots/history.webp) | ![Reports with alert counts and CSV export](docs/screenshots/reports.webp) |
-| **Site setup: poles along a road** | **Settings** |
-| ![Three nodes placed 130 m apart on the poles along a road in Site Setup](docs/screenshots/site-setup.webp) | ![Stream, thresholds and connection settings](docs/screenshots/settings.webp) |
+| **Site setup: 6-node mesh** | **Settings** |
+| ![Six nodes placed in a two-corridor mesh in Site Setup](docs/screenshots/site-setup.webp) | ![Stream, thresholds and connection settings](docs/screenshots/settings.webp) |
 
 The readings come from the fake boards used by the browser tests. To regenerate the images, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone).
 
@@ -75,12 +75,13 @@ flowchart LR
     GW -->|"USB serial"| IN["Normalizer"]
     BROKER["MQTT broker"] --> IN
     IN --> AN["Kalman filter,<br/>anomaly detection,<br/>hazard fusion"]
-    AN --> DB[("PostgreSQL")]
-    AN --> WS["WebSocket"]
-    WS --> UI["React dashboard"]
-    DB --> API["REST API"]
-    API --> UI
-    API --> AI["Assistant and Bedrock"]
+    AN --> DB[("PostgreSQL<br/>(Telemetry, Nodes, Sessions, Settings)")]
+    AN --> REDIS[("Redis<br/>(Cache, Rate Limit, WS Pub/Sub)")]
+    REDIS <--> WS["WebSocket & REST API<br/>(Scaled Replicas)"]
+    DB --> WS
+    WS --> LB["Nginx Load Balancer<br/>(least_conn)"]
+    LB --> UI["React dashboard"]
+    WS --> AI["Assistant and Bedrock"]
 ```
 
 Only one data stream is active at a time, **Serial** or **MQTT**, chosen in Settings. Only the active stream is analysed, stored, alarmed and shown. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
@@ -95,7 +96,8 @@ Only one data stream is active at a time, **Serial** or **MQTT**, chosen in Sett
 | :--- | :--- | :--- |
 | **Python** | 3.10+ | CI uses 3.12 |
 | **Node.js** | 22.22+ or 24.15+ | CI uses 24 |
-| **PostgreSQL** | 14+ | Readings, alerts and the site layout |
+| **PostgreSQL** | 14+ | Readings, alerts, site layout, sessions and settings |
+| **Redis** | 7+ | Optional in local dev (in-memory fallback); required for multi-replica WS Pub/Sub and distributed rate limiting |
 | **AWS account** | | Sign-in (Cognito) and, optionally, the assistant (Bedrock) |
 
 ### Set up
@@ -129,6 +131,12 @@ One command (checks PostgreSQL and `backend/.env`, then opens both servers):
 
 ```powershell
 .\scripts\start-all.ps1
+```
+
+For production or load-balanced multi-replica deployment (Nginx + 2x FastAPI + PostgreSQL + Redis):
+
+```powershell
+docker compose up --build -d
 ```
 
 Or in two terminals:

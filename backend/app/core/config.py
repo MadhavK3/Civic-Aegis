@@ -34,6 +34,13 @@ class Settings:
     DB_MIN_POOL: int = int(os.getenv("DB_MIN_POOL_SIZE", "2"))
     DB_MAX_POOL: int = int(os.getenv("DB_MAX_POOL_SIZE", "10"))
 
+    # Redis Cache, Rate Limiting & WebSocket Pub/Sub
+    REDIS_ENABLED: bool = _get_bool("REDIS_ENABLED", True)
+    REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379/0").strip()
+    RATE_LIMIT_ENABLED: bool = _get_bool("RATE_LIMIT_ENABLED", True)
+    RATE_LIMIT_REQUESTS: int = int(os.getenv("RATE_LIMIT_REQUESTS", "300"))
+    RATE_LIMIT_WINDOW_SEC: int = int(os.getenv("RATE_LIMIT_WINDOW_SEC", "60"))
+
     # Reverse geocoding of node positions; empty turns it off
     GEOCODER_URL: str = os.getenv("GEOCODER_URL", "https://nominatim.openstreetmap.org/reverse")
     BIGDATACLOUD_API_KEY: str = os.getenv("BIGDATACLOUD_API_KEY", "").strip()

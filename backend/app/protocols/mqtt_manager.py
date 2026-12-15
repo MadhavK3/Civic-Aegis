@@ -35,18 +35,23 @@ class MqttManager:
 
     def save_config(self) -> bool:
         """Keeps the broker settings chosen in Settings for the next start."""
-        return runtime_settings.save("mqtt", {
+        payload = {
             "enabled": self.is_enabled,
             "host": self.host,
             "port": self.port,
             "topic": self.topic,
             "username": self.username,
             "password": self.password,
-        })
+        }
+        try:
+            loop = asyncio.get_running_loop()
+            from app.db.settings_repo import set_setting
+            loop.create_task(set_setting("mqtt", payload))
+        except RuntimeError:
+            pass
+        return runtime_settings.save("mqtt", payload)
 
-    def restore_config(self):
-        """Puts back the broker settings last saved in Settings, over the .env defaults."""
-        saved = runtime_settings.load("mqtt")
+    def _apply_saved_config(self, saved: Dict[str, Any]):
         if not saved:
             return
         for key in ("host", "topic"):
@@ -59,6 +64,17 @@ class MqttManager:
                 setattr(self, key, saved[key] or None)
         if isinstance(saved.get("enabled"), bool):
             self.is_enabled = saved["enabled"]
+
+    def restore_config(self):
+        """Puts back the broker settings last saved in Settings, over the .env defaults."""
+        self._apply_saved_config(runtime_settings.load("mqtt"))
+
+    async def restore_config_from_db(self):
+        """Loads saved MQTT broker settings from PostgreSQL."""
+        from app.db.settings_repo import get_setting
+        saved = await get_setting("mqtt")
+        if saved:
+            self._apply_saved_config(saved)
 
     def get_status(self) -> Dict[str, Any]:
         """Returns current operational status of the MQTT client."""

@@ -5,9 +5,11 @@ import time
 from contextlib import asynccontextmanager
 from typing import Dict, Any
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.cache import check_rate_limit, close_redis, init_redis, is_redis_connected, subscribe_ws_events
 from app.core.config import settings
 from app.db import (
     init_db,
@@ -243,13 +245,16 @@ serial_task: asyncio.Task = None
 mqtt_task: asyncio.Task = None
 db_task: asyncio.Task = None
 retention_task: asyncio.Task = None
+redis_pubsub_task: asyncio.Task = None
 backend_started_at: float = time.time()
 address_book = AddressBook(settings.GEOCODER_URL, settings.BIGDATACLOUD_API_KEY)
 
 
 async def _after_database_connected(publish: bool = True):
-    """Schema extras, the stored layout and forecast history, once PostgreSQL is reachable."""
+    """Schema extras, the stored layout, settings and forecast history, once PostgreSQL is reachable."""
     await ensure_forecasts_table()
+    await stream_selector.load_from_db()
+    await mqtt_mgr.restore_config_from_db()
     await load_layout(node_registry)
     if publish:
         await publish_layout()
@@ -258,7 +263,7 @@ async def _after_database_connected(publish: bool = True):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global flush_task, serial_task, mqtt_task, db_task, retention_task, backend_started_at
+    global flush_task, serial_task, mqtt_task, db_task, retention_task, redis_pubsub_task, backend_started_at
     backend_started_at = time.time()
     mqtt_mgr.restore_config()
     logger.info("Initializing PostgreSQL pool and tables...")
@@ -267,6 +272,11 @@ async def lifespan(app: FastAPI):
     else:
         # Keep serving live data and retry in the background
         db_task = asyncio.create_task(keep_trying_to_connect(_after_database_connected))
+
+    if await init_redis():
+        redis_pubsub_task = asyncio.create_task(
+            subscribe_ws_events(ws_manager.instance_id, ws_manager.broadcast_local)
+        )
 
     logger.info("Loading NIRIKSHA FloodCast model once at startup...")
     floodcast_service.load_model()
@@ -285,7 +295,9 @@ async def lifespan(app: FastAPI):
     serial_mgr.stop()
     reader_tasks = serial_pool.stop()
     mqtt_mgr.stop()
-    background = [t for t in (flush_task, serial_task, mqtt_task, db_task, retention_task, *reader_tasks) if t]
+    background = [
+        t for t in (flush_task, serial_task, mqtt_task, db_task, retention_task, redis_pubsub_task, *reader_tasks) if t
+    ]
     for task in background:
         task.cancel()
     # Wait for them to end: a flush still running while close_db() flushes and closes
@@ -293,6 +305,7 @@ async def lifespan(app: FastAPI):
     await asyncio.gather(*background, return_exceptions=True)
     await cancel_local_dispatch()
     await address_book.close()
+    await close_redis()
     await close_db()
 
 
@@ -308,6 +321,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    if (
+        not settings.RATE_LIMIT_ENABLED
+        or path == "/api/health"
+        or path.startswith("/ws/")
+        or request.client is None
+        or request.client.host == "testclient"
+    ):
+        return await call_next(request)
+    allowed, remaining = await check_rate_limit(
+        f"{request.client.host}:{path.split('/')[1] if '/' in path else 'root'}",
+        settings.RATE_LIMIT_REQUESTS,
+        settings.RATE_LIMIT_WINDOW_SEC,
+    )
+    if not allowed:
+        return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Try again shortly."})
+    response = await call_next(request)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    return response
+
 app.include_router(create_ports_router(serial_mgr))
 app.include_router(create_mqtt_router(mqtt_mgr))
 app.include_router(create_stream_router(on_stream_change))
@@ -321,6 +357,7 @@ def system_health() -> Dict[str, Any]:
     return {
         "stream": stream_selector.active,
         "database_connected": get_db_config()["connected"],
+        "redis_connected": is_redis_connected(),
         "serial": {"port": serial_mgr.port, "connected": serial_mgr.is_connected, "last_error": serial_mgr.last_error},
         "network_gateways": serial_pool.status(),
         "mqtt": {"connected": mqtt_mgr.is_connected, "broker": mqtt_mgr.host, "topic": mqtt_mgr.topic},
@@ -346,6 +383,9 @@ async def get_health() -> Dict[str, Any]:
         "started_at": backend_started_at,
         "uptime_seconds": round(now - backend_started_at, 1),
         "forecast_model_loaded": floodcast_service.model is not None,
+        "database_connected": get_db_config()["connected"],
+        "redis_connected": is_redis_connected(),
+        "instance_id": ws_manager.instance_id,
     }
 
 

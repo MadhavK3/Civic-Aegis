@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  UserPlus,
   Shield,
   RefreshCw,
   Pencil,
@@ -12,7 +11,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import {
-  createUser,
   discardMySession,
   discardOtherSessions,
   getMe,
@@ -48,11 +46,6 @@ export const UsersView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
-  const [email, setEmail] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [role, setRole] = useState<UserRole>('operator');
-  const [submitting, setSubmitting] = useState(false);
 
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
@@ -115,32 +108,6 @@ export const UsersView: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Failed to update your profile');
     } finally {
       setSavingMe(false);
-    }
-  };
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !displayName.trim()) {
-      setError('Email and display name are required.');
-      return;
-    }
-    setSubmitting(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await createUser({
-        email: email.trim(),
-        display_name: displayName.trim(),
-        role,
-      });
-      setEmail('');
-      setDisplayName('');
-      setNotice('User added.');
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create user');
-    } finally {
-      setSubmitting(false);
     }
   };
 

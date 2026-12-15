@@ -223,3 +223,11 @@ For public, backend-free demos, `.github/workflows/deploy-gh-pages.yml` builds t
 ## Dashboard look
 
 Light only. Colour means action (cobalt) or pole state (red, amber, green). Titles, pole numbers and readings use bundled Barlow Semi Condensed, text uses Inter. The pole line (`frontend/src/components/dashboard/overview/PoleLine.tsx`) leans a pole only from the measured tilt angle, never from the tilt switch.
+
+---
+
+## 6. Horizontal Scaling, Redis & Load Balancing
+
+1. **PostgreSQL State Persistence (`app_settings`, `nodes`, `networks`, `user_session`)**: Site layout, user sessions, and runtime settings (`stream_source`, `mqtt`) are persisted in PostgreSQL (`backend/app/db/settings_repo.py`, `nodes_repo.py`, `auth/session.py`) so restarts never reset operator configuration.
+2. **Redis (`backend/app/cache/redis_client.py`)**: Provides distributed API rate limiting (`INCR`/`EXPIRE` fixed-window middleware), short-lived response caching, and WebSocket Pub/Sub fan-out (`civic_aegis:ws_broadcast`) so telemetry broadcast on one backend replica reaches clients connected to any other replica. When Redis is unavailable in local development, the backend falls back cleanly to in-memory rate limiting and local WebSocket broadcast.
+3. **Nginx Load Balancing (`docker-compose.yml`, `nginx/nginx.conf`)**: Runs multiple FastAPI backend replicas behind an Nginx `least_conn` upstream with Docker DNS service discovery, automatic `proxy_next_upstream` failover, and WebSocket upgrade proxying.

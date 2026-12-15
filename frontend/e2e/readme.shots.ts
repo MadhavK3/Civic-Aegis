@@ -4,11 +4,14 @@ import { expect, test, type Page } from '@playwright/test';
 const API = 'http://127.0.0.1:8010';
 const OUT = '../docs/screenshots';
 
-// Three poles about 130 m apart along Agarwal Marg, Pune (positions from OpenStreetMap)
+// Six poles in a two-corridor mesh around Agarwal Marg, Pune (positions from OpenStreetMap)
 const ROAD = [
   { lat: 18.521707, lng: 73.856176 },
   { lat: 18.521827, lng: 73.857398 },
-  { lat: 18.521965, lng: 73.858621 }
+  { lat: 18.521965, lng: 73.858621 },
+  { lat: 18.522580, lng: 73.856550 },
+  { lat: 18.522710, lng: 73.857720 },
+  { lat: 18.522820, lng: 73.858910 }
 ];
 
 const nav =(page: Page, name: string) =>
@@ -35,11 +38,18 @@ test('README screenshots', async ({ page, context }) => {
   await page.goto('/');
   await nav(page, 'Settings');
   await page.getByRole('button', { name: 'Open site setup' }).click();
-  await page.getByRole('spinbutton', { name: 'Devices to add' }).fill('3');
+  await page.getByRole('spinbutton', { name: 'Devices to add' }).fill('6');
   await page.getByRole('button', { name: 'Add devices' }).click();
-  for (const [number, x] of [[1, 520], [2, 640], [3, 760]]) {
+  for (const [number, x, y] of [
+    [1, 460, 260],
+    [2, 620, 260],
+    [3, 780, 260],
+    [4, 490, 380],
+    [5, 650, 380],
+    [6, 810, 380]
+  ]) {
     await expect(page.getByRole('status').filter({ hasText: `Click the map to place node ${number}` })).toBeVisible();
-    await page.locator('.leaflet-container').click({ position: { x, y: 300 } });
+    await page.locator('.leaflet-container').click({ position: { x, y } });
   }
 
   // Clicks only roughly place the nodes; set them exactly on the poles along the road
@@ -49,9 +59,8 @@ test('README screenshots', async ({ page, context }) => {
     expect((await page.request.patch(`${API}/api/nodes/${node.uid}`, { data: spot })).ok()).toBeTruthy();
   }
   await page.reload();
-  // Site Setup keeps the operator's view, so centre it on the middle pole
-  await page.getByRole('textbox', { name: 'Go to latitude, longitude' }).fill(`${ROAD[1].lat}, ${ROAD[1].lng}`);
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  // Site Setup keeps the operator's view, so fit all 6 mesh nodes into view
+  await page.getByRole('button', { name: 'Fit all nodes in view' }).click();
   await shoot(page, 'site-setup');
 
   await page.goto('/');
