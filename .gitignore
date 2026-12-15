@@ -19,6 +19,7 @@ desktop.ini
 .env
 .env.*
 *.env
+secrets/
 !.env.example
 
 # Local Databases
