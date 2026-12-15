@@ -235,18 +235,23 @@ export const SiteSetupView: React.FC<SiteSetupViewProps> = ({ latestByNode, onBa
           )}
 
         <Card title={`Nodes (${nodes.length})`}>
-          {nodes.length > 8 && (
-            <input className="nk-input" aria-label="Search nodes" placeholder="Search by number, name or network" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {nodes.length > 0 && (
+            <input className="nk-input" aria-label="Search nodes" placeholder="Search by number, name or network" value={search} onChange={(e) => setSearch(e.target.value)} style={{ height: '30px', fontSize: '12px', marginBottom: '6px' }} />
           )}
           {nodes.length === 0 ? (
             <p className="nk-muted" style={{ fontSize: '13px' }}>No nodes yet. Add one, or several at once.</p>
           ) : (
-            <ul ref={listRef} className="nk-node-list">
+            <ul ref={listRef} className="nk-node-list" style={{ maxHeight: '140px' }}>
               {listed.map((node) => (
                 <li key={node.uid}>
-                  <button type="button" aria-pressed={selected?.uid === node.uid} onClick={() => setPickedId(node.uid)}>
-                    <b>{nodeTitle(node)}</b>
-                    <small>
+                  <button
+                    type="button"
+                    aria-pressed={selected?.uid === node.uid}
+                    onClick={() => setPickedId(node.uid)}
+                    style={{ padding: '5px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}
+                  >
+                    <b style={{ fontSize: '12px' }}>{nodeTitle(node)}</b>
+                    <small style={{ fontSize: '11px' }}>
                       {roleLabel(node)}
                       {node.placed ? '' : ', not placed'}
                     </small>

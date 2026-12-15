@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import clsx from 'clsx';
 import { ArrowLeft, Check } from 'lucide-react';
-import { confirmRegistration, register, sendPhoneCode, verifyPhoneCode } from '../../api/auth';
+import { confirmRegistration, register } from '../../api/auth';
 import type { SessionUser } from '../../state/session';
 import { CodeInput } from './CodeInput';
-import { EMAIL_PATTERN, errorText, useCooldown } from './authUtils';
+import { EMAIL_PATTERN, errorText } from './authUtils';
 import { Field, PasswordInput, StrengthMeter, SubmitButton, type SubmitPhase } from './fields';
 import { MIN_PASSWORD } from './passwordStrength';
 
@@ -15,16 +15,14 @@ interface Props {
   onSignedIn: (user: SessionUser) => void;
 }
 
-type Stage = 'account' | 'contact' | 'email' | 'phone';
+type Stage = 'account' | 'contact' | 'email';
 
 const STAGES: { id: Stage; label: string }[] = [
   { id: 'account', label: 'Account' },
   { id: 'contact', label: 'Contact' },
-  { id: 'email', label: 'Verify email' },
-  { id: 'phone', label: 'Verify mobile' }
+  { id: 'email', label: 'Verify email' }
 ];
 
-const RESEND_WAIT_SEC = 30;
 const today = () => new Date().toISOString().slice(0, 10);
 
 const Stepper: React.FC<{ stage: Stage }> = ({ stage }) => {
@@ -47,7 +45,7 @@ const Stepper: React.FC<{ stage: Stage }> = ({ stage }) => {
   );
 };
 
-/** Account details, contact details, the emailed code, then the texted code, which may be skipped. */
+/** Account details, contact details, then the emailed code. */
 export const RegisterForm: React.FC<Props> = ({ unconfirmed, onError, onSignedIn }) => {
   const [stage, setStage] = useState<Stage>(unconfirmed ? 'email' : 'account');
   const [direction, setDirection] = useState<'forward' | 'back'>('forward');
@@ -59,17 +57,13 @@ export const RegisterForm: React.FC<Props> = ({ unconfirmed, onError, onSignedIn
   const [birthdate, setBirthdate] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [code, setCode] = useState('');
-  const [user, setUser] = useState<SessionUser | null>(null);
-  const [notice, setNotice] = useState('');
   const [phase, setPhase] = useState<SubmitPhase>('idle');
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [resendIn, startResendWait] = useCooldown(RESEND_WAIT_SEC);
 
   const move = (next: Stage, dir: 'forward' | 'back' = 'forward') => {
     setDirection(dir);
     setStage(next);
     setTouched({});
-    setNotice('');
   };
 
   const run = async (action: () => Promise<void>) => {
@@ -128,34 +122,17 @@ export const RegisterForm: React.FC<Props> = ({ unconfirmed, onError, onSignedIn
       void run(async () => {
         await register({ name: name.trim(), email: email.trim(), phone: phone.trim(), birthdate, password, confirm_password: confirm });
         setCode('');
-        startResendWait();
         move('email');
-      });
-    } else if (stage === 'email') {
-      void run(async () => {
-        const done = await confirmRegistration(email.trim(), password, code);
-        if (done.sms !== 'sent') return finish(done.user);
-        setUser(done.user);
-        setCode('');
-        startResendWait();
-        move('phone');
       });
     } else {
       void run(async () => {
-        await verifyPhoneCode(code);
-        finish(user!);
+        const done = await confirmRegistration(email.trim(), password, code);
+        finish(done.user);
       });
     }
   };
 
-  const resend = () =>
-    run(async () => {
-      const { sms } = await sendPhoneCode();
-      startResendWait();
-      setNotice(sms === 'sent' ? 'A new code is on its way.' : 'The text message could not be sent.');
-    });
-
-  const verifying = stage === 'email' || stage === 'phone';
+  const verifying = stage === 'email';
 
   return (
     <>
@@ -314,44 +291,17 @@ export const RegisterForm: React.FC<Props> = ({ unconfirmed, onError, onSignedIn
         {verifying && (
           <>
             <p className="ax-sent">
-              {stage === 'phone' ? (
-                'We texted a 6 digit code to your mobile number.'
-              ) : (
-                <>
-                  If <strong>{email.trim()}</strong> can receive one, a 6 digit code is on its way.
-                </>
-              )}
+              If <strong>{email.trim()}</strong> can receive one, a 6 digit code is on its way.
             </p>
-            <CodeInput
-              label={stage === 'phone' ? 'Text message code' : 'Email code'}
-              value={code}
-              onChange={setCode}
-              aux={
-                stage === 'phone' && (
-                  <button type="button" className="ax-link" disabled={phase !== 'idle' || resendIn > 0} onClick={() => void resend()}>
-                    {resendIn > 0 ? `Send a new code in ${resendIn}s` : 'Send a new code'}
-                  </button>
-                )
-              }
-            />
+            <CodeInput label="Email code" value={code} onChange={setCode} />
             <SubmitButton
               phase={phase}
               disabled={code.length !== 6}
               busyLabel="Checking code"
               doneLabel="Account ready"
             >
-              {stage === 'phone' ? 'Verify mobile number' : 'Confirm email'}
+              Confirm email
             </SubmitButton>
-            {stage === 'phone' && (
-              <button type="button" className="ax-ghost ax-ghost--center" onClick={() => finish(user!)} disabled={phase !== 'idle'}>
-                Skip for now
-              </button>
-            )}
-            {notice && (
-              <p className="ax-notice" role="status">
-                {notice}
-              </p>
-            )}
           </>
         )}
       </form>

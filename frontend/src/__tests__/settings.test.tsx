@@ -100,7 +100,7 @@ describe('Settings', () => {
     fireEvent.change(screen.getByPlaceholderText('e.g. mydb.123456.ap-south-1.rds.amazonaws.com'), { target: { value: 'db' } });
     const form = screen.getByRole('button', { name: /Save & Reconnect DB/ }).closest('form')!;
     fireEvent.submit(form);
-    expect(await screen.findByText('Refused by server')).toBeTruthy();
+    expect((await screen.findAllByText('Refused by server')).length).toBeGreaterThan(0);
   });
 
   it('sends the chosen baud rate to the open port', async () => {

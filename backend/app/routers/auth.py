@@ -1,5 +1,6 @@
 """Register, sign in and reset a password against the Cognito user pool. Every route here is public."""
 import logging
+import uuid
 from contextlib import contextmanager
 from datetime import date
 from typing import Annotated, Optional
@@ -131,7 +132,13 @@ async def start_session(request: Request, response: Response, access_token: str,
             # The account works without it; only calls need the number
             logger.warning(f"Phone number not stored: {exc}")
     session.forget(row["cognito_sub"])
-    response.set_cookie(session.SESSION_COOKIE, session.session_token(row),
+    jti = uuid.uuid4().hex
+    client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else None)
+    try:
+        await session.record_session(row["id"], jti, request.headers.get("user-agent"), client_ip)
+    except Exception as exc:
+        logger.debug(f"Session record skipped: {exc}")
+    response.set_cookie(session.SESSION_COOKIE, session.session_token(row, jti=jti),
                         max_age=session.SESSION_TTL_SEC if persist else None,
                         httponly=True, samesite="lax", secure=_secure(request))
     return {"user": {"name": row["display_name"], "email": row["email"]}}

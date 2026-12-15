@@ -203,6 +203,18 @@ async def _create_access_tables(conn: asyncpg.Connection):
             created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
             last_used_at TIMESTAMPTZ
         );
+        CREATE TABLE IF NOT EXISTS user_session (
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+            jti TEXT NOT NULL UNIQUE,
+            user_agent TEXT,
+            ip_address TEXT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            last_seen_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMPTZ NOT NULL,
+            revoked_at TIMESTAMPTZ
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_session_user_active ON user_session (user_id, expires_at) WHERE revoked_at IS NULL;
         CREATE INDEX IF NOT EXISTS idx_webauthn_user ON webauthn_credential (user_id);
         CREATE TABLE IF NOT EXISTS webauthn_challenge (
             user_id UUID PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,

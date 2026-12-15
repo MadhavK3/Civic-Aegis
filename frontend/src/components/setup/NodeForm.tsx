@@ -83,10 +83,10 @@ export const NodeForm: React.FC<NodeFormProps> = ({ node, networks, showDetails,
         </label>
       </div>
 
-      <fieldset className="nk-sensor-list">
+      <fieldset className="nk-sensor-list" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 10px', padding: '8px 10px' }}>
         <legend>Sensors fitted</legend>
         {SENSOR_KINDS.map((kind) => (
-          <label key={kind}>
+          <label key={kind} style={{ fontSize: '12px', margin: 0 }}>
             <input type="checkbox" checked={draft.sensors.includes(kind)} onChange={() => toggle(kind)} />
             {SENSOR_LABELS[kind]}
           </label>
@@ -117,25 +117,47 @@ export const NodeForm: React.FC<NodeFormProps> = ({ node, networks, showDetails,
 
       {error && <div className="nk-form-error" role="alert">{error}</div>}
 
-      <div className="nk-form-actions">
-        <button type="submit" className="nk-btn" style={{ height: '34px', padding: '0 16px', fontSize: '13px' }}>
-          <Save size={14} /> Save node
+      <div className="nk-form-actions" style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap', alignItems: 'center' }}>
+        <button type="submit" className="nk-btn" style={{ height: '30px', padding: '0 10px', fontSize: '12px', whiteSpace: 'nowrap' }}>
+          <Save size={13} /> Save node
         </button>
         {node.placed && (
-          <button type="button" className="nk-btn-secondary" onClick={async () => setError(await changeLayout(`/api/nodes/${node.uid}`, 'PATCH', { lat: null, lng: null }))}>
-            <MapPinOff size={14} /> Take off map
+          <button
+            type="button"
+            className="nk-btn-secondary"
+            style={{ height: '30px', padding: '0 10px', fontSize: '12px', whiteSpace: 'nowrap' }}
+            onClick={async () => setError(await changeLayout(`/api/nodes/${node.uid}`, 'PATCH', { lat: null, lng: null }))}
+          >
+            <MapPinOff size={13} /> Take off map
           </button>
         )}
         {confirmingDelete ? (
           <>
-            <button type="button" className="nk-btn-secondary nk-btn-danger" onClick={async () => setError(await changeLayout(`/api/nodes/${node.uid}`, 'DELETE'))}>
+            <button
+              type="button"
+              className="nk-btn-secondary nk-btn-danger"
+              style={{ height: '30px', padding: '0 10px', fontSize: '12px', whiteSpace: 'nowrap' }}
+              onClick={async () => setError(await changeLayout(`/api/nodes/${node.uid}`, 'DELETE'))}
+            >
               Yes, delete node {node.number}
             </button>
-            <button type="button" className="nk-btn-secondary" onClick={() => setConfirmingDelete(false)}>Keep it</button>
+            <button
+              type="button"
+              className="nk-btn-secondary"
+              style={{ height: '30px', padding: '0 10px', fontSize: '12px', whiteSpace: 'nowrap' }}
+              onClick={() => setConfirmingDelete(false)}
+            >
+              Keep it
+            </button>
           </>
         ) : (
-          <button type="button" className="nk-btn-secondary nk-btn-danger" onClick={() => setConfirmingDelete(true)}>
-            <Trash2 size={14} /> Delete
+          <button
+            type="button"
+            className="nk-btn-secondary nk-btn-danger"
+            style={{ height: '30px', padding: '0 10px', fontSize: '12px', whiteSpace: 'nowrap' }}
+            onClick={() => setConfirmingDelete(true)}
+          >
+            <Trash2 size={13} /> Delete
           </button>
         )}
       </div>

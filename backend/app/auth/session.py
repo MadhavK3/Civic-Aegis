@@ -4,7 +4,9 @@ Every account has the same, full access.
 """
 import secrets
 import time
-from typing import Optional
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 import asyncpg
 import jwt
@@ -71,12 +73,133 @@ async def end_sessions(email: str):
     forget(sub)
 
 
-def session_token(row: asyncpg.Record) -> str:
-    claims = {"sub": row["cognito_sub"], "ver": row["session_version"], "exp": int(time.time()) + SESSION_TTL_SEC}
+def session_token(row: asyncpg.Record, jti: Optional[str] = None) -> str:
+    claims = {
+        "sub": row["cognito_sub"],
+        "ver": row["session_version"],
+        "jti": jti or uuid.uuid4().hex,
+        "exp": int(time.time()) + SESSION_TTL_SEC,
+    }
     return jwt.encode(claims, _signing_secret(), algorithm="HS256")
 
 
+def decode_session_jti(token: Optional[str]) -> Optional[str]:
+    if not token:
+        return None
+    try:
+        claims = jwt.decode(token, _signing_secret(), algorithms=["HS256"], options={"require": ["exp", "sub"]})
+        jti = claims.get("jti")
+        return str(jti) if jti else None
+    except jwt.PyJWTError:
+        return None
+
+
+async def record_session(user_id: uuid.UUID, jti: str, user_agent: Optional[str] = None, ip_address: Optional[str] = None):
+    expires_at = datetime.now(timezone.utc) + timedelta(seconds=SESSION_TTL_SEC)
+    async with pool().acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO user_session (user_id, jti, user_agent, ip_address, expires_at)
+            VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (jti) DO NOTHING
+            """,
+            user_id, jti, (user_agent or "")[:255] or None, (ip_address or "")[:64] or None, expires_at,
+        )
+
+
+def _session_dict(row: asyncpg.Record, current_jti: Optional[str] = None) -> Dict[str, Any]:
+    return {
+        "id": str(row["id"]),
+        "user_agent": row["user_agent"],
+        "ip_address": row["ip_address"],
+        "created_at": row["created_at"].isoformat(),
+        "last_seen_at": row["last_seen_at"].isoformat(),
+        "expires_at": row["expires_at"].isoformat(),
+        "is_current": bool(current_jti and row["jti"] == current_jti),
+    }
+
+
+async def list_sessions(user_id: uuid.UUID, current_jti: Optional[str] = None) -> List[Dict[str, Any]]:
+    async with pool().acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT id, jti, user_agent, ip_address, created_at, last_seen_at, expires_at
+            FROM user_session
+            WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+            ORDER BY last_seen_at DESC
+            """,
+            user_id,
+        )
+    return [_session_dict(r, current_jti) for r in rows]
+
+
+async def revoke_session(user_id: uuid.UUID, session_id: uuid.UUID) -> bool:
+    async with pool().acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE user_session
+            SET revoked_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+            RETURNING jti
+            """,
+            session_id, user_id,
+        )
+    if row:
+        _revoked_jtis.add(row["jti"])
+        return True
+    return False
+
+
+async def discard_other_sessions(user_id: uuid.UUID, current_jti: Optional[str]) -> int:
+    async with pool().acquire() as conn:
+        if current_jti:
+            rows = await conn.fetch(
+                """
+                UPDATE user_session
+                SET revoked_at = CURRENT_TIMESTAMP
+                WHERE user_id = $1 AND revoked_at IS NULL AND jti <> $2
+                RETURNING jti
+                """,
+                user_id, current_jti,
+            )
+        else:
+            rows = await conn.fetch(
+                """
+                UPDATE user_session
+                SET revoked_at = CURRENT_TIMESTAMP
+                WHERE user_id = $1 AND revoked_at IS NULL
+                RETURNING jti
+                """,
+                user_id,
+            )
+    for r in rows:
+        _revoked_jtis.add(r["jti"])
+    return len(rows)
+
+
+async def revoke_all_user_sessions(user_id: uuid.UUID) -> int:
+    async with pool().acquire() as conn:
+        rows = await conn.fetch(
+            """
+            UPDATE user_session
+            SET revoked_at = CURRENT_TIMESTAMP
+            WHERE user_id = $1 AND revoked_at IS NULL
+            RETURNING jti
+            """,
+            user_id,
+        )
+        sub = await conn.fetchval(
+            "UPDATE app_user SET session_version = session_version + 1 WHERE id = $1 RETURNING cognito_sub",
+            user_id,
+        )
+    for r in rows:
+        _revoked_jtis.add(r["jti"])
+    forget(sub)
+    return len(rows)
+
+
 _sessions: dict = {}
+_revoked_jtis: set = set()
 
 
 def forget(sub: Optional[str]):
@@ -92,6 +215,9 @@ async def session_principal(token: Optional[str]) -> Optional[Principal]:
     except jwt.PyJWTError:
         return None
     sub = claims["sub"]
+    jti = claims.get("jti")
+    if jti and jti in _revoked_jtis:
+        return None
     cached = _sessions.get(sub)
     if cached is None or time.monotonic() - cached[0] >= 30:
         async with pool().acquire() as conn:

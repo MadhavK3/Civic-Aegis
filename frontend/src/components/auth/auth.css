@@ -23,11 +23,12 @@
   --ax-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ax-radius: 6px;
 
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1.22fr) minmax(440px, 1fr);
-  background: #fff;
+  background: #f8fafc;
   color: var(--ax-ink);
   font-family: 'Inter', system-ui, sans-serif;
 }
@@ -39,24 +40,16 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 46px 56px 44px;
+  min-height: 0;
+  padding: 28px 44px 28px;
   overflow: hidden;
-  border-right: 1px solid var(--ax-line-strong);
-  background-color: var(--ax-paper);
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.17) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.17) 1px, transparent 1px),
-    linear-gradient(to right, rgba(148, 163, 184, 0.09) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
-  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
-  background-position: -1px -1px;
+  border-right: 1px solid #1e293b;
+  background: linear-gradient(180deg, #0f2c4e 0%, #0b2240 55%, #0a1d37 100%);
+  color: #f8fafc;
 }
 
 .ax-plate__frame {
-  position: absolute;
-  inset: 20px;
-  border: 1px solid var(--ax-line-strong);
-  pointer-events: none;
+  display: none;
 }
 
 .ax-plate__zones {
@@ -128,13 +121,14 @@
   font-weight: 700;
   font-size: 19px;
   letter-spacing: 0.14em;
-  color: var(--ax-ink);
+  color: #ffffff;
+  white-space: nowrap;
 }
 
 .ax-brand__rule {
   width: 1px;
   height: 16px;
-  background: var(--ax-line-strong);
+  background: rgba(226, 236, 248, 0.25);
 }
 
 .ax-brand__sub,
@@ -143,7 +137,7 @@
   font-size: 10.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ax-muted);
+  color: rgba(226, 236, 248, 0.72);
 }
 
 .ax-legend {
@@ -156,6 +150,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  white-space: nowrap;
 }
 
 .ax-legend i {
@@ -198,7 +193,7 @@
   font-size: clamp(30px, 2.75vw, 46px);
   line-height: 1.02;
   letter-spacing: -0.005em;
-  color: var(--ax-ink);
+  color: #ffffff;
   text-wrap: balance;
 }
 
@@ -207,7 +202,8 @@
   margin-top: 14px;
   font-size: 14.5px;
   line-height: 1.55;
-  color: var(--ax-muted);
+  color: rgba(226, 236, 248, 0.78);
+}
 }
 
 .ax-titleblock {
@@ -243,7 +239,7 @@
   font-size: 9px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ax-faint);
+  color: rgba(226, 236, 248, 0.6);
 }
 
 .ax-titleblock dd {
@@ -251,7 +247,7 @@
   font-family: var(--ax-mono);
   font-size: 12px;
   font-weight: 500;
-  color: var(--ax-ink);
+  color: #f8fafc;
   white-space: nowrap;
 }
 
@@ -266,19 +262,19 @@
 
 .ax-mesh__contours path {
   fill: none;
-  stroke: #cfd9e6;
+  stroke: rgba(148, 163, 184, 0.18);
   stroke-width: 1;
 }
 
 .ax-mesh__survey * {
   fill: none;
-  stroke: #d5dee9;
+  stroke: rgba(148, 163, 184, 0.22);
   stroke-width: 1;
   stroke-dasharray: 2 6;
 }
 
 .ax-link {
-  stroke: var(--ax-faint);
+  stroke: rgba(148, 163, 184, 0.45);
   stroke-width: 1.2;
   transition: stroke 0.5s ease, opacity 0.5s ease;
 }
@@ -303,12 +299,13 @@
 
 .ax-pulse {
   fill: none;
-  stroke: var(--ax-cobalt);
-  stroke-width: 3.2;
+  stroke: #38bdf8;
+  stroke-width: 3.5;
   stroke-linecap: round;
   stroke-dasharray: 1.4 200;
   stroke-dashoffset: 2;
   opacity: 0;
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.85));
   transition: opacity 0.3s ease;
 }
 
@@ -503,23 +500,30 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 56px clamp(28px, 5vw, 76px) 28px;
-  background: #fff;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px clamp(24px, 4vw, 56px) 20px;
+  background: #f8fafc;
 }
 
 .ax-panel__inner,
 .ax-panel__foot {
   width: 100%;
-  max-width: 396px;
+  max-width: 440px;
   margin-inline: auto;
 }
 
 .ax-panel__inner {
   margin-block: auto;
+  background: #ffffff;
+  border: 1px solid var(--ax-line);
+  border-radius: 14px;
+  padding: 28px 32px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .ax-panel__foot {
-  margin-top: 36px;
+  margin-top: 16px;
   font-size: 12px;
   color: var(--ax-faint);
 }
@@ -1101,7 +1105,7 @@
 /* Registration progress: four rules that fill in, like checked items on a sheet */
 .ax-stepper {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin-bottom: 26px;
   list-style: none;

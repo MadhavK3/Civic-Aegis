@@ -109,33 +109,47 @@ export const CallListView: React.FC = () => {
   };
 
   return (
-    <div className="nk-page">
-      <div className="nk-page-header">
+    <div className="space-y-4">
+      <div className="nk-card nk-toolbar">
         <div>
-          <h1 className="nk-page-title">Alert Call List</h1>
-          <p className="nk-page-subtitle">Extra phone numbers called during critical hazards.</p>
+          <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Alert Call List</h3>
+          <span className="nk-muted" style={{ fontSize: '12px' }}>
+            Extra phone numbers called during critical hazards
+          </span>
         </div>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={14} /> Refresh
+        <Button variant="secondary" onClick={() => void load()} disabled={loading} icon={<RefreshCw size={14} />}>
+          Refresh
         </Button>
       </div>
 
       {error && <Callout tone="critical">{error}</Callout>}
 
-      <section className="nk-card">
-        <div className="nk-card-header">
-          <h2 className="nk-card-title"><Plus size={16} /> Add Phone Number</h2>
+      <section className="nk-card space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 m-0">
+            <Plus size={15} /> Add Phone Number
+          </h3>
         </div>
-        <form onSubmit={handleAdd} className="nk-form-grid">
-          <label className="nk-field">
+        <form onSubmit={handleAdd} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <label className="block text-xs font-medium text-slate-600 space-y-1">
             <span>Label</span>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="On-call Duty" />
+            <input
+              className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md bg-white text-slate-900"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="On-call Duty"
+            />
           </label>
-          <label className="nk-field">
+          <label className="block text-xs font-medium text-slate-600 space-y-1">
             <span>Phone (E.164)</span>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919876543210" />
+            <input
+              className="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-md bg-white text-slate-900"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+919876543210"
+            />
           </label>
-          <div className="nk-field" style={{ justifyContent: 'flex-end' }}>
+          <div className="flex justify-end">
             <Button type="submit" variant="primary" disabled={submitting}>
               {submitting ? 'Adding...' : 'Add Contact'}
             </Button>
@@ -143,59 +157,66 @@ export const CallListView: React.FC = () => {
         </form>
       </section>
 
-      <section className="nk-card">
-        <div className="nk-card-header">
-          <h2 className="nk-card-title"><PhoneCall size={16} /> Contacts ({contacts.length})</h2>
+      <section className="nk-card space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 m-0">
+            <PhoneCall size={15} /> Contacts ({contacts.length})
+          </h3>
         </div>
         {loading ? (
-          <p className="nk-muted">Loading contacts...</p>
+          <p className="text-xs text-slate-500">Loading contacts...</p>
         ) : contacts.length === 0 ? (
-          <p className="nk-muted">No extra call contacts configured.</p>
+          <p className="text-xs text-slate-500">No extra call contacts configured.</p>
         ) : (
-          <div className="nk-table-wrap">
-            <table className="nk-table">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left border-collapse">
               <thead>
-                <tr>
-                  <th>Label</th>
-                  <th>Phone</th>
-                  <th>Verification</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <th className="py-2 pr-3 font-medium">Label</th>
+                  <th className="py-2 pr-3 font-medium">Phone</th>
+                  <th className="py-2 pr-3 font-medium">Verification</th>
+                  <th className="py-2 pr-3 font-medium">Status</th>
+                  <th className="py-2 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {contacts.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.label}</td>
-                    <td>{c.phone_e164}</td>
-                    <td>
+                  <tr key={c.id} className="border-b border-slate-100 last:border-0">
+                    <td className="py-2 pr-3 text-slate-900">{c.label}</td>
+                    <td className="py-2 pr-3 font-mono text-xs text-slate-600">{c.phone_e164}</td>
+                    <td className="py-2 pr-3">
                       {c.verified ? (
                         <Badge tone="normal"><CheckCircle2 size={12} /> Verified</Badge>
                       ) : (
-                        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                        <div className="inline-flex items-center gap-1.5">
                           <input
+                            className="w-24 px-2 py-1 text-xs border border-slate-200 rounded bg-white"
                             aria-label={`Verification code for ${c.label}`}
                             value={codes[c.id] ?? ''}
                             onChange={(e) => setCodes((prev) => ({ ...prev, [c.id]: e.target.value }))}
                             placeholder="Code"
-                            style={{ width: 90 }}
                           />
                           <Button variant="secondary" onClick={() => void handleVerify(c.id)}>Verify</Button>
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td className="py-2 pr-3">
                       <Badge tone={c.enabled ? 'normal' : 'neutral'}>
                         {c.enabled ? 'Enabled' : 'Paused'}
                       </Badge>
                     </td>
-                    <td style={{ display: 'flex', gap: 8 }}>
-                      <Button variant="secondary" onClick={() => void handleToggle(c)}>
-                        {c.enabled ? 'Pause' : 'Enable'}
-                      </Button>
-                      <Button variant="secondary" onClick={() => void handleDelete(c.id)} aria-label={`Delete ${c.label}`}>
-                        <Trash2 size={14} />
-                      </Button>
+                    <td className="py-2 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <Button variant="secondary" onClick={() => void handleToggle(c)}>
+                          {c.enabled ? 'Pause' : 'Enable'}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => void handleDelete(c.id)}
+                          aria-label={`Delete ${c.label}`}
+                          icon={<Trash2 size={14} />}
+                        />
+                      </div>
                     </td>
                   </tr>
                 ))}

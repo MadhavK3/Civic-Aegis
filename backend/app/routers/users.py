@@ -5,10 +5,10 @@ from contextlib import contextmanager
 from typing import Any, Dict, Literal, Optional
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from app.auth import passkeys, repo
+from app.auth import passkeys, repo, session
 from app.auth.directory import get_directory
 from app.auth.guards import AdminUser, CurrentUser, auth_state, require_role
 from app.auth.principal import ADMIN
@@ -35,7 +35,8 @@ class UserChanges(BaseModel):
 
 
 class OwnSettings(BaseModel):
-    call_enabled: bool
+    call_enabled: Optional[bool] = None
+    display_name: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 
 class PhoneBody(BaseModel):
@@ -83,11 +84,41 @@ def create_users_router():
     async def update_me(body: OwnSettings, principal: CurrentUser):
         with service_errors():
             user = await repo.ensure_user(principal)
-            if body.call_enabled and not user["phone_verified"]:
-                raise HTTPException(status_code=400, detail="Verify your phone number before turning on calls.")
-            updated = await repo.update_user(principal, uuid.UUID(user["id"]), {"call_enabled": body.call_enabled},
-                                             "user.calls.on" if body.call_enabled else "user.calls.off")
+            changes: Dict[str, Any] = {}
+            if body.call_enabled is not None:
+                if body.call_enabled and not user["phone_verified"]:
+                    raise HTTPException(status_code=400, detail="Verify your phone number before turning on calls.")
+                changes["call_enabled"] = body.call_enabled
+            if body.display_name is not None:
+                changes["display_name"] = body.display_name.strip()
+            if not changes:
+                return {"user": user}
+            action = "user.calls.on" if body.call_enabled else ("user.calls.off" if body.call_enabled is False else "user.update")
+            updated = await repo.update_user(principal, uuid.UUID(user["id"]), changes, action)
             return {"user": updated}
+
+    @router.get("/me/sessions")
+    async def my_sessions(request: Request, principal: CurrentUser):
+        with service_errors():
+            user = await repo.ensure_user(principal)
+            current_jti = session.decode_session_jti(request.cookies.get(session.SESSION_COOKIE))
+            return {"sessions": await session.list_sessions(uuid.UUID(user["id"]), current_jti)}
+
+    @router.delete("/me/sessions/{session_id}")
+    async def discard_my_session(session_id: uuid.UUID, principal: CurrentUser):
+        with service_errors():
+            user = await repo.ensure_user(principal)
+            if not await session.revoke_session(uuid.UUID(user["id"]), session_id):
+                raise HTTPException(status_code=404, detail="Session not found or already discarded.")
+            return {"status": "discarded"}
+
+    @router.post("/me/sessions/discard-others")
+    async def discard_my_other_sessions(request: Request, principal: CurrentUser):
+        with service_errors():
+            user = await repo.ensure_user(principal)
+            current_jti = session.decode_session_jti(request.cookies.get(session.SESSION_COOKIE))
+            count = await session.discard_other_sessions(uuid.UUID(user["id"]), current_jti)
+            return {"discarded": count}
 
     @router.put("/me/phone")
     async def set_my_phone(body: PhoneBody, principal: CurrentUser):
@@ -179,6 +210,25 @@ def create_users_router():
             action = "user.disable" if changes.get("disabled") else "user.update"
             updated = await repo.update_user(principal, user_id, changes, action)
             auth_state.forget(target["cognito_sub"])
+            if changes.get("disabled"):
+                await session.revoke_all_user_sessions(user_id)
             return {"user": updated}
+
+    @router.get("/{user_id}/sessions", dependencies=[Depends(admin)])
+    async def user_sessions(user_id: uuid.UUID):
+        with service_errors():
+            target = await repo.get_user(user_id)
+            if target is None:
+                raise HTTPException(status_code=404, detail="No such user.")
+            return {"sessions": await session.list_sessions(user_id)}
+
+    @router.post("/{user_id}/sessions/revoke-all", dependencies=[Depends(admin)])
+    async def revoke_user_sessions(user_id: uuid.UUID):
+        with service_errors():
+            target = await repo.get_user(user_id)
+            if target is None:
+                raise HTTPException(status_code=404, detail="No such user.")
+            count = await session.revoke_all_user_sessions(user_id)
+            return {"revoked": count}
 
     return router

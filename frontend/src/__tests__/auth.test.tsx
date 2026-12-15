@@ -87,32 +87,8 @@ describe('sign-in gate', () => {
     press('Create account');
   };
 
-  it('registers with the emailed code, then the texted one', async () => {
+  it('registers with the emailed code and opens the dashboard', async () => {
     const calls = serve({
-      session: signedOut,
-      register: () => reply({ status: 'code_sent' }, 202),
-      'register/confirm': () => reply({ user: { name: 'Asha', email: 'asha@example.test' }, sms: 'sent' }),
-      'register/phone/verify': () => reply({ status: 'verified' })
-    });
-    open();
-    await screen.findByRole('heading', { name: 'Sign in' });
-    await fillDetails();
-
-    await screen.findByLabelText('Email code');
-    type('Email code', '123456');
-    press('Confirm email');
-    await screen.findByLabelText('Text message code');
-    expect(screen.queryByText('dashboard')).toBeNull();
-    type('Text message code', '654321');
-    press('Verify mobile number');
-
-    expect(await screen.findByText('dashboard')).toBeTruthy();
-    expect(calls.slice(1).map((call) => call.path)).toEqual(['register', 'register/confirm', 'register/phone/verify']);
-    expect(calls.at(-1)?.body).toEqual({ code: '654321' });
-  });
-
-  it('opens the dashboard when the texted code is skipped', async () => {
-    serve({
       session: signedOut,
       register: () => reply({ status: 'code_sent' }, 202),
       'register/confirm': () => reply({ user: { name: 'Asha', email: 'asha@example.test' }, sms: 'sent' })
@@ -120,12 +96,13 @@ describe('sign-in gate', () => {
     open();
     await screen.findByRole('heading', { name: 'Sign in' });
     await fillDetails();
+
     await screen.findByLabelText('Email code');
     type('Email code', '123456');
     press('Confirm email');
-    await screen.findByLabelText('Text message code');
-    press('Skip for now');
+
     expect(await screen.findByText('dashboard')).toBeTruthy();
+    expect(calls.slice(1).map((call) => call.path)).toEqual(['register', 'register/confirm']);
   });
 
   it('asks an unconfirmed account for its email code', async () => {

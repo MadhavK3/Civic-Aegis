@@ -126,7 +126,7 @@ describe('Site Setup', () => {
 
   it('names networks and assigns ports', async () => {
     render(<SiteSetupView onBack={() => {}} latestByNode={{}} />);
-    expect(screen.queryByLabelText('Search nodes')).toBeNull();
+    expect(screen.getByLabelText('Search nodes')).toBeTruthy();
     const name = screen.getByLabelText('Name of network 1');
     fireEvent.change(name, { target: { value: 'East' } });
     fireEvent.blur(name);

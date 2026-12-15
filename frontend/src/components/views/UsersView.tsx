@@ -1,70 +1,139 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { UserPlus, Shield, RefreshCw } from 'lucide-react';
-import { createUser, listUsers, setUserDisabled, type AppUser, type UserRole } from '../../api/users';
+import {
+  UserPlus,
+  Shield,
+  RefreshCw,
+  Pencil,
+  Check,
+  X,
+  LogOut,
+  Monitor,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
+import {
+  createUser,
+  discardMySession,
+  discardOtherSessions,
+  getMe,
+  listMySessions,
+  listUsers,
+  listUserSessions,
+  revokeUserSessions,
+  setUserDisabled,
+  updateMe,
+  updateUser,
+  type AppUser,
+  type UserRole,
+  type UserSession,
+} from '../../api/users';
 import { Badge, Button, Callout } from '../ui/primitives';
 
+function formatTimestamp(iso?: string | null): string {
+  if (!iso) return 'Unknown';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString();
+}
+
 export const UsersView: React.FC = () => {
+  const [me, setMe] = useState<AppUser | null>(null);
+  const [myDisplayName, setMyDisplayName] = useState('');
+  const [savingMe, setSavingMe] = useState(false);
+
+  const [mySessions, setMySessions] = useState<UserSession[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [username, setUsername] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [role, setRole] = useState<UserRole>('operator');
-  const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState<UserRole>('viewer');
+
+  const [inspectedUserId, setInspectedUserId] = useState<string | null>(null);
+  const [inspectedSessions, setInspectedSessions] = useState<UserSession[]>([]);
+  const [inspectedLoading, setInspectedLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setSessionsLoading(true);
     setError(null);
     try {
-      const res = await listUsers();
-      setUsers(res.users ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load users');
+      const [meRes, usersRes, sessRes] = await Promise.allSettled([
+        getMe(),
+        listUsers(),
+        listMySessions(),
+      ]);
+      if (meRes.status === 'fulfilled' && meRes.value?.user) {
+        setMe(meRes.value.user);
+        setMyDisplayName(meRes.value.user.display_name ?? '');
+      }
+      if (usersRes.status === 'fulfilled') {
+        setUsers(usersRes.value.users ?? []);
+      } else {
+        setError(usersRes.reason instanceof Error ? usersRes.reason.message : 'Failed to load users');
+      }
+      if (sessRes.status === 'fulfilled') {
+        setMySessions(sessRes.value.sessions ?? []);
+      }
     } finally {
       setLoading(false);
+      setSessionsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    listUsers()
-      .then((res) => {
-        if (active) setUsers(res.users ?? []);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load users');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void load();
+  }, [load]);
+
+  const handleSaveMe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!myDisplayName.trim()) {
+      setError('Display name cannot be empty.');
+      return;
+    }
+    setSavingMe(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await updateMe({ display_name: myDisplayName.trim() });
+      setMe(res.user);
+      setMyDisplayName(res.user.display_name);
+      setNotice('Your profile details were updated.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update your profile');
+    } finally {
+      setSavingMe(false);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!username.trim() || !email.trim() || !displayName.trim()) {
-      setError('Username, email, and display name are required.');
+    if (!email.trim() || !displayName.trim()) {
+      setError('Email and display name are required.');
       return;
     }
     setSubmitting(true);
     setError(null);
+    setNotice(null);
     try {
       await createUser({
-        username: username.trim(),
         email: email.trim(),
         display_name: displayName.trim(),
         role,
-        phone_e164: phone.trim() || undefined,
-        call_enabled: Boolean(phone.trim()),
       });
-      setUsername('');
       setEmail('');
       setDisplayName('');
-      setPhone('');
+      setNotice('User added.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create user');
@@ -73,101 +142,266 @@ export const UsersView: React.FC = () => {
     }
   };
 
-  const handleToggleDisabled = async (user: AppUser) => {
+  const startEdit = (user: AppUser) => {
+    setEditingUserId(user.id);
+    setEditName(user.display_name);
+    setEditRole(user.role);
     setError(null);
+    setNotice(null);
+  };
+
+  const handleSaveEdit = async (userId: string) => {
+    if (!editName.trim()) {
+      setError('Display name cannot be empty.');
+      return;
+    }
+    setError(null);
+    setNotice(null);
     try {
-      await setUserDisabled(user.id, !user.disabled);
+      await updateUser(userId, { display_name: editName.trim(), role: editRole });
+      setEditingUserId(null);
+      setNotice('User details updated.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update user');
     }
   };
 
+  const handleToggleDisabled = async (user: AppUser) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await setUserDisabled(user.id, !user.disabled);
+      setNotice(user.disabled ? `Restored access for ${user.display_name}.` : `Restricted access for ${user.display_name}.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update user');
+    }
+  };
+
+  const handleDiscardMySession = async (sessionId: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await discardMySession(sessionId);
+      setNotice('Session discarded.');
+      const res = await listMySessions();
+      setMySessions(res.sessions ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to discard session');
+    }
+  };
+
+  const handleDiscardOtherSessions = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await discardOtherSessions();
+      setNotice(`Discarded ${res.discarded} old session${res.discarded === 1 ? '' : 's'}.`);
+      const sess = await listMySessions();
+      setMySessions(sess.sessions ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to discard old sessions');
+    }
+  };
+
+  const handleInspectSessions = async (userId: string) => {
+    if (inspectedUserId === userId) {
+      setInspectedUserId(null);
+      return;
+    }
+    setInspectedUserId(userId);
+    setInspectedLoading(true);
+    setError(null);
+    try {
+      const res = await listUserSessions(userId);
+      setInspectedSessions(res.sessions ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load user sessions');
+      setInspectedSessions([]);
+    } finally {
+      setInspectedLoading(false);
+    }
+  };
+
+  const handleRevokeUserSessions = async (user: AppUser) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await revokeUserSessions(user.id);
+      setNotice(`Signed out ${user.display_name} (${res.revoked} session${res.revoked === 1 ? '' : 's'} revoked).`);
+      if (inspectedUserId === user.id) {
+        setInspectedSessions([]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke user sessions');
+    }
+  };
+
   return (
-    <div className="nk-page">
-      <div className="nk-page-header">
+    <div className="nk-stack">
+      <div className="nk-card nk-toolbar">
         <div>
-          <h1 className="nk-page-title">Users & Access</h1>
-          <p className="nk-page-subtitle">Manage Cognito user accounts, roles, and alert calling status.</p>
+          <h3 style={{ fontSize: '15px', fontWeight: 700, margin: 0 }}>Users &amp; Access</h3>
+          <span className="nk-muted" style={{ fontSize: '12px' }}>
+            Manage user details, restrict access, and discard old sessions
+          </span>
         </div>
-        <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={14} /> Refresh
+        <Button variant="secondary" onClick={() => void load()} disabled={loading} icon={<RefreshCw size={14} />}>
+          Refresh
         </Button>
       </div>
 
       {error && <Callout tone="critical">{error}</Callout>}
+      {notice && <Callout tone="info">{notice}</Callout>}
 
-      <section className="nk-card">
-        <div className="nk-card-header">
-          <h2 className="nk-card-title"><UserPlus size={16} /> Add User</h2>
-        </div>
-        <form onSubmit={handleCreate} className="nk-form-grid">
-          <label className="nk-field">
-            <span>Username</span>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="jdoe" />
-          </label>
-          <label className="nk-field">
-            <span>Email</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jdoe@example.com" />
-          </label>
-          <label className="nk-field">
-            <span>Display Name</span>
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="Jane Doe" />
-          </label>
-          <label className="nk-field">
-            <span>Role</span>
-            <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-              <option value="viewer">Viewer</option>
-              <option value="operator">Operator</option>
-              <option value="admin">Admin</option>
-            </select>
-          </label>
-          <label className="nk-field">
-            <span>Phone (E.164, optional)</span>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+919876543210" />
-          </label>
-          <div className="nk-field" style={{ justifyContent: 'flex-end' }}>
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {submitting ? 'Creating...' : 'Create User'}
-            </Button>
+      <div className="nk-grid-2">
+        {me && (
+          <section className="nk-card">
+            <div className="nk-card-head">
+              <div className="nk-card-title">
+                <UserCheck size={15} />
+                <span>Your Account</span>
+              </div>
+              <Badge tone="neutral">{me.role}</Badge>
+            </div>
+            <form onSubmit={handleSaveMe} className="nk-stack" style={{ gap: '12px' }}>
+              <div className="nk-grid-2">
+                <div className="nk-field">
+                  <label className="nk-label" htmlFor="me-display-name">Display Name</label>
+                  <input
+                    id="me-display-name"
+                    className="nk-input"
+                    value={myDisplayName}
+                    onChange={(e) => setMyDisplayName(e.target.value)}
+                    placeholder="Your name"
+                  />
+                </div>
+                <div className="nk-field">
+                  <label className="nk-label" htmlFor="me-email">Email</label>
+                  <input
+                    id="me-email"
+                    className="nk-input"
+                    value={me.email ?? ''}
+                    disabled
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button type="submit" disabled={savingMe}>
+                  {savingMe ? 'Saving...' : 'Save Details'}
+                </Button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        <section className="nk-card">
+          <div className="nk-card-head">
+            <div className="nk-card-title">
+              <UserPlus size={15} />
+              <span>Add User</span>
+            </div>
           </div>
-        </form>
-      </section>
+          <form onSubmit={handleCreate} className="nk-stack" style={{ gap: '12px' }}>
+            <div className="nk-grid-2">
+              <div className="nk-field">
+                <label className="nk-label" htmlFor="add-user-email">Email</label>
+                <input
+                  id="add-user-email"
+                  className="nk-input"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="jdoe@example.com"
+                />
+              </div>
+              <div className="nk-field">
+                <label className="nk-label" htmlFor="add-user-name">Display Name</label>
+                <input
+                  id="add-user-name"
+                  className="nk-input"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Jane Doe"
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px' }}>
+              <div className="nk-field" style={{ flex: 1, maxWidth: '180px' }}>
+                <label className="nk-label" htmlFor="add-user-role">Role</label>
+                <select
+                  id="add-user-role"
+                  className="nk-select"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as UserRole)}
+                >
+                  <option value="viewer">Viewer</option>
+                  <option value="operator">Operator</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? 'Adding...' : 'Add User'}
+              </Button>
+            </div>
+          </form>
+        </section>
+      </div>
 
       <section className="nk-card">
-        <div className="nk-card-header">
-          <h2 className="nk-card-title"><Shield size={16} /> Accounts ({users.length})</h2>
+        <div className="nk-card-head">
+          <div className="nk-card-title">
+            <Monitor size={15} />
+            <span>Your Active Sessions</span>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() => void handleDiscardOtherSessions()}
+            disabled={sessionsLoading || mySessions.length <= 1}
+            icon={<LogOut size={14} />}
+          >
+            Discard Old Sessions
+          </Button>
         </div>
-        {loading ? (
-          <p className="nk-muted">Loading users...</p>
-        ) : users.length === 0 ? (
-          <p className="nk-muted">No users found.</p>
+        {sessionsLoading ? (
+          <p className="nk-muted" style={{ fontSize: '12px', margin: 0 }}>Loading sessions...</p>
+        ) : mySessions.length === 0 ? (
+          <p className="nk-muted" style={{ fontSize: '12px', margin: 0 }}>Not logged in with any tracked sessions.</p>
         ) : (
           <div className="nk-table-wrap">
             <table className="nk-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th>Call Alerts</th>
+                  <th>Device / Browser</th>
+                  <th>IP Address</th>
+                  <th>Last Active</th>
                   <th>Status</th>
-                  <th>Action</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.display_name}</td>
-                    <td><Badge tone="neutral">{u.role}</Badge></td>
-                    <td>{u.call_enabled ? 'Enabled' : 'Off'}</td>
+                {mySessions.map((s) => (
+                  <tr key={s.id}>
+                    <td style={{ maxWidth: '340px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.user_agent || 'Browser session'}>
+                      {s.user_agent || 'Browser session'}
+                    </td>
+                    <td className="nk-mono" style={{ fontSize: '12px' }}>{s.ip_address || 'Unknown'}</td>
+                    <td className="nk-muted" style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{formatTimestamp(s.last_seen_at)}</td>
                     <td>
-                      <Badge tone={u.disabled ? 'critical' : 'normal'}>
-                        {u.disabled ? 'Disabled' : 'Active'}
+                      <Badge tone={s.is_current ? 'normal' : 'neutral'}>
+                        {s.is_current ? 'Current' : 'Active'}
                       </Badge>
                     </td>
-                    <td>
-                      <Button variant="secondary" onClick={() => void handleToggleDisabled(u)}>
-                        {u.disabled ? 'Enable' : 'Disable'}
+                    <td style={{ textAlign: 'right' }}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => void handleDiscardMySession(s.id)}
+                        disabled={s.is_current}
+                        title={s.is_current ? 'Current session' : 'Discard this session'}
+                        icon={<Trash2 size={13} />}
+                      >
+                        Discard
                       </Button>
                     </td>
                   </tr>
@@ -177,8 +411,145 @@ export const UsersView: React.FC = () => {
           </div>
         )}
       </section>
+
+      <section className="nk-card">
+        <div className="nk-card-head">
+          <div className="nk-card-title">
+            <Shield size={15} />
+            <span>All Users ({users.length})</span>
+          </div>
+        </div>
+        {loading ? (
+          <p className="nk-muted" style={{ fontSize: '12px', margin: 0 }}>Loading users...</p>
+        ) : users.length === 0 ? (
+          <p className="nk-muted" style={{ fontSize: '12px', margin: 0 }}>No users registered.</p>
+        ) : (
+          <div className="nk-table-wrap">
+            <table className="nk-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Access</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => {
+                  const isEditing = editingUserId === u.id;
+                  const isSelf = me?.id === u.id;
+                  return (
+                    <React.Fragment key={u.id}>
+                      <tr>
+                        <td>
+                          {isEditing ? (
+                            <input
+                              className="nk-input"
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              aria-label="Edit display name"
+                            />
+                          ) : (
+                            <span>
+                              {u.display_name}
+                              {isSelf ? ' (You)' : ''}
+                            </span>
+                          )}
+                        </td>
+                        <td className="nk-mono nk-muted" style={{ fontSize: '12px' }}>{u.email || '-'}</td>
+                        <td>
+                          {isEditing ? (
+                            <select
+                              className="nk-select"
+                              value={editRole}
+                              onChange={(e) => setEditRole(e.target.value as UserRole)}
+                              aria-label="Edit role"
+                            >
+                              <option value="viewer">viewer</option>
+                              <option value="operator">operator</option>
+                              <option value="admin">admin</option>
+                            </select>
+                          ) : (
+                            <Badge tone="neutral">{u.role}</Badge>
+                          )}
+                        </td>
+                        <td>
+                          <Badge tone={u.disabled ? 'critical' : 'normal'}>
+                            {u.disabled ? 'Restricted' : 'Active'}
+                          </Badge>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
+                            {isEditing ? (
+                              <>
+                                <Button variant="secondary" onClick={() => void handleSaveEdit(u.id)} icon={<Check size={13} />}>
+                                  Save
+                                </Button>
+                                <Button variant="secondary" onClick={() => setEditingUserId(null)} icon={<X size={13} />}>
+                                  Cancel
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button variant="secondary" onClick={() => startEdit(u)} icon={<Pencil size={13} />}>
+                                  Edit
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => void handleToggleDisabled(u)}
+                                  disabled={isSelf}
+                                >
+                                  {u.disabled ? 'Restore Access' : 'Restrict Access'}
+                                </Button>
+                                <Button variant="secondary" onClick={() => void handleInspectSessions(u.id)} icon={<Monitor size={13} />}>
+                                  Sessions
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {inspectedUserId === u.id && (
+                        <tr style={{ background: 'var(--bg-subtle, #f8fafc)' }}>
+                          <td colSpan={5} style={{ padding: '10px 12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                              <strong style={{ fontSize: '12px' }}>
+                                {inspectedLoading
+                                  ? 'Loading sessions...'
+                                  : inspectedSessions.length === 0
+                                    ? 'Not logged in (0 active sessions)'
+                                    : `${inspectedSessions.length} active session(s)`}
+                              </strong>
+                              <Button
+                                variant="secondary"
+                                onClick={() => void handleRevokeUserSessions(u)}
+                                disabled={inspectedLoading || inspectedSessions.length === 0}
+                                icon={<LogOut size={13} />}
+                              >
+                                Revoke All Sessions
+                              </Button>
+                            </div>
+                            {inspectedSessions.length > 0 && (
+                              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px' }} className="nk-muted">
+                                {inspectedSessions.map((s) => (
+                                  <li key={s.id}>
+                                    {s.user_agent || 'Browser session'} - {s.ip_address || 'Unknown IP'} (last active {formatTimestamp(s.last_seen_at)})
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 };
-
-export default UsersView;

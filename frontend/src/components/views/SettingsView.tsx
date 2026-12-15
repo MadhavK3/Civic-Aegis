@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch, apiJson } from '../../api/client';
 import { DEFAULT_BAUD } from '../../hooks/useWebSocketTelemetry';
 import { useNodes } from '../../state/nodes';
-import { CheckCircle2, Network, Phone, Settings, TriangleAlert, Users } from 'lucide-react';
+import { CheckCircle2, Network, TriangleAlert } from 'lucide-react';
 import { Button, Callout } from '../ui/primitives';
 import { parseThreshold } from '../../utils/reporting';
 import type { PortInfo } from '../../types/telemetry';
@@ -31,7 +31,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetData,
   onOpenSiteSetup
 }) => {
-  const [settingsTab, setSettingsTab] = useState<'general' | 'users' | 'calls'>('general');
   const depthNodes = useNodes().filter((n) => n.sensors.includes('water_depth'));
   const [siteThresholds, setSiteThresholds] = useState<Record<number, string>>({});
   const [allThreshold, setAllThreshold] = useState<string>('');
@@ -201,43 +200,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="nk-stack">
-      <div className="nk-card" style={{ display: 'flex', gap: '8px', padding: '8px', flexWrap: 'wrap' }} role="tablist" aria-label="Settings sections">
-        <Button
-          variant={settingsTab === 'general' ? 'primary' : 'secondary'}
-          onClick={() => setSettingsTab('general')}
-          icon={<Settings size={14} aria-hidden="true" />}
-          role="tab"
-          aria-selected={settingsTab === 'general'}
-        >
-          General
-        </Button>
-        <Button
-          variant={settingsTab === 'users' ? 'primary' : 'secondary'}
-          onClick={() => setSettingsTab('users')}
-          icon={<Users size={14} aria-hidden="true" />}
-          role="tab"
-          aria-selected={settingsTab === 'users'}
-        >
-          User settings
-        </Button>
-        <Button
-          variant={settingsTab === 'calls' ? 'primary' : 'secondary'}
-          onClick={() => setSettingsTab('calls')}
-          icon={<Phone size={14} aria-hidden="true" />}
-          role="tab"
-          aria-selected={settingsTab === 'calls'}
-        >
-          Call settings
-        </Button>
-      </div>
-
-      {settingsTab === 'users' ? (
-        <UsersView />
-      ) : settingsTab === 'calls' ? (
-        <CallListView />
-      ) : (
-        <>
-          {thresholdMsg && (
+      {thresholdMsg && (
         <Callout
           tone={thresholdMsg.isError ? 'critical' : 'info'}
           role={thresholdMsg.isError ? 'alert' : 'status'}
@@ -256,6 +219,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Open site setup
         </Button>
       </div>
+
+      <UsersView />
+      <CallListView />
 
       <div className="nk-grid-2">
         {/* Card 1: Input source */}
@@ -313,8 +279,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onResetData={onResetData}
         />
       </div>
-        </>
-      )}
     </div>
   );
 };
