@@ -31,7 +31,8 @@ services:
       context: ./backend
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DB_HOST: db
       REDIS_ENABLED: "true"
