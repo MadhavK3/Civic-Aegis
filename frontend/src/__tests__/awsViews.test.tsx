@@ -12,23 +12,32 @@ describe('AWS views', () => {
   });
 
   it('loads and renders users in UsersView', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        users: [
-          {
-            id: 'u1',
-            cognito_sub: 'sub-1',
-            display_name: 'Alice',
-            role: 'admin',
-            phone_e164: '+919876543210',
-            call_enabled: true,
-            disabled: false,
-            created_at: '2026-12-14T00:00:00Z',
-          },
-        ],
-      }),
-    });
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ user: null }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          users: [
+            {
+              id: 'u1',
+              cognito_sub: 'sub-1',
+              display_name: 'Alice',
+              role: 'admin',
+              phone_e164: '+919876543210',
+              call_enabled: true,
+              disabled: false,
+              created_at: '2026-12-14T00:00:00Z',
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ sessions: [] }),
+      });
 
     render(<UsersView />);
     await waitFor(() => expect(screen.getByText('Alice')).toBeTruthy());
