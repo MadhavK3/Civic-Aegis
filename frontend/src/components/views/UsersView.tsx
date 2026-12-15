@@ -91,7 +91,9 @@ export const UsersView: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void load();
+    queueMicrotask(() => {
+      void load();
+    });
   }, [load]);
 
   const handleSaveMe = async (e: React.FormEvent) => {
