@@ -1,3 +1,0 @@
-aws-cdk-lib==2.279.0
-constructs>=10.8,<11
-cdk-nag==2.38.2  # v3 replaces NagSuppressions with Validations.acknowledge (experimental); stay on v2 until it settles
