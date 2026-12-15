@@ -51,10 +51,10 @@ export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps>
         </div>
       </div>
 
-      <div className="nk-stack" style={{ gap: '10px', flex: 1 }}>
+      <div className="nk-stack" style={{ gap: '12px', flex: 1 }}>
         <div className="nk-callout nk-callout--info" style={{ fontWeight: 500, fontSize: '11.5px' }}>
           <span>
-            <strong>Alarms:</strong> any node reading above 5 V raises a critical alarm. Water at the limit raises a side warning. A node&apos;s own limit wins over the limit for all nodes; with neither, it is 15 cm. A 0 V reading does not prove water is safe.
+            <strong>Alarms:</strong> any node reading above 5 V raises a critical alarm. Water at the limit raises a warning. A node&apos;s own limit wins over the limit for all nodes; with neither, it is 15 cm. A 0 V reading does not prove water is safe.
           </span>
         </div>
 
@@ -62,7 +62,7 @@ export const VoltageFloodThresholdCard: React.FC<VoltageFloodThresholdCardProps>
 
         {nodes.length === 0 && <div className="nk-muted" style={{ fontSize: '12px' }}>No node has a water-depth sensor.</div>}
 
-        <div className="nk-stack" style={{ gap: '10px', maxHeight: '260px', overflowY: 'auto' }}>
+        <div className="nk-stack" style={{ gap: '12px', maxHeight: '260px', overflowY: 'auto', padding: '2px 6px 4px 2px' }}>
           {nodes.map((node) => (
             <LimitInput
               key={node.uid}

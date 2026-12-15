@@ -259,11 +259,16 @@ export const UsersView: React.FC = () => {
 
       <div className="nk-grid-2">
         {me && (
-          <section className="nk-card">
-            <div className="nk-card-head">
-              <div className="nk-card-title">
-                <UserCheck size={15} />
-                <span>Your Account</span>
+          <section className="nk-card nk-section" style={{ padding: '20px' }}>
+            <div className="nk-section__head" style={{ justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
+                  <UserCheck size={16} />
+                </span>
+                <div>
+                  <h3 className="nk-section__title">Your Account</h3>
+                  <span className="nk-muted" style={{ fontSize: '11.5px' }}>Profile details and role</span>
+                </div>
               </div>
               <Badge tone="neutral">{me.role}</Badge>
             </div>
@@ -298,11 +303,14 @@ export const UsersView: React.FC = () => {
           </section>
         )}
 
-        <section className="nk-card">
-          <div className="nk-card-head">
-            <div className="nk-card-title">
-              <UserPlus size={15} />
-              <span>Add User</span>
+        <section className="nk-card nk-section" style={{ padding: '20px' }}>
+          <div className="nk-section__head" style={{ justifyContent: 'flex-start', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+            <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
+              <UserPlus size={16} />
+            </span>
+            <div>
+              <h3 className="nk-section__title">Add User</h3>
+              <span className="nk-muted" style={{ fontSize: '11.5px' }}>Invite a new operator, viewer, or admin</span>
             </div>
           </div>
           <form onSubmit={handleCreate} className="nk-stack" style={{ gap: '12px' }}>
@@ -351,11 +359,16 @@ export const UsersView: React.FC = () => {
         </section>
       </div>
 
-      <section className="nk-card">
-        <div className="nk-card-head">
-          <div className="nk-card-title">
-            <Monitor size={15} />
-            <span>Your Active Sessions</span>
+      <section className="nk-card nk-section" style={{ padding: '20px' }}>
+        <div className="nk-section__head" style={{ justifyContent: 'space-between', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
+              <Monitor size={16} />
+            </span>
+            <div>
+              <h3 className="nk-section__title">Your Active Sessions</h3>
+              <span className="nk-muted" style={{ fontSize: '11.5px' }}>Signed-in browsers and devices</span>
+            </div>
           </div>
           <Button
             variant="secondary"
@@ -414,11 +427,14 @@ export const UsersView: React.FC = () => {
         )}
       </section>
 
-      <section className="nk-card">
-        <div className="nk-card-head">
-          <div className="nk-card-title">
-            <Shield size={15} />
-            <span>All Users ({users.length})</span>
+      <section className="nk-card nk-section" style={{ padding: '20px' }}>
+        <div className="nk-section__head" style={{ justifyContent: 'flex-start', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+          <span className="nk-hazard__icon" style={{ width: '28px', height: '28px', backgroundColor: '#eff6ff', border: '1px solid #bfdbfe', color: '#2563eb' }} aria-hidden="true">
+            <Shield size={16} />
+          </span>
+          <div>
+            <h3 className="nk-section__title">All Users ({users.length})</h3>
+            <span className="nk-muted" style={{ fontSize: '11.5px' }}>Manage roles, access, and active sessions</span>
           </div>
         </div>
         {loading ? (
@@ -482,7 +498,7 @@ export const UsersView: React.FC = () => {
                           </Badge>
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', justifyContent: 'flex-end' }}>
                             {isEditing ? (
                               <>
                                 <Button variant="secondary" onClick={() => void handleSaveEdit(u.id)} icon={<Check size={13} />}>
