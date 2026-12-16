@@ -172,6 +172,8 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Browser tests
+        env:
+          RATE_LIMIT_ENABLED: "false"
         run: npm run e2e
 
       - name: Keep the report of a failed run
