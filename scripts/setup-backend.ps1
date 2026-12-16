@@ -68,8 +68,13 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+$SecretsEnvFile = Join-Path $RootDir "secrets\.env"
+
 if (-not (Test-Path $EnvFile)) {
-    if (Test-Path $EnvExampleFile) {
+    if (Test-Path $SecretsEnvFile) {
+        Copy-Item -Path $SecretsEnvFile -Destination $EnvFile
+        Write-Host "[3/4] Initialized backend\.env from secrets\.env (values not printed)." -ForegroundColor Green
+    } elseif (Test-Path $EnvExampleFile) {
         Copy-Item -Path $EnvExampleFile -Destination $EnvFile
         Write-Host "[3/4] Created backend\.env from backend\.env.example. Review DB and serial/MQTT settings if needed." -ForegroundColor Green
     } else {

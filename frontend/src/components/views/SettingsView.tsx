@@ -9,6 +9,7 @@ import type { PortInfo } from '../../types/telemetry';
 import { TelemetrySourceCard } from '../settings/TelemetrySourceCard';
 import { VoltageFloodThresholdCard } from '../settings/VoltageFloodThresholdCard';
 import { DatabaseMaintenanceCard } from '../settings/DatabaseMaintenanceCard';
+import { AiProviderCard } from '../settings/AiProviderCard';
 import { CallListView } from './CallListView';
 
 interface SettingsViewProps {
@@ -276,6 +277,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           onSaveDb={handleSaveDbCredentials}
           onResetData={onResetData}
         />
+
+        {/* Card 6: AI Assistant Provider */}
+        <AiProviderCard />
       </div>
     </div>
   );

@@ -78,7 +78,10 @@ class Settings:
     MQTT_CLIENT_CERT: str = os.getenv("MQTT_CLIENT_CERT", "").strip()
     MQTT_CLIENT_KEY: str = os.getenv("MQTT_CLIENT_KEY", "").strip()
 
-    # Assistant chat log; the model itself is set by the BEDROCK_* values in app/aws/settings.py
+    # Assistant chat log; the model itself is set by AI_PROVIDER / BEDROCK_* / OLLAMA_*
+    AI_PROVIDER: str = os.getenv("AI_PROVIDER", "bedrock").strip().lower() or "bedrock"
+    OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "").strip().rstrip("/")
+    OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "").strip()
     SAVE_AI_MARKDOWN: bool = _get_bool("SAVE_AI_MARKDOWN", True)
     AI_MARKDOWN_DIR: Path = BACKEND_DIR / os.getenv("AI_MARKDOWN_DIR", "data/ai_logs")
 
