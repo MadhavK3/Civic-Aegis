@@ -292,24 +292,25 @@ export default function App() {
             setCollapsed={setSidebarCollapsed}
             offlinePoles={offlinePoles}
             unresolvedAlertsCount={unresolvedCount}
+            wsConnected={wsConnected}
+            databaseOk={databaseOk}
+            telemetryFlowing={uids.some((id) => !poleStateMap[id].isOffline)}
+            lastUpdated={latestAny?.timestamp ?? null}
+            onRefresh={() => {
+              refreshAlerts();
+              scanPorts();
+            }}
           />
 
           <main className="nk-main">
             <div className="nk-content">
               <Header
                 activeView={activeView}
-                wsConnected={wsConnected}
                 databaseOk={databaseOk}
                 openAlerts={unresolvedAlerts}
                 liveHazardCount={countLiveHazards(hazards)}
                 onNavigateAlerts={() => go('alerts')}
                 onOpenAi={() => setAiOpen((open) => !open)}
-                lastUpdated={latestAny?.timestamp ?? null}
-                telemetryFlowing={uids.some((id) => !poleStateMap[id].isOffline)}
-                onRefresh={() => {
-                  refreshAlerts();
-                  scanPorts();
-                }}
                 onNavigateSettings={() => go('settings')}
                 onNavigateAccount={() => go('account')}
               />

@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from typing import Optional
 
+from app.connection_manager import ws_manager
 from app.core.config import DEFAULT_MQTT_TOPIC
 
 
@@ -37,6 +38,14 @@ def create_mqtt_router(mqtt_mgr):
         mqtt_mgr.is_enabled = True
         persisted = mqtt_mgr.save_config()
         mqtt_mgr.trigger_reconnect()
+        await ws_manager.broadcast({
+            "type": "MQTT_CHANGED",
+            "host": mqtt_mgr.host,
+            "port": mqtt_mgr.port,
+            "topic": mqtt_mgr.topic,
+            "enabled": mqtt_mgr.is_enabled,
+            "connected": mqtt_mgr.is_connected,
+        })
         return {
             "status": "success",
             "message": f"MQTT target set to {host}:{config.port}",

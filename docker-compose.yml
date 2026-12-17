@@ -11,8 +11,8 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
-    mem_limit: 256m
-    memswap_limit: 512m
+    mem_limit: 192m
+    memswap_limit: 384m
     logging:
       driver: json-file
       options:
@@ -32,8 +32,8 @@ services:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
-    mem_limit: 192m
-    memswap_limit: 320m
+    mem_limit: 96m
+    memswap_limit: 192m
     logging:
       driver: json-file
       options:
@@ -66,8 +66,8 @@ services:
     volumes:
       - ./secrets/certs:/certs:ro
       - app_data:/srv/backend/data
-    mem_limit: 600m
-    memswap_limit: 1024m
+    mem_limit: 450m
+    memswap_limit: 900m
     logging:
       driver: json-file
       options:
@@ -84,11 +84,13 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+      - "443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
       - ./frontend/dist:/usr/share/nginx/html:ro
-    mem_limit: 64m
-    memswap_limit: 128m
+    mem_limit: 48m
+    memswap_limit: 96m
     logging:
       driver: json-file
       options:

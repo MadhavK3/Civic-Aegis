@@ -176,7 +176,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       )}
 
       <div className="nk-row-pair">
-        <AnalyticsOverviewCard />
+        <AnalyticsOverviewCard databaseOk={databaseOk} />
         <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} databaseOk={databaseOk} />
       </div>
 

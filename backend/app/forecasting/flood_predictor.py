@@ -7,6 +7,7 @@ staleness and domain bounds, and evaluates per-pole flood-escalation thresholds.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 import logging
@@ -151,6 +152,12 @@ class FloodCastService:
                 "pole_thresholds_cm": {str(k): v for k, v in sorted(self._site_thresholds_cm.items())},
             }
             self.thresholds_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            try:
+                loop = asyncio.get_running_loop()
+                from app.db.settings_repo import set_setting
+                loop.create_task(set_setting("flood_thresholds", payload))
+            except RuntimeError:
+                pass
         except Exception as exc:
             logger.warning(f"Could not persist site thresholds config: {exc}")
 
@@ -158,6 +165,25 @@ class FloodCastService:
         for cached in list(self._latest_forecast.values()):
             self._apply_site_threshold(cached)
         return self.get_site_thresholds()
+
+    async def restore_thresholds_from_db(self) -> None:
+        """Loads saved flood thresholds from PostgreSQL so all instances share the same limits."""
+        from app.db.settings_repo import get_setting
+        saved = await get_setting("flood_thresholds")
+        if not saved:
+            return
+        if "default_threshold_cm" in saved:
+            val = saved.get("default_threshold_cm")
+            self._default_threshold_cm = float(val) if val is not None else None
+        raw_poles = saved.get("pole_thresholds_cm")
+        if isinstance(raw_poles, dict):
+            for k, v in raw_poles.items():
+                try:
+                    self._site_thresholds_cm[int(k)] = float(v) if v is not None else None
+                except (TypeError, ValueError):
+                    continue
+        for cached in list(self._latest_forecast.values()):
+            self._apply_site_threshold(cached)
 
     def _domain_bounds(self) -> Dict[str, float]:
         bounds = self.metadata.get("valid_domain_bounds") or {}

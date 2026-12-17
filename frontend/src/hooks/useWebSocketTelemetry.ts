@@ -3,6 +3,7 @@ import type { TelemetryPacket, PortInfo, PoleId, WebSocketFloodForecast } from '
 import { trimPerPole } from '../utils/telemetrySeries';
 import { fromWire, fromWireList, isTelemetry } from '../utils/wire';
 import { fetchLayout, setLayout } from '../state/nodes';
+import { emitSettingsSync } from '../state/settingsSync';
 import { apiFetch, WS_URL } from '../api/client';
 import { subscribeSimTelemetry } from '../simulation/simEngine';
 import type { LatestByNode } from './useHazardDetection';
@@ -169,6 +170,24 @@ export function useWebSocketTelemetry(onWsMessage?: (data: AlertSocketEvent) => 
 
           if (packet.type === 'STREAM_CHANGED') {
             applyStream(packet.stream);
+            emitSettingsSync(packet);
+            return;
+          }
+
+          if (packet.type === 'PORTS_CHANGED') {
+            if (typeof packet.current_port === 'string') setSelectedPort(packet.current_port);
+            emitSettingsSync(packet);
+            return;
+          }
+
+          if (packet.type === 'MQTT_CHANGED') {
+            if (typeof packet.connected === 'boolean') setMqttConnected(packet.connected);
+            emitSettingsSync(packet);
+            return;
+          }
+
+          if (packet.type === 'THRESHOLDS_CHANGED' || packet.type === 'AI_SETTINGS_CHANGED') {
+            emitSettingsSync(packet);
             return;
           }
 

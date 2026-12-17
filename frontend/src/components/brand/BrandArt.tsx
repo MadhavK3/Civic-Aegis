@@ -1,4 +1,5 @@
 import React from 'react';
+import headerBannerUrl from '../../assets/header-banner.jpg';
 
 /** Shield emblem: house and towers above flood waves. */
 export const NirikshaShield: React.FC<{ size?: number }> = ({ size = 76 }) => (
@@ -47,73 +48,14 @@ export const BannerMark: React.FC<{ size?: number }> = ({ size = 72 }) => (
   </svg>
 );
 
-/** Decorative heritage skyline with a teal wave for the page banner. */
+/** Decorative heritage skyline banner spanning the top bar. */
 export const SkylineArt: React.FC = () => (
-  <svg className="nk-banner-art" viewBox="0 0 640 220" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="nk-sky" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#eaf1f9" stopOpacity="1" />
-        <stop offset="35%" stopColor="#dde9f6" stopOpacity="0.6" />
-        <stop offset="100%" stopColor="#cfe2f5" stopOpacity="0.9" />
-      </linearGradient>
-      <linearGradient id="nk-stone" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#c2d3e6" />
-        <stop offset="100%" stopColor="#9fb6cf" />
-      </linearGradient>
-      <linearGradient id="nk-fade" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#eaf1f9" />
-        <stop offset="100%" stopColor="#eaf1f9" stopOpacity="0" />
-      </linearGradient>
-      <linearGradient id="nk-wave" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#5eead4" stopOpacity="0" />
-        <stop offset="60%" stopColor="#2dd4bf" stopOpacity="0.55" />
-        <stop offset="100%" stopColor="#14b8a6" stopOpacity="0.85" />
-      </linearGradient>
-    </defs>
-    <rect width="640" height="220" fill="url(#nk-sky)" />
-    {/* trees */}
-    {[150, 182, 560, 600, 626].map((x, i) => (
-      <ellipse key={x} cx={x} cy={168 - (i % 2) * 6} rx="26" ry="20" fill="#a9c3b4" opacity="0.55" />
-    ))}
-    {/* palace body */}
-    <g fill="url(#nk-stone)" opacity="0.92">
-      <rect x="230" y="120" width="320" height="64" />
-      <rect x="200" y="135" width="34" height="49" />
-      <rect x="546" y="135" width="34" height="49" />
-      {/* central tower */}
-      <rect x="358" y="62" width="64" height="60" />
-      <rect x="370" y="36" width="40" height="28" />
-      <path d="M370 36 Q390 8 410 36 Z" />
-      <rect x="388" y="2" width="4" height="12" />
-      {/* side turrets */}
-      {[246, 304, 456, 514].map((x) => (
-        <g key={x}>
-          <rect x={x} y="96" width="22" height="26" />
-          <path d={`M${x} 96 Q${x + 11} 78 ${x + 22} 96 Z`} />
-          <rect x={x + 10} y="72" width="2" height="8" />
-        </g>
-      ))}
-      <rect x="206" y="118" width="22" height="18" />
-      <path d="M206 118 Q217 104 228 118 Z" />
-      <rect x="552" y="118" width="22" height="18" />
-      <path d="M552 118 Q563 104 574 118 Z" />
-    </g>
-    {/* arches and windows */}
-    <g fill="#7f9cbb" opacity="0.7">
-      {Array.from({ length: 12 }, (_, i) => 244 + i * 25).map((x) => (
-        <path key={x} d={`M${x} 184 V164 Q${x + 7} 154 ${x + 14} 164 V184 Z`} />
-      ))}
-      {Array.from({ length: 12 }, (_, i) => 246 + i * 25).map((x) => (
-        <rect key={x} x={x} y="132" width="9" height="14" rx="4" />
-      ))}
-      {[374, 386, 398].map((x) => (
-        <rect key={x} x={x} y="78" width="8" height="18" rx="4" />
-      ))}
-    </g>
-    <rect x="0" y="0" width="230" height="220" fill="url(#nk-fade)" />
-    <path d="M0 220 V196 C120 176 220 214 360 192 S560 150 640 160 V220 Z" fill="url(#nk-wave)" />
-    <path d="M120 220 C240 200 380 222 480 198 S600 176 640 186 V220 Z" fill="#0d9488" opacity="0.35" />
-  </svg>
+  <img
+    src={headerBannerUrl}
+    alt=""
+    aria-hidden="true"
+    className="nk-banner-art"
+  />
 );
 
 /** Small campus illustration for the team card in the sidebar. */

@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.connection_manager import ws_manager
 from app.db.forecasts_repo import get_recent_forecasts
 from app.forecasting.warning_skill import AUDIT_REPORT_PATH, warning_skill_summary
 from app.nodes import node_registry
@@ -44,6 +45,11 @@ def create_forecast_router(floodcast_service):
         """Sets the water-depth warning threshold of one pole, or of all poles."""
         try:
             updated = floodcast_service.set_site_threshold(req.pole_id, req.warning_threshold_cm)
+            await ws_manager.broadcast({
+                "type": "THRESHOLDS_CHANGED",
+                "pole_thresholds_cm": updated,
+                "default_threshold_cm": floodcast_service.get_default_threshold(),
+            })
             return {
                 "status": "success",
                 "requires_local_calibration": True,

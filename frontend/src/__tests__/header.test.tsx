@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Header } from '../components/layout/Header';
 import { setLayout } from '../state/nodes';
@@ -9,7 +9,7 @@ const bell = () => screen.getByRole('button', { name: /^Open logged alerts \(/ }
 describe('header', () => {
   beforeEach(() => setLayout(makeLayout()));
 
-  const base = { wsConnected: true };
+  const base = {};
 
   it('lists the actual open alerts under the bell, newest first', () => {
     const onNavigateAlerts = vi.fn();
@@ -41,9 +41,8 @@ describe('header', () => {
     expect(screen.queryByText('No open logged alerts')).toBeNull();
   });
 
-  it('never shows a live system or an empty alert list while the database is down', () => {
-    render(<Header {...base} databaseOk={false} telemetryFlowing openAlerts={[]} liveHazardCount={2} />);
-    expect(screen.getByRole('status').textContent).toBe('Database Offline');
+  it('never shows an empty alert list while the database is down', () => {
+    render(<Header {...base} databaseOk={false} openAlerts={[]} liveHazardCount={2} />);
     fireEvent.click(bell());
     expect(screen.getByText(/the alert log cannot be read/)).toBeTruthy();
     expect(screen.getByText('Live hazards: 2, see the dashboard')).toBeTruthy();
@@ -56,21 +55,9 @@ describe('header', () => {
     expect(screen.getByText('Sign-in is off')).toBeTruthy();
   });
 
-  it('reports the link state, runs the actions', async () => {
-    const onRefresh = vi.fn();
+  it('navigates to settings from the user menu', () => {
     const onNavigateSettings = vi.fn();
-    const view = render(<Header {...base} wsConnected={false} openAlerts={[]} />);
-    expect(screen.getByRole('status').textContent).toBe('Backend Offline');
-    view.rerender(<Header {...base} openAlerts={[]} />);
-    expect(screen.getByRole('status').textContent).toBe('Awaiting Telemetry');
-    view.rerender(
-      <Header {...base} openAlerts={[]} telemetryFlowing lastUpdated={1797176461} onRefresh={onRefresh} onNavigateSettings={onNavigateSettings} />
-    );
-    expect(screen.getByRole('status').textContent).toBe('Live System');
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Refresh data' }));
-    });
-    expect(onRefresh).toHaveBeenCalled();
+    render(<Header {...base} openAlerts={[]} onNavigateSettings={onNavigateSettings} />);
     fireEvent.click(screen.getByRole('button', { name: / menu$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(onNavigateSettings).toHaveBeenCalled();

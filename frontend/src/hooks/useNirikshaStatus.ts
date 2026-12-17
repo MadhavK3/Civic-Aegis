@@ -4,6 +4,7 @@ import type { PoleCondition } from '../theme/tokens';
 import { DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V } from '../constants/hazards';
 import { apiFetch } from '../api/client';
 import { useNodes } from '../state/nodes';
+import { subscribeSettingsSync } from '../state/settingsSync';
 
 
 export const RAPID_RISE_CM_PER_MIN = 0.5;
@@ -74,9 +75,23 @@ export function useSiteThresholds(refreshMs = 30000): Record<number, number | nu
     };
     load();
     const timer = window.setInterval(load, refreshMs);
+    const unsub = subscribeSettingsSync((event) => {
+      if (event.type !== 'THRESHOLDS_CHANGED') return;
+      if (event.pole_thresholds_cm) {
+        const next: Record<number, number | null> = {};
+        for (const [k, v] of Object.entries(event.pole_thresholds_cm)) {
+          next[Number(k)] = v ?? null;
+        }
+        setOwn(next);
+      }
+      if ('default_threshold_cm' in event) {
+        setForAll(event.default_threshold_cm ?? null);
+      }
+    });
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      unsub();
     };
   }, [refreshMs]);
   return useMemo(() => {

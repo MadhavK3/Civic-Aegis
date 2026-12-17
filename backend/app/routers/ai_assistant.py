@@ -13,8 +13,10 @@ from app.ai.ollama import chat_with_ollama, is_ollama_configured, ollama_engine_
 from app.ai.schemas import ChatRequest
 from app.ai.tools import AssistantToolbox
 from app.aws.settings import aws_settings
+from app.connection_manager import ws_manager
 from app.core.config import settings
 from app.core.runtime_settings import runtime_settings
+from app.db.settings_repo import get_setting, set_setting
 
 logger = logging.getLogger("routers.ai")
 
@@ -28,8 +30,8 @@ class AiSettingsUpdate(BaseModel):
     ollama_model: Optional[str] = None
 
 
-def _current_ai_config() -> Dict[str, str]:
-    saved = runtime_settings.load("ai")
+def _normalize_ai_config(saved: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    saved = saved or {}
     provider = str(saved.get("provider") or settings.AI_PROVIDER or "bedrock").strip().lower()
     if provider not in AI_PROVIDERS:
         provider = "bedrock"
@@ -40,6 +42,17 @@ def _current_ai_config() -> Dict[str, str]:
         "ollama_host": ollama_host,
         "ollama_model": ollama_model,
     }
+
+
+def _current_ai_config() -> Dict[str, str]:
+    return _normalize_ai_config(runtime_settings.load("ai"))
+
+
+async def _load_ai_config() -> Dict[str, str]:
+    db_saved = await get_setting("ai")
+    if db_saved:
+        return _normalize_ai_config(db_saved)
+    return _current_ai_config()
 
 
 def create_ai_assistant_router(toolbox: AssistantToolbox):
@@ -55,7 +68,7 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
         return ", ".join(parts)
 
     async def events(req: ChatRequest) -> AsyncIterator[Dict[str, Any]]:
-        cfg = _current_ai_config()
+        cfg = await _load_ai_config()
         provider = cfg["provider"]
         reply = ""
         engine = (
@@ -108,7 +121,7 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
     @router.get("/status")
     async def status():
         # Whether it is set up, not a live call: every call to the model is billed
-        cfg = _current_ai_config()
+        cfg = await _load_ai_config()
         provider = cfg["provider"]
         bedrock_ok = is_configured()
         ollama_ok = is_ollama_configured(cfg["ollama_host"], cfg["ollama_model"])
@@ -130,7 +143,7 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
 
     @router.get("/settings")
     async def get_ai_settings():
-        cfg = _current_ai_config()
+        cfg = await _load_ai_config()
         return {
             **cfg,
             "available": list(AI_PROVIDERS),
@@ -144,20 +157,24 @@ def create_ai_assistant_router(toolbox: AssistantToolbox):
         provider = req.provider.strip().lower()
         if provider not in AI_PROVIDERS:
             raise HTTPException(status_code=400, detail=f"Unsupported AI provider: {req.provider}")
-        current = _current_ai_config()
+        current = await _load_ai_config()
         next_cfg = {
             "provider": provider,
             "ollama_host": (req.ollama_host if req.ollama_host is not None else current["ollama_host"]).strip().rstrip("/"),
             "ollama_model": (req.ollama_model if req.ollama_model is not None else current["ollama_model"]).strip(),
         }
-        if not runtime_settings.save("ai", next_cfg):
+        saved_local = runtime_settings.save("ai", next_cfg)
+        saved_db = await set_setting("ai", next_cfg)
+        if not saved_local and not saved_db:
             raise HTTPException(status_code=500, detail="Could not persist AI settings")
-        return {
+        payload = {
             **next_cfg,
             "available": list(AI_PROVIDERS),
             "bedrock_model": aws_settings.bedrock_model_id,
             "bedrock_configured": is_configured(),
             "ollama_configured": is_ollama_configured(next_cfg["ollama_host"], next_cfg["ollama_model"]),
         }
+        await ws_manager.broadcast({"type": "AI_SETTINGS_CHANGED", **payload})
+        return payload
 
     return router

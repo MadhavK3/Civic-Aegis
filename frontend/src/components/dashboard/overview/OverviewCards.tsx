@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Info, ArrowRight, Waves, X, Clock, TrendingUp, BarChart3, HeartPulse, Cpu, Database, Radio, BellOff } from 'lucide-react';
+import { AlertTriangle, Info, ArrowRight, Waves, X, Clock, TrendingUp, BarChart3, HeartPulse, Cpu, Database, Radio, BellOff, Activity, Zap } from 'lucide-react';
 import { apiFetch } from '../../../api/client';
 import type { PersistentAlert } from '../../../types/telemetry';
-import { Card, SignalBars, EmptyState } from '../../ui/primitives';
+import { Card, SignalBars, EmptyState, SegmentedControl } from '../../ui/primitives';
 import { colors } from '../../../theme/tokens';
 import { nodeLabel, useNodes } from '../../../state/nodes';
 
@@ -125,35 +125,170 @@ interface Evaluation {
   source: string;
 }
 
+interface PoleStatSummary {
+  sample_count: number;
+  water_depth?: { max: number | null };
+  voltage?: { max: number | null };
+}
+
+interface TelemetryStatsResponse {
+  poles: Record<string, PoleStatSummary>;
+  sample_count: number;
+}
+
+interface AlertSummaryResponse {
+  total: number;
+  open: number;
+  database_connected?: boolean;
+}
+
+type AnalyticsMode = 'live' | 'benchmark';
+
 const pct = (v: number | null) => (v === null ? 'No data' : `${(v * 100).toFixed(v * 100 % 1 === 0 ? 0 : 1)}%`);
 
-export const AnalyticsOverviewCard: React.FC = () => {
+const maxOrNull = (values: Array<number | null | undefined>): number | null => {
+  let best: number | null = null;
+  for (const v of values) {
+    if (typeof v === 'number' && Number.isFinite(v) && (best === null || v > best)) {
+      best = v;
+    }
+  }
+  return best;
+};
+
+export const AnalyticsOverviewCard: React.FC<{ databaseOk?: boolean | null }> = ({ databaseOk = true }) => {
+  const [mode, setMode] = useState<AnalyticsMode>('live');
+  const [liveStats, setLiveStats] = useState<TelemetryStatsResponse | null>(null);
+  const [alertSummary, setAlertSummary] = useState<AlertSummaryResponse | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [evalError, setEvalError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (mode !== 'live') return;
+    let cancelled = false;
+
+    const loadLive = async () => {
+      const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
+      const sinceEpoch = Math.floor(sinceMs / 1000);
+      const sinceIso = new Date(sinceMs).toISOString();
+      try {
+        const [statsRes, alertsRes] = await Promise.all([
+          apiFetch(`/api/telemetry/stats?since_timestamp=${sinceEpoch}`),
+          apiFetch(`/api/alerts/summary?start=${encodeURIComponent(sinceIso)}`)
+        ]);
+        if (cancelled) return;
+        if (!statsRes.ok || !alertsRes.ok) {
+          setLiveError('Live analytics unavailable');
+          return;
+        }
+        const [statsJson, alertsJson]: [TelemetryStatsResponse, AlertSummaryResponse] = await Promise.all([
+          statsRes.json(),
+          alertsRes.json()
+        ]);
+        if (cancelled) return;
+        if (alertsJson.database_connected === false) {
+          setLiveStats(null);
+          setAlertSummary(null);
+          setLiveError('PostgreSQL is offline');
+          return;
+        }
+        if (typeof statsJson?.sample_count !== 'number' || !statsJson?.poles || typeof statsJson.poles !== 'object' || typeof alertsJson?.total !== 'number') {
+          setLiveStats(null);
+          setAlertSummary(null);
+          setLiveError('Live analytics unavailable');
+          return;
+        }
+        setLiveStats(statsJson);
+        setAlertSummary(alertsJson);
+        setLiveError(null);
+      } catch {
+        if (!cancelled) setLiveError('Backend unreachable');
+      }
+    };
+
+    void loadLive();
+    const timer = window.setInterval(() => {
+      void loadLive();
+    }, 15_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'benchmark' || evaluation !== null) return;
     let cancelled = false;
     (async () => {
       try {
         const res = await apiFetch(`/api/forecast/evaluation?threshold_cm=10`);
         const json = await res.json();
         if (cancelled) return;
-        if (res.ok) setEvaluation(json);
-        else setError(typeof json.detail === 'string' ? json.detail : 'Evaluation unavailable');
+        if (res.ok) {
+          setEvaluation(json);
+          setEvalError(null);
+        } else {
+          setEvalError(typeof json.detail === 'string' ? json.detail : 'Evaluation unavailable');
+        }
       } catch {
-        if (!cancelled) setError('Backend unreachable');
+        if (!cancelled) setEvalError('Backend unreachable');
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [mode, evaluation]);
 
-  const tiles = evaluation
+  const poleEntries = liveStats?.poles ? Object.values(liveStats.poles) : [];
+  const activeNodes = poleEntries.filter((p) => (p?.sample_count ?? 0) > 0).length;
+  const peakDepth = maxOrNull(poleEntries.map((p) => p?.water_depth?.max));
+  const peakVoltage = maxOrNull(poleEntries.map((p) => p?.voltage?.max));
+
+  const liveTiles =
+    liveStats && alertSummary
+      ? [
+          {
+            icon: Activity,
+            color: colors.blue,
+            label: 'Readings (24h)',
+            value: (liveStats.sample_count ?? 0).toLocaleString(),
+            sub: (liveStats.sample_count ?? 0) > 0 ? `${activeNodes} ${activeNodes === 1 ? 'node' : 'nodes'} reporting` : 'No readings yet',
+            valueColor: undefined
+          },
+          {
+            icon: Waves,
+            color: colors.blue,
+            label: 'Peak Water Depth',
+            value: peakDepth === null ? 'No data' : `${peakDepth.toFixed(1)} cm`,
+            sub: '24h maximum',
+            valueColor: undefined
+          },
+          {
+            icon: Zap,
+            color: peakVoltage !== null && peakVoltage > 5 ? colors.critical : colors.blue,
+            label: 'Peak Voltage',
+            value: peakVoltage === null ? 'No data' : `${peakVoltage.toFixed(2)} V`,
+            sub: peakVoltage !== null && peakVoltage > 5 ? 'Above 5 V limit' : '24h maximum',
+            valueColor: peakVoltage !== null && peakVoltage > 5 ? colors.critical : undefined
+          },
+          {
+            icon: AlertTriangle,
+            color: (alertSummary.open ?? 0) > 0 ? colors.critical : colors.normal,
+            label: 'Alerts (24h)',
+            value: String(alertSummary.total ?? 0),
+            sub: (alertSummary.open ?? 0) > 0 ? `${alertSummary.open} open` : (alertSummary.total ?? 0) > 0 ? 'All resolved' : 'None in 24h',
+            valueColor: (alertSummary.open ?? 0) > 0 ? colors.critical : undefined
+          }
+        ]
+      : [];
+
+  const benchmarkTiles = evaluation
     ? [
-        { icon: Waves, color: colors.blue, label: `Total Crossings (${evaluation.threshold_cm} cm)`, value: `${evaluation.crossings_warned} / ${evaluation.crossings_scored}`, sub: `(${pct(evaluation.detection_rate)} warned)` },
-        { icon: X, color: colors.critical, label: 'False Warnings', value: `${evaluation.false_warning_episodes} / ${evaluation.warning_episodes}`, sub: `(${pct(evaluation.false_warning_ratio)})` },
-        { icon: Clock, color: colors.blue, label: 'Median Lead Time', value: evaluation.median_lead_time_minutes === null ? 'No data' : `${Math.round(evaluation.median_lead_time_minutes)} min`, sub: 'warned crossings' },
+        { icon: Waves, color: colors.blue, label: `Total Crossings (${evaluation.threshold_cm} cm)`, value: `${evaluation.crossings_warned} / ${evaluation.crossings_scored}`, sub: `(${pct(evaluation.detection_rate)} warned)`, valueColor: undefined },
+        { icon: X, color: colors.critical, label: 'False Warnings', value: `${evaluation.false_warning_episodes} / ${evaluation.warning_episodes}`, sub: `(${pct(evaluation.false_warning_ratio)})`, valueColor: undefined },
+        { icon: Clock, color: colors.blue, label: 'Median Lead Time', value: evaluation.median_lead_time_minutes === null ? 'No data' : `${Math.round(evaluation.median_lead_time_minutes)} min`, sub: 'warned crossings', valueColor: undefined },
         {
           icon: TrendingUp,
           color: colors.normal,
@@ -165,14 +300,33 @@ export const AnalyticsOverviewCard: React.FC = () => {
       ]
     : [];
 
+  const tiles = mode === 'live' ? liveTiles : benchmarkTiles;
+  const isDbOffline = mode === 'live' && databaseOk === false;
+
   return (
     <Card
       title="Analytics Overview"
       icon={<BarChart3 size={20} />}
-      action={evaluation && <span style={{ fontSize: '11.5px', color: colors.textMuted }} title={evaluation.source}>FloodCast test replay</span>}
+      action={
+        <SegmentedControl
+          ariaLabel="Analytics mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'live', label: 'Live 24h' },
+            { value: 'benchmark', label: 'Model Audit' }
+          ]}
+        />
+      }
     >
-      {!evaluation ? (
-        <EmptyState title="Forecast evaluation unavailable" detail={error ?? 'Loading'} minHeight={120} />
+      {isDbOffline ? (
+        <EmptyState title="Live site analytics unavailable" detail="PostgreSQL is offline. Historical aggregates will appear when the database reconnects." minHeight={120} />
+      ) : tiles.length === 0 ? (
+        <EmptyState
+          title={mode === 'live' ? 'Live site analytics unavailable' : 'Forecast evaluation unavailable'}
+          detail={(mode === 'live' ? liveError : evalError) ?? 'Loading'}
+          minHeight={120}
+        />
       ) : (
         <div className="nk-analytics-grid" style={{ flex: 1, alignItems: 'center' }}>
           {tiles.map(({ icon: Icon, color, label, value, sub, valueColor }) => (

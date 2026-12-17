@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bot } from 'lucide-react';
 import { apiFetch, apiJson } from '../../api/client';
+import { subscribeSettingsSync } from '../../state/settingsSync';
 import { Button } from '../ui/primitives';
 
 interface AiSettingsResponse {
@@ -33,6 +34,15 @@ export const AiProviderCard: React.FC = () => {
         setBedrockConfigured(Boolean(data.bedrock_configured));
       })
       .catch(() => {});
+
+    return subscribeSettingsSync((event) => {
+      if (event.type !== 'AI_SETTINGS_CHANGED') return;
+      if (event.provider === 'bedrock' || event.provider === 'ollama') setProvider(event.provider);
+      if (typeof event.ollama_host === 'string') setOllamaHost(event.ollama_host);
+      if (typeof event.ollama_model === 'string') setOllamaModel(event.ollama_model);
+      if (typeof event.bedrock_model === 'string') setBedrockModel(event.bedrock_model);
+      if (typeof event.bedrock_configured === 'boolean') setBedrockConfigured(event.bedrock_configured);
+    });
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {

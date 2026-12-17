@@ -255,6 +255,8 @@ async def _after_database_connected(publish: bool = True):
     await ensure_forecasts_table()
     await stream_selector.load_from_db()
     await mqtt_mgr.restore_config_from_db()
+    await serial_mgr.restore_config_from_db()
+    await floodcast_service.restore_thresholds_from_db()
     await load_layout(node_registry)
     if publish:
         await publish_layout()
@@ -266,6 +268,7 @@ async def lifespan(app: FastAPI):
     global flush_task, serial_task, mqtt_task, db_task, retention_task, redis_pubsub_task, backend_started_at
     backend_started_at = time.time()
     mqtt_mgr.restore_config()
+    serial_mgr.restore_config()
     logger.info("Initializing PostgreSQL pool and tables...")
     if await init_db():
         await _after_database_connected(publish=False)

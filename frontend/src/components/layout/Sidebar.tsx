@@ -10,13 +10,15 @@ import {
   Map,
   Wrench,
   ChevronsLeft,
-  ChevronsRight
+  ChevronsRight,
+  RefreshCw
 } from 'lucide-react';
 import { Link } from 'react-router';
 import type { PoleId } from '../../types/telemetry';
 import { VIEW_PATH, type ActiveView } from '../../routes';
 import { CampusArt, NirikshaShield } from '../brand/BrandArt';
 import { OPERATOR } from '../../constants/operator';
+import { colors } from '../../theme/tokens';
 
 export type { ActiveView };
 
@@ -27,6 +29,11 @@ interface SidebarProps {
   offlinePoles: PoleId[];
   /** Open logged alerts, the same figure as the header bell */
   unresolvedAlertsCount?: number;
+  wsConnected?: boolean;
+  databaseOk?: boolean | null;
+  telemetryFlowing?: boolean;
+  lastUpdated?: number | null;
+  onRefresh?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: ActiveView; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> }> = [
@@ -51,17 +58,48 @@ const subscribeNarrow = (onChange: () => void) => {
 };
 const isNarrow = () => window.matchMedia?.(NARROW_QUERY).matches ?? false;
 
+const formatUpdated = (epochSeconds: number): string => {
+  const d = new Date(epochSeconds * 1000);
+  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  return `${date}, ${time}`;
+};
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   collapsed: userCollapsed,
   setCollapsed,
   offlinePoles,
-  unresolvedAlertsCount = 0
+  unresolvedAlertsCount = 0,
+  wsConnected = true,
+  databaseOk = null,
+  telemetryFlowing = false,
+  lastUpdated = null,
+  onRefresh
 }) => {
+  const [refreshing, setRefreshing] = React.useState<boolean>(false);
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow);
   const collapsed = userCollapsed || narrow;
   const alertCount = unresolvedAlertsCount;
   const offlineCount = offlinePoles.length;
+
+  const live = !wsConnected
+    ? { label: 'Backend Offline', dot: colors.critical, bg: 'rgba(225, 29, 72, 0.18)', fg: '#fecdd3', title: 'The dashboard cannot reach the backend.' }
+    : databaseOk === false
+      ? { label: 'Database Offline', dot: colors.critical, bg: 'rgba(225, 29, 72, 0.18)', fg: '#fecdd3', title: 'PostgreSQL is not connected: readings are not stored and the alert log cannot be read.' }
+      : telemetryFlowing
+        ? { label: 'Live System', dot: '#22c55e', bg: 'rgba(34, 197, 94, 0.18)', fg: '#bbf7d0', title: undefined }
+        : { label: 'Awaiting Telemetry', dot: colors.warning, bg: 'rgba(245, 158, 11, 0.18)', fg: '#fde68a', title: undefined };
+
+  const handleRefresh = async () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <aside className={`nk-sidebar${collapsed ? ' nk-sidebar--collapsed' : ''}`} aria-label="Primary navigation">
@@ -157,7 +195,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       {!collapsed && (OPERATOR.team || OPERATOR.institute) && (
-        <div style={{ padding: '16px 14px 14px' }}>
+        <div style={{ padding: '12px 14px 0' }}>
           <div
             style={{
               padding: '14px 16px',
@@ -175,6 +213,105 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
       )}
+
+      <div
+        style={{
+          padding: collapsed ? '12px 8px 16px' : '10px 14px 14px',
+          marginTop: '6px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: collapsed ? 'center' : 'stretch',
+          gap: '8px'
+        }}
+      >
+        {collapsed ? (
+          <span
+            role="status"
+            aria-label={live.label}
+            title={`${live.label} - Last Updated: ${lastUpdated ? formatUpdated(lastUpdated) : 'No telemetry received'}`}
+            style={{
+              width: '12px',
+              height: '12px',
+              borderRadius: '50%',
+              backgroundColor: live.dot,
+              boxShadow: `0 0 0 3px ${live.dot}33`
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              padding: '10px 12px',
+              borderRadius: '10px',
+              background: 'rgba(255, 255, 255, 0.05)',
+              border: '1px solid rgba(255, 255, 255, 0.09)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span
+                role="status"
+                title={live.title}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: live.fg,
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: '8px',
+                    height: '8px',
+                    borderRadius: '50%',
+                    backgroundColor: live.dot,
+                    boxShadow: `0 0 0 3px ${live.dot}33`,
+                    flexShrink: 0
+                  }}
+                />
+                {live.label}
+              </span>
+              {onRefresh && (
+                <button
+                  type="button"
+                  className="nk-icon-btn"
+                  onClick={handleRefresh}
+                  title="Refresh data"
+                  aria-label="Refresh data"
+                  style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '6px',
+                    color: 'rgba(226, 236, 248, 0.78)',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    flexShrink: 0
+                  }}
+                >
+                  <RefreshCw size={13} style={{ animation: refreshing ? 'nk-spin 0.8s linear infinite' : undefined }} />
+                </button>
+              )}
+            </div>
+            <div
+              style={{
+                fontSize: '11px',
+                lineHeight: 1.35,
+                color: 'rgba(203, 213, 225, 0.78)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+              title={`Last Updated: ${lastUpdated ? formatUpdated(lastUpdated) : 'No telemetry received'}`}
+            >
+              {lastUpdated ? `Updated ${formatUpdated(lastUpdated)}` : 'No telemetry received'}
+            </div>
+          </div>
+        )}
+      </div>
     </aside>
   );
 };

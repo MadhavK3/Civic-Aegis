@@ -11,7 +11,7 @@
 #>
 param(
     [string]$Region = "ap-south-1",
-    [string]$InstanceType = "t3.small",
+    [string]$InstanceType = "t3.micro",
     [string]$InstanceName = "civic-aegis-prod",
     [string]$SecretPrefix = "civic-aegis/prod",
     [string]$KeyName = "civic-aegis-ec2-key",

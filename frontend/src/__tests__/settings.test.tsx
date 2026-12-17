@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsView } from '../components/views/SettingsView';
 import { setLayout } from '../state/nodes';
+import { emitSettingsSync } from '../state/settingsSync';
 import { makeLayout, stubFetch } from './helpers';
 
 const routes = (stream = 'serial') => ({
@@ -149,5 +150,20 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save warning limits' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Threshold must be below the sensor range');
     expect(screen.queryByText('Warning limits saved.')).toBeNull();
+  });
+
+  it('updates configured settings when another user broadcasts a change', async () => {
+    stubFetch(routes('mqtt'));
+    view();
+    await screen.findByDisplayValue('broker.local');
+
+    emitSettingsSync({ type: 'MQTT_CHANGED', host: 'broker.shared', port: 1885, topic: 'shared/#' });
+    emitSettingsSync({ type: 'THRESHOLDS_CHANGED', default_threshold_cm: 24, pole_thresholds_cm: { '2': 16 } });
+
+    expect(await screen.findByDisplayValue('broker.shared')).toBeTruthy();
+    expect(screen.getByDisplayValue('1885')).toBeTruthy();
+    expect(screen.getByDisplayValue('shared/#')).toBeTruthy();
+    expect(screen.getByDisplayValue('24')).toBeTruthy();
+    expect(screen.getByDisplayValue('16')).toBeTruthy();
   });
 });

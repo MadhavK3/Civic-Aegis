@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, RefreshCw, Sparkles, Settings, LogOut, UserCog } from 'lucide-react';
+import { Bell, AlertTriangle, CheckCircle2, ChevronRight, ChevronDown, Sparkles, Settings, LogOut, UserCog } from 'lucide-react';
 import type { PersistentAlert } from '../../types/telemetry';
 import { nodeLabel, useNodes } from '../../state/nodes';
 import type { ActiveView } from '../../routes';
@@ -11,18 +11,12 @@ import { BannerMark, SkylineArt } from '../brand/BrandArt';
 
 export interface HeaderProps {
   activeView?: ActiveView;
-  wsConnected: boolean;
   /** PostgreSQL status from the backend; false means nothing is being stored */
   databaseOk?: boolean | null;
   /** Logged alerts that are not resolved yet. The bell, KPI and sidebar all count these. */
   openAlerts: PersistentAlert[];
   /** Live hazards from the latest readings, counted the same way as the dashboard banner */
   liveHazardCount?: number;
-  /** Epoch seconds of the newest telemetry packet, if any arrived */
-  lastUpdated?: number | null;
-  /** True while at least one pole is reporting */
-  telemetryFlowing?: boolean;
-  onRefresh?: () => void;
   onNavigateAlerts?: () => void;
   onNavigateSettings?: () => void;
   onNavigateAccount?: () => void;
@@ -42,22 +36,11 @@ const VIEW_TITLE: Record<ActiveView, string> = {
   account: 'Account'
 };
 
-const formatUpdated = (epochSeconds: number): string => {
-  const d = new Date(epochSeconds * 1000);
-  const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-  return `${date}, ${time}`;
-};
-
 export const Header: React.FC<HeaderProps> = ({
   activeView = 'dashboard',
-  wsConnected,
   databaseOk = null,
   openAlerts,
   liveHazardCount = 0,
-  lastUpdated = null,
-  telemetryFlowing = false,
-  onRefresh,
   onNavigateAlerts,
   onNavigateSettings,
   onNavigateAccount,
@@ -67,7 +50,6 @@ export const Header: React.FC<HeaderProps> = ({
   const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
   const { mode, user } = useSession();
   const name = operatorName();
-  const [refreshing, setRefreshing] = useState<boolean>(false);
   const alertsRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
@@ -93,24 +75,6 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, []);
 
-  const live = !wsConnected
-    ? { label: 'Backend Offline', dot: colors.critical, bg: '#ffe8ec', fg: '#9f1239', title: 'The dashboard cannot reach the backend.' }
-    : databaseOk === false
-      ? { label: 'Database Offline', dot: colors.critical, bg: '#ffe8ec', fg: '#9f1239', title: 'PostgreSQL is not connected: readings are not stored and the alert log cannot be read.' }
-      : telemetryFlowing
-        ? { label: 'Live System', dot: '#22c55e', bg: '#dcfce7', fg: '#166534', title: undefined }
-        : { label: 'Awaiting Telemetry', dot: colors.warning, bg: '#fff5e0', fg: '#92400e', title: undefined };
-
-  const handleRefresh = async () => {
-    if (!onRefresh) return;
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   return (
     <header className="nk-topbar">
       <SkylineArt />
@@ -120,26 +84,6 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="nk-topbar__actions" style={{ position: 'relative', zIndex: 1 }}>
-          <span
-            role="status"
-            title={live.title}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '6px 12px', borderRadius: '6px', backgroundColor: live.bg, color: live.fg, fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap' }}
-          >
-            <span aria-hidden="true" style={{ width: '11px', height: '11px', borderRadius: '50%', backgroundColor: live.dot, boxShadow: `0 0 0 3px ${live.dot}33` }} />
-            {live.label}
-          </span>
-          <span className="nk-topbar-meta" style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', fontSize: '14px', color: colors.text, whiteSpace: 'nowrap' }}>
-            <span>
-              <strong style={{ fontWeight: 600 }}>Last Updated:</strong>{' '}
-              {lastUpdated ? formatUpdated(lastUpdated) : 'No telemetry received'}
-            </span>
-            {onRefresh && (
-              <button type="button" className="nk-icon-btn" onClick={handleRefresh} title="Refresh data" aria-label="Refresh data" style={{ color: colors.textMuted }}>
-                <RefreshCw size={17} style={{ animation: refreshing ? 'nk-spin 0.8s linear infinite' : undefined }} />
-              </button>
-            )}
-          </span>
-
           {onOpenAi && (
             <button
               type="button"

@@ -69,12 +69,15 @@ Pole *poleById(int id) {
 }
 
 long jsonNum(const String &m, const char *key, long fallback) {
-  String k = String("\"") + key + "\":";
+  char k[32];
+  snprintf(k, sizeof k, "\"%s\":", key);
   int i = m.indexOf(k);
-  return i < 0 ? fallback : m.substring(i + k.length()).toInt();
+  return i < 0 ? fallback : strtol(m.c_str() + i + strlen(k), nullptr, 10);
 }
 bool jsonTrue(const String &m, const char *key) {
-  return m.indexOf(String("\"") + key + "\":true") >= 0;
+  char k[36];
+  snprintf(k, sizeof k, "\"%s\":true", key);
+  return m.indexOf(k) >= 0;
 }
 
 // ============================ EVENT LOG ============================
@@ -121,8 +124,9 @@ void receivedCallback(uint32_t from, String &msg) {
   Serial.print("MESH_JSON:");
   Serial.println(msg);
   if (mqttClient.connected()) {
-    String topic = String(AWS_IOT_TOPIC_PREFIX) + "/" + String(id) + "/telemetry";
-    mqttClient.publish(topic.c_str(), msg.c_str());
+    char topic[64];
+    snprintf(topic, sizeof topic, "%s/%d/telemetry", AWS_IOT_TOPIC_PREFIX, id);
+    mqttClient.publish(topic, msg.c_str());
   }
   ledFlickerUntil = millis() + 60;
 }
@@ -149,22 +153,31 @@ void checkOffline() {
 
 String statusJson(bool withData) {          // caller holds the lock
   uint32_t now = millis();
-  String s = "{\"type\":\"status\",\"gateway_id\":" + String(mesh.getNodeId()) +
-             ",\"uptime_s\":" + String(now / 1000) +
-             ",\"mesh_nodes\":" + String((unsigned)mesh.getNodeList().size()) +
-             ",\"all_online\":" + (allOnline ? "true" : "false") + ",\"poles\":[";
+  char buf[280];
+  String s;
+  s.reserve(withData ? 2048 : 512);
+  snprintf(buf, sizeof buf,
+           "{\"type\":\"status\",\"gateway_id\":%u,\"uptime_s\":%lu,\"mesh_nodes\":%u,\"all_online\":%s,\"poles\":[",
+           mesh.getNodeId(), (unsigned long)(now / 1000),
+           (unsigned)mesh.getNodeList().size(), allOnline ? "true" : "false");
+  s += buf;
   bool first = true;
   for (int i = 0; i < MAX_POLES; i++) {
     Pole &p = poles[i];
     if (p.id == 0) continue;
-    if (!first) s += ",";
-    first = false;
     float age = p.everSeen ? (now - p.lastSeen) / 1000.0f : -1;
-    s += "{\"pole_id\":" + String(p.id) + ",\"online\":" + (p.online ? "true" : "false") +
-         ",\"node_id\":" + String(p.nodeId) + ",\"last_seen_s\":" + String(age, 1) +
-         ",\"packets\":" + String(p.packets) + ",\"lost\":" + String(p.lost) +
-         ",\"alert\":" + (p.alert ? "true" : "false") + ",\"battery_pct\":" + String(p.battPct);
-    if (withData) s += ",\"data\":" + (p.last.length() ? p.last : String("null"));
+    snprintf(buf, sizeof buf,
+             "%s{\"pole_id\":%d,\"online\":%s,\"node_id\":%u,\"last_seen_s\":%.1f,"
+             "\"packets\":%lu,\"lost\":%lu,\"alert\":%s,\"battery_pct\":%d",
+             first ? "" : ",", p.id, p.online ? "true" : "false", p.nodeId, age,
+             (unsigned long)p.packets, (unsigned long)p.lost,
+             p.alert ? "true" : "false", p.battPct);
+    first = false;
+    s += buf;
+    if (withData) {
+      s += ",\"data\":";
+      s += p.last.length() ? p.last : "null";
+    }
     s += "}";
   }
   s += "]";
@@ -213,12 +226,16 @@ void queueCommand(int target, const String &cmd) {
 
 void sendPendingCommand() {                 // runs in loop (mesh task)
   if (!cmdPending) return;
+  char out[96];
   xSemaphoreTake(lock, portMAX_DELAY);
-  String out = "{\"type\":\"cmd\",\"target\":" + String(cmdTarget) + ",\"cmd\":\"" + cmdName + "\"}";
+  snprintf(out, sizeof out, "{\"type\":\"cmd\",\"target\":%d,\"cmd\":\"%s\"}",
+           cmdTarget, cmdName.c_str());
   cmdPending = false;
   xSemaphoreGive(lock);
-  mesh.sendBroadcast(out);
-  Serial.println("MESH_LOG:sent " + out);
+  String outStr(out);
+  mesh.sendBroadcast(outStr);
+  Serial.print("MESH_LOG:sent ");
+  Serial.println(outStr);
 }
 
 String serialLine;
@@ -278,8 +295,9 @@ void connectAwsIot() {
   mqttClient.setServer(AWS_IOT_ENDPOINT, AWS_IOT_PORT);
   mqttClient.setCallback(mqttCallback);
   if (mqttClient.connect(AWS_IOT_CLIENT_ID)) {
-    String subTopic = String(AWS_IOT_TOPIC_PREFIX) + "/+/cmd";
-    mqttClient.subscribe(subTopic.c_str());
+    char subTopic[48];
+    snprintf(subTopic, sizeof subTopic, "%s/+/cmd", AWS_IOT_TOPIC_PREFIX);
+    mqttClient.subscribe(subTopic);
     Serial.println("MESH_LOG:AWS IoT Core connected");
   } else {
     Serial.printf("MESH_LOG:AWS IoT Core connect failed rc=%d\n", mqttClient.state());
@@ -314,7 +332,9 @@ void setup() {
   mesh.onDroppedConnection(&droppedConnectionCallback);
 
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *r) {
-    r->send_P(200, "text/html", PAGE);
+    AsyncWebServerResponse *res = r->beginResponse(200, "text/html", PAGE_GZ, PAGE_GZ_LEN);
+    res->addHeader("Content-Encoding", "gzip");
+    r->send(res);
   });
   server.on("/api/state", HTTP_GET, [](AsyncWebServerRequest *r) {
     xSemaphoreTake(lock, portMAX_DELAY);

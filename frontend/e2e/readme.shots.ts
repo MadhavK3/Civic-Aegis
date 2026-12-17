@@ -105,7 +105,6 @@ test('README screenshots', async ({ page, context }) => {
   await scenario(page, 'electrocution');
   const alarm = page.getByRole('alertdialog');
   await expect(alarm).toBeVisible();
-  await shoot(page, 'voltage-emergency');
   await page.keyboard.press('Escape');
   await expect(alarm).toBeHidden();
   await page.goto('/alerts');

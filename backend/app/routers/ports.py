@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import AliasChoices, BaseModel, Field
 from typing import Optional
 
+from app.connection_manager import ws_manager
+
 # Rates the ESP32 gateways and common USB-UART bridges run at
 SUPPORTED_BAUD_RATES = (9600, 19200, 38400, 57600, 74880, 115200, 230400, 460800, 921600)
 
@@ -35,11 +37,18 @@ def create_ports_router(serial_mgr):
                        f"{', '.join(str(b) for b in SUPPORTED_BAUD_RATES)}.",
             )
         serial_mgr.set_port(port=config.port, baudrate=config.baud_rate)
+        persisted = serial_mgr.save_config()
+        await ws_manager.broadcast({
+            "type": "PORTS_CHANGED",
+            "current_port": serial_mgr.port,
+            "baudrate": serial_mgr.baudrate,
+        })
         return {
             "status": "success",
             "configured_port": config.port,
             "baud_rate": config.baud_rate,
             "baudrate": config.baud_rate,
+            "persisted": persisted,
         }
 
     return router

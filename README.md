@@ -25,8 +25,8 @@
 | Dashboard | Live map |
 | :---: | :---: |
 | ![Dashboard with six mesh nodes, live water levels and the sensor map](docs/screenshots/dashboard.webp) | ![Live map with 6-node mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
-| **Voltage emergency (critical SOS)** | **Alerts** |
-| ![Critical SOS dialog with the voltage, tilt and water readings of the pole](docs/screenshots/voltage-emergency.webp) | ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) |
+| **Alerts** | |
+| ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) | |
 | **3D pole inspection** | **Sensor box opened** |
 | ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.webp) | ![The NIRIKSHA box with its cover off: the zero PCB with the ESP32 and sensors](docs/screenshots/inspection-3d-open.webp) |
 | **Fleet nodes** | **Node comparison** |

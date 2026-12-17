@@ -5,6 +5,7 @@ from typing import Callable, Optional, List, Dict, Any
 import serial
 import serial.tools.list_ports
 from app.core.config import settings
+from app.core.runtime_settings import runtime_settings
 from app.protocols.normalizer import normalize_mesh_packet
 
 logger = logging.getLogger("protocols.serial")
@@ -69,6 +70,46 @@ class SerialManager:
         self.last_error = ""
         self._close_serial()
         logger.info(f"Serial port updated: port={port}, baud={baudrate}")
+
+    def save_config(self) -> bool:
+        """Persists serial port and baud rate for all users and restarts."""
+        payload = {"port": self.port, "baudrate": self.baudrate}
+        try:
+            loop = asyncio.get_running_loop()
+            from app.db.settings_repo import set_setting
+            loop.create_task(set_setting("serial", payload))
+        except RuntimeError:
+            pass
+        return runtime_settings.save("serial", payload)
+
+    def _apply_saved_config(self, saved: Dict[str, Any]):
+        if not saved:
+            return
+        changed = False
+        port = saved.get("port")
+        if isinstance(port, str) and port.strip():
+            clean_port = port.strip()
+            if clean_port != self.port:
+                self.port = clean_port
+                self._explicit_port = True
+                changed = True
+        baud = saved.get("baudrate")
+        if isinstance(baud, int) and baud > 0 and baud != self.baudrate:
+            self.baudrate = baud
+            changed = True
+        if changed:
+            self._close_serial()
+
+    def restore_config(self):
+        """Restores serial settings saved on disk."""
+        self._apply_saved_config(runtime_settings.load("serial"))
+
+    async def restore_config_from_db(self):
+        """Loads saved serial settings from PostgreSQL."""
+        from app.db.settings_repo import get_setting
+        saved = await get_setting("serial")
+        if saved:
+            self._apply_saved_config(saved)
 
     def _open_serial_sync(self) -> serial.Serial:
         ser = serial.Serial(port=self.port, baudrate=self.baudrate, timeout=1.0)

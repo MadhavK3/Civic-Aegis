@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch, apiJson } from '../../api/client';
 import { DEFAULT_BAUD } from '../../hooks/useWebSocketTelemetry';
 import { useNodes } from '../../state/nodes';
+import { subscribeSettingsSync } from '../../state/settingsSync';
 import { CheckCircle2, Network, TriangleAlert } from 'lucide-react';
 import { Button, Callout } from '../ui/primitives';
 import { parseThreshold } from '../../utils/reporting';
@@ -140,6 +141,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setSiteThresholds(Object.fromEntries(Object.entries(map).filter(([, v]) => v != null).map(([k, v]) => [Number(k), String(v)])));
       })
       .catch(() => {});
+
+    return subscribeSettingsSync((event) => {
+      if (event.type === 'STREAM_CHANGED' && (event.stream === 'serial' || event.stream === 'mqtt')) {
+        setActiveInputMode(event.stream);
+      } else if (event.type === 'PORTS_CHANGED' && typeof event.baudrate === 'number') {
+        setBaudRate(String(event.baudrate));
+      } else if (event.type === 'MQTT_CHANGED') {
+        if (typeof event.host === 'string') setMqttHost(event.host);
+        if (typeof event.port === 'number') setMqttPort(event.port);
+        if (typeof event.topic === 'string') setMqttTopic(event.topic);
+      } else if (event.type === 'THRESHOLDS_CHANGED') {
+        if ('default_threshold_cm' in event) {
+          setAllThreshold(event.default_threshold_cm != null ? String(event.default_threshold_cm) : '');
+        }
+        if (event.pole_thresholds_cm) {
+          setSiteThresholds(
+            Object.fromEntries(
+              Object.entries(event.pole_thresholds_cm)
+                .filter(([, v]) => v != null)
+                .map(([k, v]) => [Number(k), String(v)])
+            )
+          );
+        }
+      }
+    });
   }, []);
 
   const handleSaveDbCredentials = async (e: React.FormEvent) => {
