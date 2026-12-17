@@ -13,7 +13,7 @@ def _value(reading: Dict[str, Any], key: str, unit: str, digits: int = 1) -> str
 def _tilt_text(reading: Dict[str, Any]) -> str:
     switch = reading.get("is_upright")
     switch_text = "Not Connected" if switch is None else ("Upright" if switch else "Tilted")
-    return f"tilt switch {switch_text}, angle {_value(reading, 'tilt_angle', 'deg')}"
+    return f"tilt switch {switch_text}"
 
 
 def build_offline_ai_response(
@@ -38,9 +38,9 @@ def build_offline_ai_response(
     unusual = [n for n, d in live if d.get("is_ml_anomaly")]
     silent = [n for n, d in readings if not d]
 
-    if any(k in q for k in ("volt", "electric", "shock", "current", "power")):
+    if any(k in q for k in ("volt", "electric", "shock", "power")):
         lines = ["### Electrical readings"]
-        lines += [f"- Node {n.number}: voltage {_value(d, 'voltage', 'V')}, current {_value(d, 'current_a', 'A', 2)}"
+        lines += [f"- Node {n.number}: voltage {_value(d, 'voltage', 'V')}"
                   for n, d in live]
         if voltage:
             lines.append(f"\n**Critical:** voltage above {VOLTAGE_ALARM_V:.0f} V on node {numbers(voltage)}. "

@@ -25,7 +25,6 @@ import {
   numOrZero,
   riseRateSeverity,
   SEVERITY_COLORS,
-  spikesSeverity,
   structureSeverity,
   voltageSeverity,
   waterDepthSeverity,
@@ -249,7 +248,7 @@ export const NodeTelemetryGrid: React.FC<NodeTelemetryGridProps> = ({
       value: String(Math.round(spikes)),
       hint: 'Edge Hampel filter count',
       icon: <Filter size={18} color="#6366f1" />,
-      severity: sev(spikesSeverity(spikes))
+      severity: online ? 'normal' : 'offline'
     },
     {
       key: 'battery_pct',

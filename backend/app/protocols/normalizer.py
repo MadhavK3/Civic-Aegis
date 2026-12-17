@@ -37,6 +37,10 @@ def normalize_mesh_packet(data: Dict[str, Any], source: str, seq: int = 1) -> Di
         "all_online": data.get("all_online"),
         "poles_summary": data.get("poles"),
         "sensor_ok": data.get("sensor_ok"),
+        "alert": data.get("alert"),
+        "alert_code": data.get("alert_code"),
+        "alert_text": data.get("alert_text"),
+        "muted": data.get("muted"),
         "source": source,
     }
     return packet

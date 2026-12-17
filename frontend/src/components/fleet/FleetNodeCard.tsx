@@ -29,7 +29,6 @@ import {
   formatUptime,
   numOrZero,
   riseRateSeverity,
-  spikesSeverity,
   structureSeverity,
   voltageSeverity,
   waterDepthSeverity,
@@ -146,7 +145,7 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
         ...(fitted('tilt_switch')
           ? [{ key: 'structure', label: 'Pole structure', icon: <ShieldCheck size={17} color="#14b8a6" />, text: upright === false ? 'Tilted' : upright === true ? 'Upright' : '0', severity: sev(structureSeverity(upright)) }]
           : []),
-        { key: 'spikes', label: 'Spikes rejected', icon: <Filter size={17} color="#6366f1" />, text: `${Math.round(spikes)}`, severity: sev(spikesSeverity(spikes)) },
+        { key: 'spikes', label: 'Spikes rejected', icon: <Filter size={17} color="#6366f1" />, text: `${Math.round(spikes)}`, severity: online ? 'normal' : 'offline' },
         ...(fitted('battery') || typeof packet?.battery_pct === 'number' || typeof packet?.battery_v === 'number'
           ? [
               { key: 'battery_pct', label: 'Battery percent', icon: <BatteryCharging size={17} color="#16a34a" />, text: `${Math.round(battPct)}%`, severity: sev(batteryPctSeverity(battPct)) },

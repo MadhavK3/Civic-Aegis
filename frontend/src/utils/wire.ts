@@ -27,6 +27,12 @@ export interface WireTelemetry {
   analysis: { anomaly_score: number | null; is_anomaly: boolean; electrocution_risk_index?: number | null };
   forecast?: WebSocketFloodForecast;
   gateway?: WireGatewayHealth;
+  device_alert?: {
+    active?: boolean | null;
+    code?: number | null;
+    text?: string | null;
+    muted?: boolean | null;
+  };
 }
 
 export const isTelemetry = (message: unknown): message is WireTelemetry =>
@@ -69,6 +75,10 @@ export function fromWire(doc: WireTelemetry): TelemetryPacket {
     uptime_s: doc.gateway?.uptime_s ?? null,
     mesh_nodes: doc.gateway?.mesh_nodes ?? null,
     all_online: doc.gateway?.all_online ?? null,
+    alert: doc.device_alert?.active ?? null,
+    alert_code: doc.device_alert?.code ?? null,
+    alert_text: doc.device_alert?.text ?? null,
+    muted: doc.device_alert?.muted ?? null,
     is_gateway_heartbeat: doc.gateway?.is_heartbeat ?? false,
     anomaly_score: doc.analysis.anomaly_score,
     is_ml_anomaly: doc.analysis.is_anomaly,

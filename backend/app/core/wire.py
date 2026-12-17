@@ -92,6 +92,13 @@ def to_wire(packet: Dict[str, Any], registry: NodeRegistry = node_registry) -> D
     }
     if packet.get("flood_forecast"):
         document["forecast"] = packet["flood_forecast"]
+    if any(packet.get(k) is not None for k in ("alert", "alert_code", "alert_text", "muted")):
+        document["device_alert"] = {
+            "active": packet.get("alert"),
+            "code": packet.get("alert_code"),
+            "text": packet.get("alert_text"),
+            "muted": packet.get("muted"),
+        }
     if packet.get("packet_type") == "status" or packet.get("uptime_s") is not None or packet.get("mesh_nodes") is not None:
         document["gateway"] = {
             "is_heartbeat": packet.get("packet_type") == "status",

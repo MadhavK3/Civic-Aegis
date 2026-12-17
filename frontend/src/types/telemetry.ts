@@ -27,6 +27,10 @@ export interface TelemetryPacket {
   uptime_s?: number | null;
   mesh_nodes?: number | null;
   all_online?: boolean | null;
+  alert?: boolean | null;
+  alert_code?: number | null;
+  alert_text?: string | null;
+  muted?: boolean | null;
   is_gateway_heartbeat?: boolean;
   electrocution_risk_index?: number;
   anomaly_score?: number | null;
