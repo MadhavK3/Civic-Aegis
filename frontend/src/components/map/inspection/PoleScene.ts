@@ -587,7 +587,7 @@ export class PoleScene {
     if (sonar) this.anchors.set('ultrasonic', this.worldOf(boxAt(sonar)));
     this.anchors.set('esp32', this.worldOf(new THREE.Vector3(0, ENCLOSURE_Y + BOX.TOP, z)));
 
-    if (inside.some((m) => m.kind === 'voltage' || m.kind === 'meter')) this.buildProbe(z);
+    if (inside.some((m) => m.kind === 'voltage')) this.buildProbe(z);
 
     this.closedTags = new THREE.Group();
     this.openTags = new THREE.Group();

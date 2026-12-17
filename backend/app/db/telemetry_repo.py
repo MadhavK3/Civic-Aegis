@@ -7,9 +7,9 @@ logger = logging.getLogger("db.telemetry_repo")
 
 _TELEMETRY_COLUMNS = """
     seq, timestamp, pole_id, mesh_node_id,
-    water_depth, is_upright, voltage, current_a, power, energy, frequency, pf,
-    accel_x, accel_y, accel_z, gyro_x, gyro_y, gyro_z,
-    pitch, roll, tilt_angle,
+    water_depth, distance, rise_rate, us_quality,
+    is_upright, voltage, spikes_rejected, battery_v, battery_pct,
+    uptime_s, mesh_nodes,
     anomaly_score, is_ml_anomaly, status, source, created_at
 """
 
@@ -77,10 +77,13 @@ SORTABLE_COLUMNS = {
     "sequence": "t.seq",
     "seq": "t.seq",
     "voltage": "t.voltage",
-    "current_a": "t.current_a",
-    "power": "t.power",
     "water_depth": "t.water_depth",
-    "tilt_angle": "t.tilt_angle",
+    "distance": "t.distance",
+    "rise_rate": "t.rise_rate",
+    "us_quality": "t.us_quality",
+    "spikes_rejected": "t.spikes_rejected",
+    "battery_pct": "t.battery_pct",
+    "battery_v": "t.battery_v",
     "anomaly_score": "t.anomaly_score",
     "status": "t.status",
     "source": "t.source",
@@ -242,9 +245,8 @@ async def get_telemetry_stats(
                     pole_id, COUNT(*) as sample_count,
                     MIN(water_depth) as min_depth, MAX(water_depth) as max_depth, AVG(water_depth) as avg_depth,
                     MIN(voltage) as min_voltage, MAX(voltage) as max_voltage, AVG(voltage) as avg_voltage,
-                    MIN(current_a) as min_current, MAX(current_a) as max_current, AVG(current_a) as avg_current,
-                    MIN(power) as min_power, MAX(power) as max_power, AVG(power) as avg_power,
-                    MIN(tilt_angle) as min_tilt, MAX(tilt_angle) as max_tilt, AVG(tilt_angle) as avg_tilt,
+                    MIN(battery_pct) as min_battery_pct, MAX(battery_pct) as max_battery_pct, AVG(battery_pct) as avg_battery_pct,
+                    MIN(us_quality) as min_us_quality, MAX(us_quality) as max_us_quality, AVG(us_quality) as avg_us_quality,
                     MAX(anomaly_score) as max_anomaly_score,
                     SUM(CASE WHEN is_upright = false THEN 1 ELSE 0 END) as tilt_incident_count,
                     SUM(CASE WHEN is_ml_anomaly = true THEN 1 ELSE 0 END) as ml_anomaly_count
@@ -263,11 +265,26 @@ async def get_telemetry_stats(
                     "tilt_incidents": r["tilt_incident_count"],
                     "ml_anomalies": r["ml_anomaly_count"],
                     "max_anomaly_score": r["max_anomaly_score"],
-                    "water_depth": {"min": r["min_depth"], "max": r["max_depth"], "avg": round(r["avg_depth"], 2) if r["avg_depth"] is not None else None},
-                    "voltage": {"min": r["min_voltage"], "max": r["max_voltage"], "avg": round(r["avg_voltage"], 2) if r["avg_voltage"] is not None else None},
-                    "current_a": {"min": r["min_current"], "max": r["max_current"], "avg": round(r["avg_current"], 2) if r["avg_current"] is not None else None},
-                    "power": {"min": r["min_power"], "max": r["max_power"], "avg": round(r["avg_power"], 2) if r["avg_power"] is not None else None},
-                    "tilt_angle": {"min": r["min_tilt"], "max": r["max_tilt"], "avg": round(r["avg_tilt"], 2) if r["avg_tilt"] is not None else None},
+                    "water_depth": {
+                        "min": r["min_depth"],
+                        "max": r["max_depth"],
+                        "avg": round(r["avg_depth"], 2) if r["avg_depth"] is not None else None,
+                    },
+                    "voltage": {
+                        "min": r["min_voltage"],
+                        "max": r["max_voltage"],
+                        "avg": round(r["avg_voltage"], 2) if r["avg_voltage"] is not None else None,
+                    },
+                    "battery_pct": {
+                        "min": r["min_battery_pct"],
+                        "max": r["max_battery_pct"],
+                        "avg": round(r["avg_battery_pct"], 1) if r["avg_battery_pct"] is not None else None,
+                    },
+                    "us_quality": {
+                        "min": r["min_us_quality"],
+                        "max": r["max_us_quality"],
+                        "avg": round(r["avg_us_quality"], 1) if r["avg_us_quality"] is not None else None,
+                    },
                 }
             return {"poles": poles, "sample_count": total_samples}
     except Exception as e:
@@ -299,9 +316,8 @@ async def get_telemetry_series(
     averaged = ", ".join(
         f"AVG({c}) AS {c}"
         for c in (
-            "water_depth", "voltage", "current_a", "power", "energy", "frequency", "pf",
-            "accel_x", "accel_y", "accel_z", "gyro_x", "gyro_y", "gyro_z",
-            "pitch", "roll", "tilt_angle", "anomaly_score",
+            "water_depth", "distance", "rise_rate", "us_quality",
+            "voltage", "spikes_rejected", "battery_v", "battery_pct", "anomaly_score",
         )
     )
     query = f"""

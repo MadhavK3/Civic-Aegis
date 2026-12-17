@@ -47,11 +47,11 @@ describe('telemetry history', () => {
     expect(sequences()).toEqual(['#1', '#2', '#3']);
     fireEvent.click(screen.getByText('Seq / Timestamp'));
     await waitFor(() => expect(lastUrl()).toContain('sort_by=seq&sort_dir=asc'));
-    fireEvent.click(screen.getByRole('button', { name: 'Voltage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AC Voltage' }));
     await waitFor(() => expect(lastUrl()).toContain('sort_by=voltage&sort_dir=asc'));
-    fireEvent.click(screen.getByRole('button', { name: 'Voltage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AC Voltage' }));
     await waitFor(() => expect(lastUrl()).toContain('sort_by=voltage&sort_dir=desc'));
-    expect(screen.getByRole('columnheader', { name: 'Voltage' }).getAttribute('aria-sort')).toBe('descending');
+    expect(screen.getByRole('columnheader', { name: 'AC Voltage' }).getAttribute('aria-sort')).toBe('descending');
     fireEvent.click(screen.getByRole('button', { name: 'Node' }));
     await waitFor(() => expect(lastUrl()).toContain('sort_by=node&sort_dir=asc'));
 

@@ -245,6 +245,10 @@
   border: 2px solid #b91c1c;
 }
 
+.nk-fleet-card.is-warning {
+  border: 2px solid #d97706;
+}
+
 .nk-fleet-card__head {
   z-index: 3;
 }
@@ -315,6 +319,11 @@
 .nk-fleet-badge.is-hazard {
   background: #fee2e2;
   color: #b91c1c;
+}
+
+.nk-fleet-badge.is-warning {
+  background: #ffedd5;
+  color: #c2410c;
 }
 
 .nk-fleet-menu {
@@ -654,25 +663,27 @@
 }
 
 .nk-fleet-sensors__value {
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: #0f172a;
   white-space: nowrap;
 }
 
+.nk-fleet-sensors__value.val-normal {
+  color: #15803d;
+}
+
+.nk-fleet-sensors__value.val-warning {
+  color: #c2410c;
+}
+
+.nk-fleet-sensors__value.val-critical {
+  color: #b91c1c;
+}
+
+.nk-fleet-sensors__value.val-offline,
 .nk-fleet-sensors__value.is-stale {
-  color: #7b8aa0;
-}
-
-.nk-fleet-sensors__value.is-none {
-  color: #7b8aa0;
-  font-weight: 500;
-}
-
-.nk-fleet-sensors__value.is-nc {
-  color: #7b8aa0;
-  font-weight: 500;
-  font-style: italic;
-  font-size: 13px;
+  color: #64748b;
 }
 
 .nk-fleet-dot {
@@ -683,15 +694,24 @@
   background: transparent;
 }
 
+.nk-fleet-dot.dot-normal,
 .nk-fleet-dot.is-live {
-  background: #14b8a6;
-  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.16);
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
 }
 
+.nk-fleet-dot.dot-warning,
 .nk-fleet-dot.is-stale {
   background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.16);
 }
 
+.nk-fleet-dot.dot-critical {
+  background: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+}
+
+.nk-fleet-dot.dot-offline,
 .nk-fleet-dot.is-off {
   background: #cbd5e1;
 }

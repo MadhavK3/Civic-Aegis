@@ -72,6 +72,14 @@ async def create_tables_and_indexes(conn: asyncpg.Connection):
         ("tilt_angle", "DOUBLE PRECISION"),
         ("anomaly_score", "DOUBLE PRECISION"),
         ("is_ml_anomaly", "BOOLEAN DEFAULT FALSE"),
+        ("distance", "DOUBLE PRECISION"),
+        ("rise_rate", "DOUBLE PRECISION"),
+        ("us_quality", "INT"),
+        ("spikes_rejected", "BIGINT"),
+        ("battery_v", "DOUBLE PRECISION"),
+        ("battery_pct", "INT"),
+        ("uptime_s", "BIGINT"),
+        ("mesh_nodes", "INT"),
     ]
     for col_name, col_type in telemetry_columns:
         await conn.execute(f"""

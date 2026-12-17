@@ -63,12 +63,16 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
       .sort((a, b) => a[0] - b[0])
       .map(([idx, { sum, n }]) => ({ t: -span / 60 + ((idx + 0.5) * width) / 60, observed: Number((sum / n).toFixed(2)) }));
 
-    if (forecast?.status === 'MODEL_READY' && pts.length) {
-      const anchor = pts[pts.length - 1];
-      anchor.forecast = anchor.observed;
+    const hasHorizons = forecast && (['5', '10', '15'] as const).some((h) => typeof forecast.horizons[h] === 'number');
+    if (hasHorizons) {
+      if (pts.length) {
+        pts[pts.length - 1].forecast = pts[pts.length - 1].observed;
+      } else if (typeof forecast.current_depth_cm === 'number') {
+        pts.push({ t: 0, observed: forecast.current_depth_cm, forecast: forecast.current_depth_cm });
+      }
       (['5', '10', '15'] as const).forEach((h) => {
         const v = forecast.horizons[h];
-        if (v !== null) pts.push({ t: Number(h), forecast: v });
+        if (typeof v === 'number') pts.push({ t: Number(h), forecast: v });
       });
     }
     return pts;
@@ -88,8 +92,13 @@ export const WaterLevelForecastCard: React.FC<WaterLevelForecastCardProps> = ({ 
       action={<SegmentedControl<Range> ariaLabel="History range" value={range} onChange={setRange} options={[{ value: '1h', label: '1h' }, { value: '6h', label: '6h' }, { value: '24h', label: '24h' }]} />}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: colors.textMuted, marginTop: '-8px', marginBottom: '6px' }}>
-        <span>{nodeLabel(poleId)}: observed average, then FloodCast forecast</span>
-        <Badge tone="warning" title="FloodCast misses many crossings and raises many false warnings. Do not rely on it alone.">Experimental</Badge>
+        <span>{nodeLabel(poleId)}: observed average, then upcoming forecast</span>
+        <Badge
+          tone={forecast?.status === 'MODEL_READY' ? 'normal' : 'info'}
+          title={forecast?.status === 'MODEL_READY' ? 'FloodCast XGBoost model active' : 'Live rise-rate trend projection while FloodCast warms up'}
+        >
+          {forecast?.status === 'MODEL_READY' ? 'FloodCast ML' : 'Live Trend'}
+        </Badge>
       </div>
       {!hasSensor ? (
         <EmptyState icon={<Droplets size={20} />} title={`${nodeLabel(poleId)} has no water-depth sensor`} detail={depthNodes.length ? `Pick a node with one: ${depthNodes.map((n) => n.number).join(', ')}.` : 'No node has a water-depth sensor yet.'} minHeight={200} />

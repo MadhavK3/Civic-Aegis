@@ -16,7 +16,6 @@ interface PoleLineProps {
 
 const GROUND = 104;
 const LIMIT_HEIGHT = 36;
-const MAX_LEAN_DEG = 45;
 
 /** Every pole on its wire: water drawn against the warning limit, lean from the measured angle. */
 export const PoleLine: React.FC<PoleLineProps> = ({ uids, conditions, latestByNode, thresholds, selectedPoleId, onSelectPole }) => {
@@ -29,8 +28,7 @@ export const PoleLine: React.FC<PoleLineProps> = ({ uids, conditions, latestByNo
         const packet = offline ? null : latestByNode[uid];
         const limit = thresholds[uid] ?? DEFAULT_FLOOD_WARNING_CM;
         const water = info.depthCm === null ? 0 : Math.min((info.depthCm / limit) * LIMIT_HEIGHT, GROUND - 24);
-        // The angle and the tilt switch are independent readings, so only a measured angle leans the drawing
-        const lean = Math.max(-MAX_LEAN_DEG, Math.min(packet?.tilt_angle ?? 0, MAX_LEAN_DEG));
+        const lean = packet?.is_upright === false ? 25 : 0;
         const stroke = offline ? colors.offline : info.condition === 'critical' ? colors.critical : colors.ink;
         const number = nodes.find((n) => n.uid === uid)?.number ?? uid;
         const reason = info.reasons[0] ?? CONDITION_STYLE[info.condition].label;
@@ -65,7 +63,7 @@ export const PoleLine: React.FC<PoleLineProps> = ({ uids, conditions, latestByNo
               {status}
             </span>
             <span className="nk-pole__detail">
-              {offline ? 'No current reading' : info.depthCm === null ? 'Depth: Not Connected' : `Water ${info.depthCm.toFixed(1)} of ${limit} cm`}
+              {offline ? 'Offline' : info.depthCm === null ? 'Water 0.0 cm' : `Water ${info.depthCm.toFixed(1)} of ${limit} cm`}
             </span>
           </button>
         );

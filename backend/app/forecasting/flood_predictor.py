@@ -75,6 +75,7 @@ class FloodCastService:
         self._samples: Dict[int, Deque[Tuple[float, float]]] = {}
         self._latest_sensor_connected: Dict[int, bool] = {}
         self._latest_depth_cm: Dict[int, Optional[float]] = {}
+        self._latest_rise_rate: Dict[int, Optional[float]] = {}
         self._latest_forecast: Dict[int, PoleForecastResponse] = {}
         self._forecast_history: Dict[int, Deque[ForecastHistoryEntry]] = {}
 
@@ -88,6 +89,7 @@ class FloodCastService:
         self._samples.clear()
         self._latest_sensor_connected.clear()
         self._latest_depth_cm.clear()
+        self._latest_rise_rate.clear()
         self._latest_forecast.clear()
         self._forecast_history.clear()
 
@@ -294,6 +296,9 @@ class FloodCastService:
         connected, depth_cm = self._is_water_sensor_connected(packet)
         self._latest_sensor_connected[pole_id] = connected
         self._latest_depth_cm[pole_id] = round(depth_cm, 2) if depth_cm is not None else None
+        raw_rate = packet.get("rise_rate")
+        if isinstance(raw_rate, (int, float)) and not (math.isnan(raw_rate) or math.isinf(raw_rate)):
+            self._latest_rise_rate[pole_id] = float(raw_rate)
 
         if connected and depth_cm is not None:
             if depth_cm >= 0.0:
@@ -315,6 +320,25 @@ class FloodCastService:
         resp = self.evaluate_pole(pole_id, persist_history=True)
         return resp, self.to_ws_payload(resp)
 
+    def _trend_horizons(self, pole_id: int, current_depth: float) -> Tuple[ForecastHorizonsResponse, float]:
+        """Short-term linear projection so upcoming 5/10/15-min values are shown during warmup."""
+        rate = self._latest_rise_rate.get(pole_id)
+        if rate is None:
+            samples = self._samples.get(pole_id)
+            if samples and len(samples) >= 2:
+                dt_min = (samples[-1][0] - samples[0][0]) / 60.0
+                rate = (samples[-1][1] - samples[0][1]) / dt_min if dt_min >= 0.05 else 0.0
+            else:
+                rate = 0.0
+        rate = max(-40.0, min(40.0, float(rate)))
+
+        def proj(m: int) -> float:
+            return round(max(0.0, min(400.0, current_depth + rate * m)), 2)
+
+        return ForecastHorizonsResponse(
+            **{"5_minutes": proj(5), "10_minutes": proj(10), "15_minutes": proj(15)}
+        ), round(rate, 3)
+
     def _build_status_response(
         self,
         pole_id: int,
@@ -324,14 +348,16 @@ class FloodCastService:
         detail: str,
         out_of_domain_reasons: Optional[List[str]] = None,
         data_quality: str = "LIMITED",
+        forecast: Optional[ForecastHorizonsResponse] = None,
+        rise_rate: Optional[float] = None,
     ) -> PoleForecastResponse:
         resp = PoleForecastResponse(
             pole_id=pole_id,
             model_version=str(self.metadata.get("model_version", "floodcast-xgb-v2")),
             generated_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
             current_depth_cm=current_depth_cm,
-            forecast=ForecastHorizonsResponse(),
-            rise_rate_cm_per_minute=None,
+            forecast=forecast or ForecastHorizonsResponse(),
+            rise_rate_cm_per_minute=rise_rate,
             forecast_status=status,
             status_detail=detail,
             data_quality=data_quality,
@@ -362,6 +388,7 @@ class FloodCastService:
         observed = len(windows.medians) if windows else 0
 
         if self.model is None:
+            trend_fc, trend_rate = self._trend_horizons(pole_id, current_depth)
             resp = self._build_status_response(
                 pole_id=pole_id,
                 status="MODEL_UNAVAILABLE",
@@ -369,18 +396,23 @@ class FloodCastService:
                 observed_buckets=observed,
                 detail=self.load_error or "FloodCast XGBoost model is not loaded.",
                 data_quality="OK" if observed >= REQUIRED_HISTORY_BUCKETS else "WARMING_UP",
+                forecast=trend_fc,
+                rise_rate=trend_rate,
             )
             self._latest_forecast[pole_id] = resp
             return resp
 
         if windows is None:
+            trend_fc, trend_rate = self._trend_horizons(pole_id, current_depth)
             resp = self._build_status_response(
                 pole_id=pole_id,
                 status="INSUFFICIENT_HISTORY",
                 current_depth_cm=current_depth,
                 observed_buckets=0,
-                detail="No valid water-depth readings collected yet.",
+                detail="Using live rise-rate projection while collecting initial 5-minute buckets.",
                 data_quality="INSUFFICIENT_HISTORY",
+                forecast=trend_fc,
+                rise_rate=trend_rate,
             )
             self._latest_forecast[pole_id] = resp
             return resp
@@ -390,8 +422,9 @@ class FloodCastService:
             detail = (
                 f"History gap broke the 30-minute contiguous window ({observed}/{REQUIRED_HISTORY_BUCKETS} 5-min buckets)."
                 if windows.has_gap
-                else f"Collecting 5-minute median observations ({observed}/{REQUIRED_HISTORY_BUCKETS} buckets ready)."
+                else f"Live trend active while collecting 5-minute observations ({observed}/{REQUIRED_HISTORY_BUCKETS} buckets ready)."
             )
+            trend_fc, trend_rate = self._trend_horizons(pole_id, current_depth)
             resp = self._build_status_response(
                 pole_id=pole_id,
                 status=status,
@@ -399,6 +432,8 @@ class FloodCastService:
                 observed_buckets=observed,
                 detail=detail,
                 data_quality="GAP_DETECTED" if windows.has_gap else "WARMING_UP",
+                forecast=trend_fc,
+                rise_rate=trend_rate,
             )
             self._latest_forecast[pole_id] = resp
             return resp

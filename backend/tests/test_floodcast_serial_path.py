@@ -71,6 +71,6 @@ def test_serial_lines_reach_floodcast_and_websocket(tmp_path):
     assert pole1[0]["status"] == "WARMING_UP"
     assert pole1[-1]["status"] == "MODEL_READY"
     assert all(pole1[-1]["horizons"][h] is not None for h in ("5", "10", "15"))
-    assert {p["forecast"]["status"] for p in packets if p["node"]["uid"] == 3} == {"SENSOR_UNAVAILABLE"}
+    assert all("forecast" not in p and p["analysis"]["anomaly_score"] is None for p in packets if p["node"]["uid"] == 3)
     assert stored.call_count > 0
     assert service.get_pole_forecast(1).forecast_status == "MODEL_READY"

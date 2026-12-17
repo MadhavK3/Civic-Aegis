@@ -22,15 +22,24 @@ export const PoleSpotlightCard: React.FC<PoleSpotlightCardProps> = ({ poleId, in
   const offline = info.condition === 'offline';
   const live = offline ? null : packet;
   const style = CONDITION_STYLE[info.condition];
-  const water = offline ? 'No data' : info.depthCm === null ? 'Not Connected' : `${info.depthCm.toFixed(1)} cm`;
-  const predicted = forecast?.status === 'MODEL_READY' ? forecast.horizons['15'] : null;
+  const hasSensors = node ? node.sensors.length > 0 : true;
+  const water = `${(info.depthCm ?? 0).toFixed(1)} cm`;
+  const voltage = `${(typeof live?.voltage === 'number' ? live.voltage : 0).toFixed(2)} V`;
+  const battery = `${typeof live?.battery_pct === 'number' ? Math.round(live.battery_pct) : 0}%`;
+  const predicted = forecast?.horizons?.['15'] ?? null;
 
-  const rows: Array<[string, string]> = [
-    ['Water level', water],
-    ['Tilt switch', tiltSwitchText(live)],
-    ['Anomaly score', typeof live?.anomaly_score === 'number' ? `${live.anomaly_score.toFixed(2)}${live.is_ml_anomaly ? ', anomaly' : ''}` : 'No data']
-  ];
-  if (predicted !== null) rows.push(['In 15 min', `${predicted.toFixed(1)} cm`]);
+  const rows: Array<[string, string]> = hasSensors
+    ? [
+        ['Water depth', water],
+        ['AC voltage', voltage],
+        ['Pole structure', tiltSwitchText(live)],
+        ['Battery', battery],
+        ['Upcoming (+15 min)', `${(predicted ?? 0).toFixed(1)} cm`]
+      ]
+    : [
+        ['Mesh link', offline ? 'Offline' : 'Connected'],
+        ['Mesh nodes', String(live?.mesh_nodes ?? 0)]
+      ];
 
   return (
     <section aria-label={`${title} detail`} style={{ borderTop: `1px solid ${colors.border}`, paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>

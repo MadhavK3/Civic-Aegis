@@ -74,23 +74,25 @@ unsaved_alerts = UnsavedAlertGate()
 DUPLICATE_WINDOW_SEC = 1.0
 # An alert waits at most this long for the database before it is broadcast unsaved
 ALERT_STORE_TIMEOUT_SEC = 2.0
-_RAW_KEYS = ("water_depth", "voltage", "current_a")
+_RAW_KEYS = ("water_depth", "voltage")
 _recent_messages: Dict[Any, tuple] = {}
 
 
 def _smooth_readings(node_uid: int, packet: Dict[str, Any]):
     """Kalman smoothing for the raw analog and ultrasonic readings."""
-    for key in ("water_depth", "voltage", "current_a"):
+    for key in ("water_depth", "voltage"):
         packet[key] = kalman_bank.filter_value(node_uid, key, packet.get(key))
 
 
 def _is_duplicate(packet: Dict[str, Any]) -> bool:
     """Two gateways in radio range of the same board forward the same message twice."""
+    if packet.get("packet_type") == "status":
+        return False
     hardware_id = packet.get("mesh_node_id")
     if hardware_id is None:
         return False
     fingerprint = tuple(
-        packet.get(k) for k in ("water_depth", "voltage", "current_a", "is_upright", "accel_x", "accel_y", "accel_z")
+        packet.get(k) for k in ("water_depth", "voltage", "is_upright", "distance", "battery_v")
     )
     now = time.monotonic()
     previous = _recent_messages.get(hardware_id)
@@ -156,6 +158,20 @@ async def ingest_packet(packet: Dict[str, Any]):
     try:
         if _is_duplicate(packet):
             return
+
+        if packet.get("packet_type") == "status":
+            gateway = node_registry.resolve_gateway(packet)
+            if gateway is None:
+                return
+            if node_registry.dirty:
+                await publish_layout()
+            packet["pole_id"] = gateway.uid
+            packet["anomaly_score"] = None
+            packet["is_ml_anomaly"] = False
+            packet["status"] = "NORMAL"
+            await ws_manager.broadcast(to_wire(packet))
+            return
+
         node = node_registry.resolve(packet)
         if node is None:
             return
@@ -166,6 +182,15 @@ async def ingest_packet(packet: Dict[str, Any]):
         packet["pole_id"] = pole_id
         stream = stream_of(packet.get("source"))
         apply_capabilities(packet, node.sensors)
+
+        # Gateways or nodes with zero sensors fitted report health only, never anomaly scores or alarms
+        if not node.sensors:
+            packet["anomaly_score"] = None
+            packet["is_ml_anomaly"] = False
+            packet["electrocution_risk_index"] = None
+            packet["status"] = "NORMAL"
+            await ws_manager.broadcast(to_wire(packet))
+            return
 
         # 1. Signal smoothing. Hazards are judged on the raw readings: a filter
         # lags a sudden change by several samples.

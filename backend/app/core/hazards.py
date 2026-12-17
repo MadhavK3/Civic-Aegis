@@ -8,6 +8,5 @@ DEFAULT_FLOOD_WARNING_CM = 15.0
 
 
 def is_tilted(reading: Dict[str, Any]) -> bool:
-    """True when either the tilt switch or the measured angle says the pole has leaned."""
-    angle = reading.get("tilt_angle")
-    return reading.get("is_upright") is False or (angle is not None and angle >= TILT_ALARM_DEG)
+    """True when the pole tilt switch reports the structure is no longer upright."""
+    return reading.get("is_upright") is False

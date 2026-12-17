@@ -41,8 +41,8 @@ describe('reduceEmergencies', () => {
     expect(state['1:voltage'].acknowledged).toBe(false);
   });
 
-  it('raises a tilt emergency from the angle alone', () => {
-    const state = reduceEmergencies({}, [packet(100, { pole_id: 9, is_upright: null, tilt_angle: 31 })], 100);
+  it('raises a tilt emergency from the tilt switch', () => {
+    const state = reduceEmergencies({}, [packet(100, { pole_id: 9, is_upright: false })], 100);
     expect(Object.keys(state)).toEqual(['9:tilt']);
   });
 

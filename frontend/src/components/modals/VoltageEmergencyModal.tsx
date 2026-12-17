@@ -246,7 +246,7 @@ const EmergencyDialog: React.FC<VoltageEmergencyModalProps> = ({
                             <span style={{ fontSize: '22px', fontWeight: 800 }}>V</span>
                           </div>
                           <div style={{ fontSize: '11px', fontWeight: 800, color: isVoltageHazard ? '#991b1b' : '#15803d', marginTop: '6px', textTransform: 'uppercase', letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                            {isVoltageHazard ? 'Critical level (>5 V)' : volts === null ? 'Not connected' : 'No voltage'}
+                            {isVoltageHazard ? 'Critical level (>5 V)' : volts === null ? '0 V' : 'No voltage'}
                           </div>
                         </div>
                       </div>
@@ -264,7 +264,7 @@ const EmergencyDialog: React.FC<VoltageEmergencyModalProps> = ({
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, color: '#64748b' }}>
                             <Droplets size={14} color={isWaterDeep ? '#dc2626' : '#0284c7'} aria-hidden="true" /> WATER SUBMERSION LEVEL
                           </div>
-                          <div style={{ fontSize: '16px', fontWeight: 900, color: depth === null ? '#94a3b8' : isWaterDeep ? '#dc2626' : '#0284c7' }}>{depth === null ? 'Not Connected' : `${depth.toFixed(1)} cm`}</div>
+                          <div style={{ fontSize: '16px', fontWeight: 900, color: depth === null ? '#94a3b8' : isWaterDeep ? '#dc2626' : '#0284c7' }}>{depth === null ? '0.0 cm' : `${depth.toFixed(1)} cm`}</div>
                           <span style={{ fontSize: '10.5px', fontWeight: 600, color: depth === null ? '#64748b' : isWaterDeep ? '#b91c1c' : '#475569' }}>
                             {depth === null ? 'No water sensor reporting' : isWaterDeep ? `Above the ${limit} cm limit` : 'Below the flood limit'}
                           </span>

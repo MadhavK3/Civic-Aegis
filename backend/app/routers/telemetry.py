@@ -30,8 +30,10 @@ MAX_RECENT_ROWS = 5000
 MAX_PAGE_ROWS = 1000
 
 CSV_COLUMNS = [
-    "recorded_at", "node_id", "network", "sequence", "tilted", "tilt_angle_deg",
-    "voltage_v", "current_a", "power_w", "water_depth_cm", "anomaly_score", "is_anomaly",
+    "recorded_at", "node_id", "network", "sequence", "pole_structure",
+    "water_depth_cm", "distance_cm", "rise_rate_cm_min", "echo_confidence_pct",
+    "ac_voltage_v", "spikes_rejected", "battery_pct", "battery_v",
+    "anomaly_score", "is_anomaly",
 ]
 
 
@@ -75,17 +77,21 @@ def _is_number(text: str) -> bool:
 def _csv_line(r) -> str:
     node = node_registry.get(r.get("pole_id"))
     upright = r.get("is_upright")
+    structure = None if upright is None else ("Upright" if upright else "Tilted")
     return ",".join(_csv_cell(v) for v in (
         iso_utc(float(r.get("timestamp") or 0.0)),
         node.number if node else r.get("pole_id"),
         node.network if node else None,
         r.get("seq"),
-        None if upright is None else not upright,
-        r.get("tilt_angle"),
-        r.get("voltage"),
-        r.get("current_a"),
-        r.get("power"),
+        structure,
         r.get("water_depth"),
+        r.get("distance"),
+        r.get("rise_rate"),
+        r.get("us_quality"),
+        r.get("voltage"),
+        r.get("spikes_rejected"),
+        r.get("battery_pct"),
+        r.get("battery_v"),
         r.get("anomaly_score"),
         r.get("is_ml_anomaly"),
     )) + "\n"

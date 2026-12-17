@@ -57,7 +57,7 @@ def test_telemetry_is_read_back_filtered_and_in_order(db):
     node = stats["poles"][1]
     assert node["water_depth"] == {"min": 4.0, "max": 6.0, "avg": 5.0}
     assert node["tilt_incidents"] == 1 and node["ml_anomalies"] == 1
-    assert node["power"]["avg"] is None
+    assert node["battery_pct"]["avg"] is None
     assert sum(r["water_depth"] for r in series) / len(series) == pytest.approx(5.0, abs=1.1)
 
 

@@ -16,8 +16,6 @@ interface LiveSensorMapCardProps {
   live: boolean;
   onViewMap: () => void;
   onSetUpSite: () => void;
-  /** Node list and details, shown beside the map */
-  children: React.ReactNode;
 }
 
 const toolButton: React.CSSProperties = {
@@ -41,8 +39,7 @@ export const LiveSensorMapCard: React.FC<LiveSensorMapCardProps> = ({
   onSelectPole,
   live,
   onViewMap,
-  onSetUpSite,
-  children
+  onSetUpSite
 }) => {
   const nodes = useNodes();
   const [showLinks, setShowLinks] = useState<boolean>(true);
@@ -81,19 +78,16 @@ export const LiveSensorMapCard: React.FC<LiveSensorMapCardProps> = ({
         </div>
       </div>
 
-      <div className="nk-map-body">
-        <div className="nk-dash-map">
-          <NodeMap
-            latestByNode={latestByNode}
-            poleStateMap={poleStateMap}
-            statusByPole={statusByPole}
-            selectedPoleId={selectedPoleId}
-            onSelectPole={onSelectPole}
-            showMeshLinks={showLinks}
-            compact
-          />
-        </div>
-        <div className="nk-map-side">{children}</div>
+      <div className="nk-dash-map">
+        <NodeMap
+          latestByNode={latestByNode}
+          poleStateMap={poleStateMap}
+          statusByPole={statusByPole}
+          selectedPoleId={selectedPoleId}
+          onSelectPole={onSelectPole}
+          showMeshLinks={showLinks}
+          compact
+        />
       </div>
     </section>
   );

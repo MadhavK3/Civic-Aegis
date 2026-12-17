@@ -2,16 +2,19 @@ import React from 'react';
 import { AlertTriangle, CheckCircle2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import type { TelemetryPacket } from '../../types/telemetry';
 import { nodeLabel } from '../../state/nodes';
-import { isTilted, tiltAngleText, tiltSwitchText } from '../../utils/tilt';
+import { isTilted, tiltSwitchText } from '../../utils/tilt';
 
 /** Sort keys exactly as the history endpoint accepts them. */
 export type SortColumn =
   | 'seq'
   | 'node'
-  | 'tilt_angle'
   | 'voltage'
   | 'water_depth'
-  | 'power'
+  | 'distance'
+  | 'rise_rate'
+  | 'us_quality'
+  | 'battery_pct'
+  | 'spikes_rejected'
   | 'anomaly_score';
 
 export type SortDirection = 'asc' | 'desc';
@@ -61,11 +64,14 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
           <tr style={{ backgroundColor: '#f8fafc', borderBottom: '1px solid #f1f5f9' }}>
             {renderSortHeader('Seq / Timestamp', 'seq')}
             {renderSortHeader('Node', 'node')}
-            <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 600 }}>Tilt switch</th>
-            {renderSortHeader('Tilt angle', 'tilt_angle')}
-            {renderSortHeader('Voltage', 'voltage')}
+            <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 600 }}>Pole Structure</th>
+            {renderSortHeader('AC Voltage', 'voltage')}
             {renderSortHeader('Water Depth', 'water_depth')}
-            {renderSortHeader('Power Grid', 'power')}
+            {renderSortHeader('Distance', 'distance')}
+            {renderSortHeader('Rise Rate', 'rise_rate')}
+            {renderSortHeader('Echo Conf.', 'us_quality')}
+            {renderSortHeader('Battery', 'battery_pct')}
+            {renderSortHeader('Spikes', 'spikes_rejected')}
             {renderSortHeader('ML Anomaly', 'anomaly_score')}
             <th style={{ padding: '12px 16px', textAlign: 'right', color: '#475569', fontWeight: '600' }}>
               Payload
@@ -75,13 +81,13 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
         <tbody>
           {isLoading ? (
             <tr>
-              <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+              <td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
                 Loading telemetry records
               </td>
             </tr>
           ) : records.length === 0 ? (
             <tr>
-              <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+              <td colSpan={12} style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
                 {searchQuery ? `No telemetry records matched "${searchQuery}".` : 'No telemetry records available.'}
               </td>
             </tr>
@@ -123,35 +129,40 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                       <span className="nk-muted">{tiltSwitchText(r)}</span>
                     )}
                   </td>
-                  <td style={{ padding: '12px 16px' }} className={r.tilt_angle === null ? 'nk-muted' : undefined}>
-                    {tiltAngleText(r)}
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{ fontWeight: '600', color: isSurge ? '#dc2626' : '#0f172a' }}>
+                      {(r.voltage ?? 0).toFixed(2)} V
+                    </span>
                   </td>
                   <td style={{ padding: '12px 16px' }}>
-                    {r.voltage !== null && r.voltage !== undefined ? (
-                      <span style={{ fontWeight: '600', color: isSurge ? '#dc2626' : '#0f172a' }}>
-                        {r.voltage.toFixed(1)} V
-                      </span>
-                    ) : (
-                      <span style={{ color: '#64748b' }}>Not Connected</span>
-                    )}
+                    <span style={{ fontWeight: '600', color: '#0f172a' }}>
+                      {(r.water_depth ?? 0).toFixed(1)} cm
+                    </span>
                   </td>
                   <td style={{ padding: '12px 16px' }}>
-                    {r.water_depth !== null && r.water_depth !== undefined ? (
-                      <span style={{ fontWeight: '600', color: '#0f172a' }}>
-                        {r.water_depth.toFixed(1)} cm
-                      </span>
-                    ) : (
-                      <span style={{ color: '#64748b' }}>Not Connected</span>
-                    )}
+                    <span style={{ fontWeight: '600', color: '#0f172a' }}>
+                      {(r.distance ?? 0).toFixed(1)} cm
+                    </span>
                   </td>
                   <td style={{ padding: '12px 16px' }}>
-                    {r.power !== null && r.power !== undefined ? (
-                      <span style={{ fontWeight: '600', color: '#0f172a' }}>
-                        {r.power.toFixed(1)} W
-                      </span>
-                    ) : (
-                      <span style={{ color: '#64748b' }}>Not Connected</span>
-                    )}
+                    <span style={{ fontWeight: '600', color: '#0f172a' }}>
+                      {(r.rise_rate ?? 0).toFixed(1)} cm/min
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{ fontWeight: '600', color: '#0f172a' }}>
+                      {Math.round(r.us_quality ?? 0)}%
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{ fontWeight: '600', color: (r.battery_pct ?? 100) < 20 ? '#dc2626' : '#0f172a' }}>
+                      {Math.round(r.battery_pct ?? 0)}% ({(r.battery_v ?? 0).toFixed(2)} V)
+                    </span>
+                  </td>
+                  <td style={{ padding: '12px 16px' }}>
+                    <span style={{ fontWeight: '600', color: '#0f172a' }}>
+                      {Math.round(r.spikes_rejected ?? 0)}
+                    </span>
                   </td>
                   <td style={{ padding: '12px 16px' }}>
                     {r.anomaly_score !== null && r.anomaly_score !== undefined ? (
@@ -159,7 +170,7 @@ export const HistoryTable: React.FC<HistoryTableProps> = ({
                         {r.anomaly_score.toFixed(2)} {r.is_ml_anomaly ? '(anomaly)' : '(normal)'}
                       </span>
                     ) : (
-                      <span style={{ color: '#64748b' }}>Warming up</span>
+                      <span style={{ color: '#64748b' }}>0.00</span>
                     )}
                   </td>
                   <td style={{ padding: '12px 16px', textAlign: 'right' }}>

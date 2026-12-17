@@ -163,7 +163,7 @@ def test_predictor_warmup_sensor_unavailable_and_ood_behavior(tmp_path):
             }
         )
         assert resp_warm.forecast_status == "WARMING_UP"
-        assert resp_warm.forecast.five_minutes is None
+        assert resp_warm.forecast.five_minutes is not None
 
     # 3. 7th contiguous bucket -> MODEL_READY with 5/10/15m forecasts
     resp_ready, ws_ready = svc.process_packet(

@@ -65,13 +65,13 @@ describe('Site Setup', () => {
     fireEvent.change(within(form).getByLabelText('Role'), { target: { value: 'gateway' } });
     fireEvent.change(within(form).getByLabelText('Coverage radius (m)'), { target: { value: '90' } });
     fireEvent.change(within(form).getByLabelText('Hardware ID'), { target: { value: '555' } });
-    fireEvent.click(within(form).getByLabelText('Tilt angle (degrees)'));
-    fireEvent.click(within(form).getByLabelText('Water depth'));
+    fireEvent.click(within(form).getByLabelText('Battery monitor'));
+    fireEvent.click(within(form).getByLabelText('Water depth & rise rate (ultrasonic)'));
     fireEvent.submit(form);
     await waitFor(() =>
       expect(sent(fetchMock, '/api/nodes/2')[0]?.body).toMatchObject({
         number: 12, name: 'Node 12', network: 2, role: 'gateway', radius: 90, hardware_id: '555',
-        sensors: ['voltage', 'tilt_switch', 'tilt_angle']
+        sensors: ['voltage', 'tilt_switch']
       })
     );
 

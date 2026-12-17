@@ -37,9 +37,9 @@ describe('useHazardDetection', () => {
     expect(result.current.voltageHazardPoles).toEqual([2]);
   });
 
-  it('treats a tilt angle past the limit as tilted, and reports any number of nodes', () => {
+  it('reports any number of nodes for tilt switch breaches', () => {
     const uids = [1, 2, 3, 4, 5, 6, 7, 8];
-    const latest = Object.fromEntries(uids.map((uid) => [uid, makePacket({ pole_id: uid, is_upright: null, tilt_angle: uid === 7 ? 22 : 1 })]));
+    const latest = Object.fromEntries(uids.map((uid) => [uid, makePacket({ pole_id: uid, is_upright: uid === 7 ? false : true })]));
 
     const { result } = renderHook(() => useHazardDetection(latest, uids));
 

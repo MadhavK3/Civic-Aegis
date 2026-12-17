@@ -44,13 +44,10 @@ const row: React.CSSProperties = {
   color: NAVY
 };
 
-/** A sensor is "Not Connected" when the unified schema says so, or when it carries no value. */
-const sensorValue = (pkt: TelemetryPacket | null, key: 'voltage' | 'water_depth'): number | null => {
-  if (!pkt) return null;
-  const entry = pkt.sensors?.[key];
-  if (entry && entry.status === 'NOT_CONNECTED') return null;
+const sensorValue = (pkt: TelemetryPacket | null, key: 'voltage' | 'water_depth' | 'battery_pct' | 'battery_v' | 'us_quality'): number => {
+  if (!pkt) return 0;
   const v = pkt[key];
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 };
 
 const formatLastSeen = (ts: number) => {
@@ -69,9 +66,11 @@ export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, se
 
   const voltage = sensorValue(selectedPacket, 'voltage');
   const depth = sensorValue(selectedPacket, 'water_depth');
+  const batteryPct = sensorValue(selectedPacket, 'battery_pct');
+  const batteryV = sensorValue(selectedPacket, 'battery_v');
+  const echoConf = sensorValue(selectedPacket, 'us_quality');
   const upright = selectedPacket?.is_upright ?? null;
-  const angle = selectedPacket?.tilt_angle ?? null;
-  const meshStatus = !selectedPacket ? 'No packets received' : online ? 'Connected' : `Lost ${poleState?.secondsSince ?? '?'} s ago`;
+  const meshStatus = !selectedPacket ? (online ? 'Connected' : 'No packets received') : online ? 'Connected' : `Lost ${poleState?.secondsSince ?? '?'} s ago`;
 
   const valueStyle = (ok: boolean | null): React.CSSProperties => ({
     fontWeight: 600,
@@ -146,27 +145,33 @@ export const MapNodeDetails: React.FC<MapNodeDetailsProps> = ({ selectedPole, se
         </h4>
         <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
-            <Zap size={19} color="#f59e0b" fill="#f59e0b" /> Voltage
+            <Zap size={19} color="#f59e0b" fill="#f59e0b" /> AC Voltage
           </span>
-          <span style={voltage === null ? valueStyle(null) : { fontWeight: 600 }}>{voltage === null ? 'Not Connected' : `${voltage.toFixed(2)} V`}</span>
+          <span style={{ fontWeight: 600 }}>{voltage.toFixed(2)} V</span>
         </div>
         <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
             <Droplet size={19} color="#2563eb" fill="#2563eb" /> Water Depth
           </span>
-          <span style={depth === null ? valueStyle(null) : { fontWeight: 600 }}>{depth === null ? 'Not Connected' : `${depth.toFixed(1)} cm`}</span>
+          <span style={{ fontWeight: 600 }}>{depth.toFixed(1)} cm</span>
         </div>
         <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
-            <Gauge size={19} color={MUTED} /> Tilt switch
+            <Gauge size={19} color={MUTED} /> Pole Structure
           </span>
-          <span style={valueStyle(upright)}>{upright === null ? 'Not Connected' : upright ? 'Upright' : 'Tilted'}</span>
+          <span style={valueStyle(upright)}>{upright === false ? 'Tilted' : upright === true ? 'Upright' : '0'}</span>
         </div>
         <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
-            <Gauge size={19} color={MUTED} /> Tilt angle
+            <Signal size={19} color="#0d9488" /> Echo Confidence
           </span>
-          <span style={angle === null ? valueStyle(null) : { fontWeight: 600 }}>{angle === null ? 'Not Connected' : `${angle.toFixed(1)}°`}</span>
+          <span style={{ fontWeight: 600 }}>{Math.round(echoConf)}%</span>
+        </div>
+        <div style={{ ...row, borderBottom: '1px solid #eef2f7' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>
+            <Zap size={19} color={GREEN} /> Battery
+          </span>
+          <span style={{ fontWeight: 600 }}>{Math.round(batteryPct)}% ({batteryV.toFixed(2)} V)</span>
         </div>
         <div style={row}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '12px' }}>

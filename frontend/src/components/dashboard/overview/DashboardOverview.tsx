@@ -6,14 +6,14 @@ import { hasDepthSensor, useRollingSample } from '../../../hooks/useNirikshaStat
 import { countLiveHazards, LIVE_HAZARDS_LABEL, LOGGED_ALERTS_LABEL, type LiveHazard } from '../../../hooks/liveHazards';
 import { useNodes } from '../../../state/nodes';
 import { useNodeConditions } from '../../../hooks/useNodeConditions';
-import { useNodeAddresses } from '../../../hooks/useNodeAddresses';
-import { NodePickerCard } from './NodePickerCard';
 import { LiveSensorMapCard } from './LiveSensorMapCard';
 import { LiveIncidentsCard } from '../../alerts/LiveIncidentsCard';
-import { PoleSpotlightCard } from './PoleSpotlightCard';
-import { RecentAlertsCard, SystemStatusCard, AnalyticsOverviewCard, SensorHealthCard } from './OverviewCards';
+import { RecentAlertsCard, SystemStatusCard, AnalyticsOverviewCard } from './OverviewCards';
 import { WaterLevelForecastCard } from './WaterLevelForecastCard';
 import { AnomalyScoreCard } from './AnomalyScoreCard';
+import { BatteryTrendCard } from './BatteryTrendCard';
+import { VoltageTrendCard } from './VoltageTrendCard';
+import { NodeTelemetryGrid } from './NodeTelemetryGrid';
 
 interface DashboardOverviewProps {
   latestByNode: Record<number, TelemetryPacket | null>;
@@ -66,7 +66,6 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const liveCount = countLiveHazards(hazards);
 
   const nodes = useNodes();
-  const addresses = useNodeAddresses(nodes);
   const uids = nodes.map((n) => n.uid);
   const total = uids.length;
   const shownId = uids.includes(selectedPoleId) ? selectedPoleId : (uids[0] ?? selectedPoleId);
@@ -74,6 +73,15 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const shown = conditions[shownId];
   const shownPacket = latestByNode[shownId] ?? null;
 
+  const shownNode = nodes.find((n) => n.uid === shownId);
+  const shownHasSensors = shownNode ? shownNode.sensors.length > 0 : true;
+  const shownState = poleStateMap[shownId];
+  const relaySummary = shownNode?.role === 'gateway'
+    ? {
+        onlineRelays: nodes.filter((n) => n.network === shownNode.network && n.role !== 'gateway' && poleStateMap[n.uid]?.isOffline === false).length,
+        totalRelays: nodes.filter((n) => n.network === shownNode.network && n.role !== 'gateway').length
+      }
+    : undefined;
   const list = uids.map((id) => conditions[id]);
   const online = list.filter((c) => c.condition !== 'offline').length;
   const normal = list.filter((c) => c.condition === 'normal').length;
@@ -140,49 +148,62 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         />
       </div>
 
-      <LiveSensorMapCard
-        latestByNode={latestByNode}
-        poleStateMap={poleStateMap}
-        conditions={conditions}
-        selectedPoleId={shownId}
-        onSelectPole={onSelectPole}
-        live={wsConnected && online > 0}
-        onViewMap={onViewMap}
-        onSetUpSite={onSetUpSite}
-      >
-        <NodePickerCard nodes={nodes} conditions={conditions} addresses={addresses} selectedPoleId={shownId} onSelectPole={onSelectPole} />
-        {shown && (
-          <PoleSpotlightCard
-            poleId={shownId}
-            info={shown}
-            address={addresses[shownId]}
-            packet={shownPacket}
-            forecast={forecastByPole[shownId]}
-            onViewDetails={onViewMap}
-          />
-        )}
-      </LiveSensorMapCard>
+      {shownNode && (
+        <NodeTelemetryGrid
+          node={shownNode}
+          nodes={nodes}
+          onSelectPole={onSelectPole}
+          packet={shownPacket}
+          state={shownState}
+          thresholdCm={thresholds[shownId]}
+          relaySummary={relaySummary}
+        />
+      )}
 
-      {shown && (
-        <div className="nk-row-pair">
-          <WaterLevelForecastCard
-            poleId={shownId}
-            livePackets={telemetryHistory}
-            forecast={forecastByPole[shownId]}
-            hasSensor={shownPacket ? hasDepthSensor(shownPacket) : Boolean(nodes.find((n) => n.uid === shownId)?.sensors.includes('water_depth'))}
-          />
-          <AnomalyScoreCard poleId={shownId} livePackets={telemetryHistory} />
-        </div>
+      <div className="nk-row-pair">
+        <LiveSensorMapCard
+          latestByNode={latestByNode}
+          poleStateMap={poleStateMap}
+          conditions={conditions}
+          selectedPoleId={shownId}
+          onSelectPole={onSelectPole}
+          live={wsConnected && online > 0}
+          onViewMap={onViewMap}
+          onSetUpSite={onSetUpSite}
+        />
+        <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} databaseOk={databaseOk} />
+      </div>
+
+      {shown && shownHasSensors && (
+        <>
+          <div className="nk-row-pair">
+            <WaterLevelForecastCard
+              poleId={shownId}
+              livePackets={telemetryHistory}
+              forecast={forecastByPole[shownId]}
+              hasSensor={shownPacket ? hasDepthSensor(shownPacket) : Boolean(shownNode?.sensors.includes('water_depth'))}
+            />
+            <AnomalyScoreCard poleId={shownId} livePackets={telemetryHistory} />
+          </div>
+
+          <div className="nk-row-pair">
+            <BatteryTrendCard poleId={shownId} livePackets={telemetryHistory} />
+            <VoltageTrendCard poleId={shownId} livePackets={telemetryHistory} />
+          </div>
+        </>
       )}
 
       <div className="nk-row-pair">
         <AnalyticsOverviewCard databaseOk={databaseOk} />
-        <RecentAlertsCard alerts={alerts} onViewAll={onViewAlerts} databaseOk={databaseOk} />
-      </div>
-
-      <div className="nk-row-pair">
-        <SensorHealthCard healthy={normal} warning={attention} offline={total - online} />
-        <SystemStatusCard sensorsOk={sensorsOk} sensorsDetail={sensorsDetail} databaseOk={databaseOk} streamOk={wsConnected} />
+        <SystemStatusCard
+          sensorsOk={sensorsOk}
+          sensorsDetail={sensorsDetail}
+          databaseOk={databaseOk}
+          streamOk={wsConnected}
+          healthy={normal}
+          warning={attention}
+          offline={total - online}
+        />
       </div>
     </div>
   );

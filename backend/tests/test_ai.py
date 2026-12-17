@@ -229,12 +229,12 @@ def answer(query, latest=None, alerts=(), focus=None):
 
 def test_rule_engine_answers_for_any_number_of_nodes():
     live = {
-        1: {"voltage": 9.0, "current_a": 0.2, "water_depth": 3.0, "is_upright": False},
-        2: {"tilt_angle": 30.0, "is_ml_anomaly": True},
+        1: {"voltage": 9.0, "water_depth": 3.0, "is_upright": False},
+        2: {"is_upright": False, "is_ml_anomaly": True},
     }
     assert "Critical" in answer("is there voltage?", live)
     assert "Node 2: 3.0 cm" in answer("water depth", live)
-    assert "angle 30.0 deg" in answer("any tilt?", live)
+    assert "tilted" in answer("any tilt?", live).lower()
     assert "Open alerts: 1" in answer("show alerts", live, [ALERT])
     summary = answer("status", live)
     assert "hazards active" in summary and "tilt on node 2, 3" in summary and "Unusual" in summary

@@ -14,7 +14,7 @@ import {
 import { useMapStatus } from '../hooks/useNodeConditions';
 import { changeLayout, fetchLayout, getLayout, getNode, nodeLabel, nodeTitle, roleLabel, setLayout } from '../state/nodes';
 import { pairByTime, trimPerPole } from '../utils/telemetrySeries';
-import { readTilt, tiltAngleText, tiltSwitchText } from '../utils/tilt';
+import { readTilt, tiltSwitchText } from '../utils/tilt';
 import { fromWire, fromWireList, isTelemetry } from '../utils/wire';
 import { makeAlert, makeLayout, makePacket, stubFetch } from './helpers';
 
@@ -31,14 +31,11 @@ describe('the wire format shared with the backend', () => {
       water_depth: 4.5,
       voltage: 0,
       is_upright: true,
-      current_a: null,
-      tilt_angle: null,
       anomaly_score: 0.307,
       is_ml_anomaly: false
     });
     expect(reading.timestamp).toBeCloseTo(1797176461.408, 2);
     expect(reading.sensors?.tilt).toMatchObject({ val: 1, status: 'CONNECTED' });
-    expect(reading.sensors?.current.status).toBe('NOT_CONNECTED');
   });
 
   it('ignores anything that is not telemetry', () => {
@@ -52,15 +49,13 @@ describe('the wire format shared with the backend', () => {
 });
 
 describe('tilt readings', () => {
-  it('keeps the switch and the angle apart', () => {
+  it('reads tilt switch state and returns 0 when missing', () => {
     expect(readTilt(null)).toBeNull();
-    expect(readTilt(makePacket({ is_upright: null, tilt_angle: null }))).toBeNull();
-    expect(readTilt(makePacket({ is_upright: false, tilt_angle: null }))).toBe(true);
-    expect(readTilt(makePacket({ is_upright: true, tilt_angle: 40 }))).toBe(true);
+    expect(readTilt(makePacket({ is_upright: null }))).toBeNull();
+    expect(readTilt(makePacket({ is_upright: false }))).toBe(true);
+    expect(readTilt(makePacket({ is_upright: true }))).toBe(false);
     expect(tiltSwitchText(makePacket({ is_upright: false }))).toBe('Tilted');
-    expect(tiltSwitchText(null)).toBe('Not Connected');
-    expect(tiltAngleText(makePacket({ tilt_angle: 2 }))).toContain('2.0');
-    expect(tiltAngleText(null)).toBe('Not Connected');
+    expect(tiltSwitchText(null)).toBe('0');
   });
 });
 

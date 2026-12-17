@@ -28,13 +28,23 @@ export function classifyPole(
   pkt: TelemetryPacket | null,
   state: PoleState,
   forecast: WebSocketFloodForecast | undefined,
-  thresholdCm: number | null
+  thresholdCm: number | null,
+  sensors?: string[]
 ): PoleConditionInfo {
-  const depthCm = hasDepthSensor(pkt) ? (pkt?.water_depth ?? null) : null;
-  if (!pkt || state.isOffline) {
+  if (state.isOffline) {
     return { condition: 'offline', reasons: [pkt ? `No data for ${state.secondsSince ?? '?'} s` : 'No telemetry received'], depthCm: null };
   }
 
+  // Gateway or uninstrumented node: online health only, no sensor hazards or ML anomalies
+  if (sensors && sensors.length === 0) {
+    return { condition: 'normal', reasons: [], depthCm: null };
+  }
+
+  if (!pkt) {
+    return { condition: 'offline', reasons: ['No telemetry received'], depthCm: null };
+  }
+
+  const depthCm = hasDepthSensor(pkt) ? (pkt?.water_depth ?? null) : null;
   const critical: string[] = [];
   const warning: string[] = [];
   if (state.isDown) critical.push('Pole tilted / fallen');
@@ -43,6 +53,7 @@ export function classifyPole(
   if (depthCm !== null && depthCm >= floodLimit) warning.push(`Water at ${depthCm.toFixed(1)} cm, limit ${floodLimit} cm`);
 
   if (pkt.is_ml_anomaly) warning.push('ML anomaly');
+  if (typeof pkt.battery_pct === 'number' && pkt.battery_pct < 20) warning.push(`Low battery (${pkt.battery_pct}%)`);
   if (forecast?.status === 'MODEL_READY') {
     const peak = Math.max(...(['5', '10', '15'] as const).map((h) => forecast.horizons[h] ?? -Infinity));
     if (thresholdCm !== null && Number.isFinite(peak) && peak >= thresholdCm) warning.push(`Forecast reaches ${thresholdCm} cm limit`);

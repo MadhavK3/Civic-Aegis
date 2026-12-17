@@ -62,7 +62,7 @@ def test_each_network_keeps_exactly_one_gateway(registry):
     registry.delete(second.uid)
     assert sum(r == GATEWAY for r in roles(registry).values()) == 1
     added = registry.create(network=2)
-    assert added.role == GATEWAY and added.sensors == ["tilt_angle"]
+    assert added.role == GATEWAY and added.sensors == []
     assert registry.create(network=2, role=GATEWAY).role == GATEWAY
     assert registry.get(added.uid).role == RELAY
 

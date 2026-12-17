@@ -1,7 +1,7 @@
 import logging
 from typing import Dict, Any, List, Optional
 
-from app.core.hazards import DEFAULT_FLOOD_WARNING_CM, TILT_ALARM_DEG, VOLTAGE_ALARM_V, is_tilted
+from app.core.hazards import DEFAULT_FLOOD_WARNING_CM, VOLTAGE_ALARM_V, is_tilted
 
 logger = logging.getLogger("analytics.fusion")
 
@@ -48,7 +48,6 @@ class MultiSensorFusionEngine:
 
         volt = packet.get("voltage")
         depth = packet.get("water_depth")
-        tilt_angle = packet.get("tilt_angle")
 
         # 1. Electrical safety
         elec_risk = self.compute_electrocution_risk(volt, depth)
@@ -67,19 +66,18 @@ class MultiSensorFusionEngine:
                 "unit": "V",
             })
 
-        # 2. Structural Tilt & Landslide Detection (SW-520D and 6-Axis IMU Tilt Angle)
+        # 2. Structural Tilt Detection (SW-520D / mercury tilt switch)
         if is_tilted(packet):
             self._tilt_counters[pole_id] = self._tilt_counters.get(pole_id, 0) + 1
             if self._tilt_counters[pole_id] >= 2:
-                angle_str = f" ({tilt_angle:.1f}°)" if tilt_angle is not None else ""
                 alerts_to_raise.append({
                     "pole_id": pole_id,
-                    "alert_type": "landslide_tilt" if tilt_angle is not None and tilt_angle >= TILT_ALARM_DEG else "tilt_collapse",
+                    "alert_type": "tilt_collapse",
                     "severity": "critical",
-                    "title": f"Structural Tilt Hazard{angle_str}",
+                    "title": "Structural Tilt Hazard",
                     "description": "Sustained pole inclination breach confirmed across consecutive packets.",
-                    "trigger_value": float(tilt_angle) if tilt_angle is not None else None,
-                    "unit": "°" if tilt_angle is not None else "",
+                    "trigger_value": None,
+                    "unit": "",
                 })
         else:
             self._tilt_counters[pole_id] = 0

@@ -3,8 +3,8 @@ from typing import Any, Deque, Dict, List
 import numpy as np
 from sklearn.ensemble import IsolationForest
 
-# Minimum realistic physical jitter per feature [voltage, water_depth, current, tilt_angle]
-_FEATURE_NOISE_FLOOR = np.array([0.05, 0.2, 0.02, 0.1], dtype=float)
+# Minimum realistic physical jitter per feature [voltage, water_depth, rise_rate, upright_flag]
+_FEATURE_NOISE_FLOOR = np.array([0.05, 0.2, 0.05, 0.05], dtype=float)
 
 
 class PoleIsolationForestBank:
@@ -34,8 +34,8 @@ class PoleIsolationForestBank:
         return [
             num("voltage", 0.0),
             num("water_depth", 0.0),
-            num("current_a", 0.0),
-            num("tilt_angle", 0.0 if upright_flag == 1.0 else 25.0),
+            num("rise_rate", 0.0),
+            upright_flag,
         ]
 
     @staticmethod

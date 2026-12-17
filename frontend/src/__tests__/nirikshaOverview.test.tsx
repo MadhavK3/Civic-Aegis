@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import { classifyPole } from '../hooks/useNirikshaStatus';
 import { DashboardOverview } from '../components/dashboard/overview/DashboardOverview';
 import { resetLayout, setLayout } from '../state/nodes';
@@ -97,7 +97,8 @@ describe('DashboardOverview without telemetry', () => {
     expect(screen.getByText('No water-level readings in this window')).toBeTruthy();
 
     const map = screen.getByLabelText(/live sensor map/i);
-    expect(within(screen.getByLabelText('Select a node')).getAllByText('Offline')).toHaveLength(3);
-    expect(within(map).queryByText(/\d+(\.\d+)? cm/)).toBeNull();
+    expect(map).toBeTruthy();
+    expect(screen.getByText('No battery readings in this window')).toBeTruthy();
+    expect(screen.getByText('No voltage readings in this window')).toBeTruthy();
   });
 });

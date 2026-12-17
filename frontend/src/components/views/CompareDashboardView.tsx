@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import type { PoleId, TelemetryPacket, TimeRangeOption, PoleState } from '../../types/telemetry';
 import { pairByTime } from '../../utils/telemetrySeries';
-import { tiltAngleText, tiltSwitchText } from '../../utils/tilt';
+import { tiltSwitchText } from '../../utils/tilt';
 import { nodeTitle, useNodes, type NodeInfo, type SensorKind } from '../../state/nodes';
-import { TILT_ALARM_DEG, VOLTAGE_ALARM_V } from '../../constants/hazards';
+import { VOLTAGE_ALARM_V } from '../../constants/hazards';
 import { CompareChartCard, type ComparePoint } from '../charts/CompareChartCard';
 import { CompareControlsBar } from '../compare/CompareControlsBar';
 import { CompareMatrixTable, type ComparisonCell, type ComparisonMetricRow } from '../compare/CompareMatrixTable';
@@ -18,7 +18,16 @@ interface CompareDashboardViewProps {
   poleStateMap: Record<number, PoleState>;
 }
 
-type NumericKey = 'water_depth' | 'voltage' | 'current_a' | 'power' | 'tilt_angle' | 'anomaly_score';
+type NumericKey =
+  | 'water_depth'
+  | 'distance'
+  | 'rise_rate'
+  | 'us_quality'
+  | 'voltage'
+  | 'spikes_rejected'
+  | 'battery_pct'
+  | 'battery_v'
+  | 'anomaly_score';
 
 interface Metric {
   key: NumericKey;
@@ -32,21 +41,24 @@ interface Metric {
 
 const METRICS: Metric[] = [
   { key: 'water_depth', label: 'Water depth', unit: 'cm', digits: 1, sensors: ['water_depth'] },
-  { key: 'voltage', label: 'Voltage', unit: 'V', digits: 2, sensors: ['voltage', 'power_meter'], hazard: (v) => v > VOLTAGE_ALARM_V },
-  { key: 'current_a', label: 'Current', unit: 'A', digits: 3, sensors: ['power_meter'] },
-  { key: 'power', label: 'Power', unit: 'W', digits: 1, sensors: ['power_meter'] },
-  { key: 'tilt_angle', label: 'Tilt angle', unit: '°', digits: 1, sensors: ['tilt_angle'], hazard: (v) => v >= TILT_ALARM_DEG },
+  { key: 'distance', label: 'Distance', unit: 'cm', digits: 1, sensors: ['water_depth'] },
+  { key: 'rise_rate', label: 'Rise rate', unit: 'cm/min', digits: 1, sensors: ['water_depth'] },
+  { key: 'us_quality', label: 'Echo confidence', unit: '%', digits: 0, sensors: ['water_depth'] },
+  { key: 'voltage', label: 'AC voltage', unit: 'V', digits: 2, sensors: ['voltage'], hazard: (v) => v > VOLTAGE_ALARM_V },
+  { key: 'spikes_rejected', label: 'Spikes rejected', unit: '', digits: 0, sensors: [] },
+  { key: 'battery_pct', label: 'Battery percent', unit: '%', digits: 0, sensors: ['battery'] },
+  { key: 'battery_v', label: 'Battery voltage', unit: 'V', digits: 2, sensors: ['battery'] },
   { key: 'anomaly_score', label: 'Anomaly score', unit: '', digits: 3, sensors: [] }
 ];
 
 const carries = (node: NodeInfo | undefined, sensors: SensorKind[]) =>
   sensors.length === 0 || Boolean(node?.sensors.some((s) => sensors.includes(s)));
 
-const cellFor = (metric: Metric, node: NodeInfo | undefined, pkt: TelemetryPacket | null): ComparisonCell => {
-  const value = pkt?.[metric.key];
-  if (typeof value !== 'number') return { text: carries(node, metric.sensors) ? 'No data' : 'Not Connected' };
+const cellFor = (metric: Metric, _node: NodeInfo | undefined, pkt: TelemetryPacket | null): ComparisonCell => {
+  const raw = pkt?.[metric.key];
+  const value = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
   return {
-    text: `${value.toFixed(metric.digits)}${metric.unit === '°' ? '' : ' '}${metric.unit}`.trim(),
+    text: `${value.toFixed(metric.digits)}${metric.unit ? ` ${metric.unit}` : ''}`.trim(),
     value,
     hazard: metric.hazard?.(value)
   };
@@ -99,17 +111,12 @@ export const CompareDashboardView: React.FC<CompareDashboardViewProps> = ({
     return { text: !state || state.isOffline ? 'Offline' : 'Online' };
   };
   const tilt = (pkt: TelemetryPacket | null): ComparisonCell => ({ text: tiltSwitchText(pkt), hazard: pkt?.is_upright === false });
-  const angle = (pkt: TelemetryPacket | null): ComparisonCell => ({ text: tiltAngleText(pkt) });
 
   const rows: ComparisonMetricRow[] = [
     { key: 'status', label: 'Status', unit: '', a: status(uidA), b: status(uidB) },
-    { key: 'tilt', label: 'Tilt switch', unit: '', a: tilt(latestA), b: tilt(latestB) },
+    { key: 'tilt', label: 'Pole structure', unit: '', a: tilt(latestA), b: tilt(latestB) },
     ...shown.map((m) => ({ key: m.key, label: m.label, unit: m.unit, a: cellFor(m, nodeA, latestA), b: cellFor(m, nodeB, latestB) }))
   ];
-  // Both switch and angle are listed even when neither node has an angle sensor
-  if (!shown.some((m) => m.key === 'tilt_angle')) {
-    rows.splice(2, 0, { key: 'tilt_angle', label: 'Tilt angle', unit: '°', a: angle(latestA), b: angle(latestB) });
-  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>

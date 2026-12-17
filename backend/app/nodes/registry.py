@@ -16,9 +16,9 @@ GATEWAY = "gateway"
 RELAY = "relay"
 ROLES = (GATEWAY, RELAY)
 
-SENSORS = ("water_depth", "voltage", "power_meter", "tilt_switch", "tilt_angle")
-GATEWAY_SENSORS = ["tilt_angle"]
-RELAY_SENSORS = ["water_depth", "voltage", "tilt_switch"]
+SENSORS = ("water_depth", "voltage", "tilt_switch", "battery")
+GATEWAY_SENSORS: List[str] = []
+RELAY_SENSORS = ["water_depth", "voltage", "tilt_switch", "battery"]
 
 MAX_NODES = 500
 # How far one node's radio reaches
@@ -68,7 +68,7 @@ def legacy_layout() -> List[Node]:
     return [
         Node(uid=3, number=1, name="Gateway 1", role=GATEWAY, sensors=list(GATEWAY_SENSORS), legacy_pole_id=3),
         Node(uid=1, number=2, name="Node 2", sensors=list(RELAY_SENSORS), legacy_pole_id=1),
-        Node(uid=2, number=3, name="Node 3", sensors=["water_depth", "voltage", "power_meter", "tilt_switch"], legacy_pole_id=2),
+        Node(uid=2, number=3, name="Node 3", sensors=list(RELAY_SENSORS), legacy_pole_id=2),
     ]
 
 
@@ -154,6 +154,24 @@ class NodeRegistry:
                     return by_number
 
         return self._register_unplaced(key, packet.get("network"), reported)
+
+    def resolve_gateway(self, packet: Dict[str, Any]) -> Optional[Node]:
+        """Resolves a MESH_STATUS heartbeat to the network's gateway node."""
+        gateway_id = packet.get("gateway_id")
+        key = str(gateway_id) if gateway_id is not None else None
+        network = packet.get("network")
+        live = self.nodes()
+        if key is not None:
+            for node in live:
+                if node.hardware_id == key:
+                    return node
+        gw = self._gateway_of(network) if network is not None else next((n for n in live if n.role == GATEWAY), None)
+        if gw is not None:
+            if key is not None and gw.hardware_id is None:
+                gw.hardware_id = key
+                self.dirty = True
+            return gw
+        return None
 
     def _register_unplaced(self, hardware_id: str, network: Optional[int], reported: Optional[int]) -> Optional[Node]:
         if len(self.nodes()) >= MAX_NODES:

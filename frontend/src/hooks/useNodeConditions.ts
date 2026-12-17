@@ -5,6 +5,8 @@ import { OFFLINE_STATE, type LatestByNode } from './useHazardDetection';
 import type { PoleMapStatus } from '../components/map/LeafletPoleMap';
 import { CONDITION_STYLE } from '../theme/tokens';
 
+import { useNodes } from '../state/nodes';
+
 export function useNodeConditions(
   uids: number[],
   latestByNode: LatestByNode,
@@ -12,9 +14,11 @@ export function useNodeConditions(
   forecasts: Partial<Record<number, WebSocketFloodForecast>>,
   thresholds: Record<number, number | null>
 ): Record<number, PoleConditionInfo> {
+  const nodes = useNodes();
   const out: Record<number, PoleConditionInfo> = {};
   for (const id of uids) {
-    out[id] = classifyPole(id, latestByNode[id] ?? null, states[id] ?? OFFLINE_STATE, forecasts[id], thresholds[id] ?? null);
+    const node = nodes.find((n) => n.uid === id);
+    out[id] = classifyPole(id, latestByNode[id] ?? null, states[id] ?? OFFLINE_STATE, forecasts[id], thresholds[id] ?? null, node?.sensors);
   }
   return out;
 }

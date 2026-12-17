@@ -19,84 +19,44 @@
       "unit": null,
       "status": "CONNECTED"
     },
-    "tilt_angle": {
-      "value": null,
-      "unit": "deg",
-      "status": "NOT_CONNECTED"
-    },
-    "pitch": {
-      "value": null,
-      "unit": "deg",
-      "status": "NOT_CONNECTED"
-    },
-    "roll": {
-      "value": null,
-      "unit": "deg",
-      "status": "NOT_CONNECTED"
-    },
     "water_depth": {
       "value": 4.5,
       "unit": "cm",
       "status": "CONNECTED"
+    },
+    "distance": {
+      "value": null,
+      "unit": "cm",
+      "status": "NOT_CONNECTED"
+    },
+    "rise_rate": {
+      "value": null,
+      "unit": "cm/min",
+      "status": "NOT_CONNECTED"
+    },
+    "us_quality": {
+      "value": null,
+      "unit": "%",
+      "status": "NOT_CONNECTED"
     },
     "voltage": {
       "value": 0.0,
       "unit": "V",
       "status": "CONNECTED"
     },
-    "current": {
+    "spikes_rejected": {
       "value": null,
-      "unit": "A",
+      "unit": "count",
       "status": "NOT_CONNECTED"
     },
-    "power": {
+    "battery_pct": {
       "value": null,
-      "unit": "W",
+      "unit": "%",
       "status": "NOT_CONNECTED"
     },
-    "energy": {
+    "battery_v": {
       "value": null,
-      "unit": "kWh",
-      "status": "NOT_CONNECTED"
-    },
-    "frequency": {
-      "value": null,
-      "unit": "Hz",
-      "status": "NOT_CONNECTED"
-    },
-    "power_factor": {
-      "value": null,
-      "unit": null,
-      "status": "NOT_CONNECTED"
-    },
-    "accel_x": {
-      "value": null,
-      "unit": "m/s2",
-      "status": "NOT_CONNECTED"
-    },
-    "accel_y": {
-      "value": null,
-      "unit": "m/s2",
-      "status": "NOT_CONNECTED"
-    },
-    "accel_z": {
-      "value": null,
-      "unit": "m/s2",
-      "status": "NOT_CONNECTED"
-    },
-    "gyro_x": {
-      "value": null,
-      "unit": "deg/s",
-      "status": "NOT_CONNECTED"
-    },
-    "gyro_y": {
-      "value": null,
-      "unit": "deg/s",
-      "status": "NOT_CONNECTED"
-    },
-    "gyro_z": {
-      "value": null,
-      "unit": "deg/s",
+      "unit": "V",
       "status": "NOT_CONNECTED"
     }
   },

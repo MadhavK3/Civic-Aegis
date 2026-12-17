@@ -53,9 +53,10 @@ export default function App() {
   const nodes = useNodes();
   const uids = useMemo(() => nodes.map((n) => n.uid), [nodes]);
 
-  // The selected node lives in the address, so a link or a refresh keeps it
+  // The selected node lives in the address, so a link or a refresh keeps it (default to first sensor node)
   const requestedPole = Number(searchParams.get(NODE_PARAM));
-  const activePoleTab: PoleId = Number.isInteger(requestedPole) && uids.includes(requestedPole) ? requestedPole : (uids[0] ?? 0);
+  const defaultPole = nodes.find((n) => n.sensors.length > 0)?.uid ?? uids[0] ?? 0;
+  const activePoleTab: PoleId = Number.isInteger(requestedPole) && uids.includes(requestedPole) ? requestedPole : defaultPole;
   const setActivePoleTab = useCallback(
     (uid: PoleId) =>
       setSearchParams(

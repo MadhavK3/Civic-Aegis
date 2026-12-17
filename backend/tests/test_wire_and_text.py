@@ -25,16 +25,16 @@ def test_a_missing_reading_is_never_zero():
         assert reading["value"] is None and reading["status"] == "NOT_CONNECTED"
 
 
-def test_the_two_tilt_readings_are_independent():
-    switch = to_wire({"pole_id": 1, "is_upright": False, "timestamp": 0})["sensors"]
-    assert switch["tilted"]["value"] is True and switch["tilt_angle"]["value"] is None
-    angle = to_wire({"pole_id": 1, "tilt_angle": 20.0, "timestamp": 0})["sensors"]
-    assert angle["tilted"]["value"] is None and angle["tilt_angle"]["value"] == 20.0
+def test_tilt_switch_and_battery_fields_are_wired():
+    switch = to_wire({"pole_id": 1, "is_upright": False, "battery_pct": 85, "battery_v": 4.05, "timestamp": 0})["sensors"]
+    assert switch["tilted"]["value"] is True
+    assert switch["battery_pct"]["value"] == 85
+    assert switch["battery_v"]["value"] == 4.05
 
 
 def test_status_and_unknown_nodes():
     assert hazard_status({"voltage": 6.0}) == "CRITICAL"
-    assert hazard_status({"tilt_angle": 15.0}) == "CRITICAL"
+    assert hazard_status({"is_upright": False}) == "CRITICAL"
     assert hazard_status({"is_ml_anomaly": True}) == "WARNING"
     assert hazard_status({"voltage": 5.0}) == "NORMAL"
     document = to_wire({"pole_id": 77, "timestamp": 0, "flood_forecast": {"status": "WARMING_UP"}})

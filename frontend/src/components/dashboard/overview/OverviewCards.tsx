@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import { AlertTriangle, Info, ArrowRight, Waves, X, Clock, TrendingUp, BarChart3, HeartPulse, Cpu, Database, Radio, BellOff, Activity, Zap } from 'lucide-react';
 import { apiFetch } from '../../../api/client';
 import type { PersistentAlert } from '../../../types/telemetry';
@@ -80,31 +81,96 @@ interface SystemStatusCardProps {
   sensorsDetail: string;
   databaseOk: boolean | null;
   streamOk: boolean;
+  healthy?: number;
+  warning?: number;
+  offline?: number;
 }
 
-export const SystemStatusCard: React.FC<SystemStatusCardProps> = ({ sensorsOk, sensorsDetail, databaseOk, streamOk }) => {
+export const SystemStatusCard: React.FC<SystemStatusCardProps> = ({
+  sensorsOk,
+  sensorsDetail,
+  databaseOk,
+  streamOk,
+  healthy = 0,
+  warning = 0,
+  offline = 0
+}) => {
   const rows = [
     { label: 'Sensors', icon: Cpu, ok: sensorsOk, detail: sensorsDetail },
     { label: 'Database', icon: Database, ok: databaseOk === true, detail: databaseOk === null ? 'Status unknown' : databaseOk ? 'PostgreSQL connected' : 'PostgreSQL not connected' },
     { label: 'Live Stream', icon: Radio, ok: streamOk, detail: streamOk ? 'WebSocket connected' : 'WebSocket disconnected' }
   ];
   const issues = rows.filter((r) => !r.ok).length;
+  const totalNodes = healthy + warning + offline;
+  const aliveNodes = healthy + warning;
+  const pieData = [
+    { name: 'Healthy', value: healthy, color: colors.normal },
+    { name: 'Warning', value: warning, color: colors.warning },
+    { name: 'Offline', value: offline, color: '#cbd5e1' }
+  ].filter((d) => d.value > 0);
+
   return (
-    <Card title="System Status" padding="18px 18px 16px">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700, color: colors.ink, marginTop: '-6px', marginBottom: '12px' }}>
-        <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: issues ? colors.warning : colors.normal }} />
-        {issues ? `${issues} of 3 Systems Degraded` : 'All Systems Online'}
+    <Card title="System Status" padding="16px 18px">
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', paddingBottom: '12px', borderBottom: `1px solid ${colors.border}` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px', fontWeight: 700, color: colors.ink }}>
+          <span style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: issues ? colors.warning : colors.normal }} />
+          {issues ? `${issues} of 3 Systems Degraded` : 'All Systems Online'}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '18px' }}>
+          {rows.map(({ label, icon: Icon, ok, detail }) => (
+            <div key={label} title={detail} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: colors.text }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Icon size={14} color={ok ? colors.blue : colors.textMuted} />
+                {label}
+              </span>
+              <SignalBars ok={ok} title={`${label}: ${detail}`} />
+            </div>
+          ))}
+        </div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-        {rows.map(({ label, icon: Icon, ok, detail }) => (
-          <div key={label} title={detail} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '13px', color: colors.text }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <Icon size={14} color={ok ? colors.blue : colors.textMuted} />
-              {label}
-            </span>
-            <SignalBars ok={ok} title={`${label}: ${detail}`} />
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '18px', paddingTop: '14px', flex: 1 }}>
+        <div style={{ width: '112px', height: '112px', position: 'relative', flexShrink: 0 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={pieData.length ? pieData : [{ name: 'No nodes', value: 1, color: '#e2e8f0' }]}
+                dataKey="value"
+                innerRadius={34}
+                outerRadius={50}
+                paddingAngle={pieData.length > 1 ? 3 : 0}
+                stroke="none"
+                isAnimationActive={false}
+              >
+                {(pieData.length ? pieData : [{ name: 'No nodes', value: 1, color: '#e2e8f0' }]).map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip formatter={(v, name) => [`${v} nodes`, String(name)]} contentStyle={{ borderRadius: '6px', border: `1px solid ${colors.border}`, fontSize: '12px' }} />
+            </PieChart>
+          </ResponsiveContainer>
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+            <span style={{ fontSize: '16px', fontWeight: 700, color: colors.ink, lineHeight: 1.1 }}>{aliveNodes}/{totalNodes}</span>
+            <span style={{ fontSize: '10.5px', color: colors.textMuted }}>Alive</span>
           </div>
-        ))}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 600, color: colors.ink }}>Node Health Breakdown</div>
+          {[
+            { label: 'Healthy', count: healthy, color: colors.normal },
+            { label: 'Warning', count: warning, color: colors.warning },
+            { label: 'Offline', count: offline, color: '#94a3b8' }
+          ].map((item) => (
+            <div key={item.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12.5px', color: colors.text }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                <span style={{ width: '9px', height: '9px', borderRadius: '50%', backgroundColor: item.color }} />
+                {item.label}
+              </span>
+              <strong style={{ color: colors.ink }}>{item.count}</strong>
+            </div>
+          ))}
+        </div>
       </div>
     </Card>
   );

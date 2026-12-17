@@ -195,6 +195,8 @@ class SerialManager:
     def _extract_json(raw_str: str) -> Optional[str]:
         if "MESH_JSON:" in raw_str:
             return raw_str.split("MESH_JSON:", 1)[1].strip()
+        if "MESH_STATUS:" in raw_str:
+            return raw_str.split("MESH_STATUS:", 1)[1].strip()
         if "{" in raw_str and "}" in raw_str:
             start = raw_str.find("{")
             end = raw_str.rfind("}") + 1

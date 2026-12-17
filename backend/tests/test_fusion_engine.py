@@ -63,12 +63,12 @@ class TestMultiSensorFusionEngine:
         alerts_p1 = fusion.evaluate_hazards({"pole_id": 1, "is_upright": False})
         assert any(a["alert_type"] == "tilt_collapse" for a in alerts_p1)
 
-    def test_imu_landslide_tilt_detection(self):
+    def test_tilt_switch_collapse_detection(self):
         fusion = MultiSensorFusionEngine()
-        packet = {"pole_id": 3, "tilt_angle": 18.5, "is_upright": False}
+        packet = {"pole_id": 3, "is_upright": False}
         assert fusion.evaluate_hazards(packet) == []
         alerts = fusion.evaluate_hazards(packet)
-        assert any(a["alert_type"] == "landslide_tilt" for a in alerts)
+        assert any(a["alert_type"] == "tilt_collapse" for a in alerts)
 
     def test_voltage_none_packet_evaluation(self):
         fusion = MultiSensorFusionEngine()

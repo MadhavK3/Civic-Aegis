@@ -120,7 +120,7 @@ class AssistantToolbox:
         rows = await get_telemetry_series(
             time.time() - minutes * 60, max(1.0, minutes * 60 / 30), pole_id=uid, stream=stream_selector.active
         )
-        keys = ("water_depth", "voltage", "current_a", "tilt_angle")
+        keys = ("water_depth", "distance", "rise_rate", "us_quality", "voltage", "battery_pct", "battery_v", "spikes_rejected")
         return [
             {"time": iso_utc(row["timestamp"]), **{k: row[k] for k in keys if row.get(k) is not None}}
             for row in rows

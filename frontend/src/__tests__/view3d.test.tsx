@@ -47,7 +47,7 @@ const canvasContext = new Proxy({} as Record<string, unknown>, {
 const layout = () => {
   const site = makeLayout();
   site.nodes[1].sensors = ['water_depth', 'voltage', 'tilt_switch'];
-  site.nodes[2].sensors = ['voltage', 'power_meter', 'tilt_angle'];
+  site.nodes[2].sensors = ['voltage', 'battery'];
   return site;
 };
 
@@ -75,9 +75,9 @@ describe('3D node inspection', () => {
         origin={seq % 2 ? { x: 5, y: 5 } : null}
         poles={poles}
         packets={{
-          1: packet(1, seq, { tilt_angle: 20, pitch: 3, roll: 4, is_upright: null }),
+          1: packet(1, seq, { uptime_s: 120, mesh_nodes: 2 }),
           2: packet(2, seq, { water_depth: 40, voltage: 9, is_upright: false }),
-          3: packet(3, seq, { power: 4, is_upright: true })
+          3: packet(3, seq, { battery_pct: 80, battery_v: 4.0, is_upright: true })
         }}
         poleStateMap={{ [uid]: { isDown: false, isOffline: !online, secondsSince: 3 } }}
         statusByPole={{ 1: { online, hazard: null }, 2: { online, hazard: 'Tilted' }, 3: { online: false, hazard: null } }}
@@ -174,19 +174,22 @@ describe('3D node inspection', () => {
 describe('hardware on a node', () => {
   it('follows the sensors ticked in Site Setup', () => {
     expect(hardwareFor(undefined).map((m) => m.id)).toEqual(['esp32']);
-    const meter = hardwareFor(makeNode(1, { role: 'gateway', sensors: ['voltage', 'power_meter'] }));
-    expect(meter.map((m) => m.id)).toEqual(['esp32', 'pzem', 'usb']);
-    const relay = hardwareFor(makeNode(2, { sensors: ['water_depth', 'voltage', 'tilt_switch', 'tilt_angle'] }));
+    const gw = hardwareFor(makeNode(1, { role: 'gateway', sensors: ['voltage', 'battery'] }));
+    expect(gw.map((m) => m.id)).toEqual(['esp32', 'zmpt101b', 'lipo', 'usb']);
+    const relay = hardwareFor(makeNode(2, { sensors: ['water_depth', 'voltage', 'tilt_switch', 'battery'] }));
     const live = makePacket({
       is_upright: true,
-      tilt_angle: 5,
+      battery_pct: 85,
+      battery_v: 4.05,
       sensors: {
         water_depth: { val: 3, status: 'CONNECTED', unit: 'cm' },
-        voltage: { val: null, status: 'NOT_CONNECTED', unit: 'V' }
+        voltage: { val: null, status: 'NOT_CONNECTED', unit: 'V' },
+        battery_pct: { val: 85, status: 'CONNECTED', unit: '%' },
+        battery_v: { val: 4.05, status: 'CONNECTED', unit: 'V' }
       }
     });
-    const [mcu, ultrasonic, voltage, tilt, imu] = relay;
-    expect([moduleState(mcu, null, true), moduleState(mcu, live, false)]).toEqual(['no_data', 'stale']);
+    const [mcu, ultrasonic, voltage, tilt, battery] = relay;
+    expect([moduleState(mcu, null, true), moduleState(mcu, live, false)]).toEqual(['live', 'stale']);
     expect([moduleState(ultrasonic, live, true), moduleState(voltage, live, true), moduleState(voltage, null, true)]).toEqual([
       'live',
       'not_connected',
@@ -196,10 +199,8 @@ describe('hardware on a node', () => {
     expect(moduleReading(voltage, live)).toBeNull();
     expect(moduleReading(tilt, live)).toBe('Upright');
     expect(moduleReading(tilt, null)).toBeNull();
-    expect(moduleReading(imu, live)).toContain('5.0');
+    expect(moduleReading(battery, live)).toBe('85% (4.05 V)');
     expect(moduleReading(mcu, live)).toBeNull();
-    expect(moduleReading(meter[1], makePacket({ voltage: 230, power: 4 }))).toBe('230.0 V, 4.0 W');
-    expect(moduleReading(meter[1], null)).toBeNull();
     expect(reading(null, 'voltage')).toBeNull();
     expect(getNode(99)).toBeUndefined();
   });

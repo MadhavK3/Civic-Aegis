@@ -11,19 +11,19 @@ export const makeNode = (uid: number, overrides: Partial<NodeInfo> = {}): NodeIn
   lat: 18.52 + uid / 1000,
   lng: 73.85 + uid / 1000,
   radius: 170,
-  sensors: ['water_depth', 'voltage', 'tilt_switch'],
+  sensors: ['water_depth', 'voltage', 'tilt_switch', 'battery'],
   hardware_id: null,
   placed: true,
   ...overrides
 });
 
-/** Three nodes: a gateway with an angle sensor and two relays. */
+/** Three nodes: a gateway with no sensors and two relays. */
 export const makeLayout = (): Layout => ({
   networks: [{ number: 1, name: 'Network 1', serial_port: null }],
   nodes: [
-    makeNode(1, { role: 'gateway', sensors: ['tilt_angle'] }),
+    makeNode(1, { role: 'gateway', sensors: [] }),
     makeNode(2),
-    makeNode(3, { sensors: ['water_depth', 'voltage', 'power_meter', 'tilt_switch'] })
+    makeNode(3)
   ]
 });
 
@@ -33,11 +33,14 @@ export const makePacket = (overrides: Partial<TelemetryPacket> = {}): TelemetryP
   pole_id: 2,
   status: 'NORMAL',
   is_upright: true,
-  tilt_angle: null,
   voltage: 0.4,
   water_depth: 4.2,
-  current_a: null,
-  power: null,
+  distance: 65.8,
+  rise_rate: 0.0,
+  us_quality: 98,
+  spikes_rejected: 0,
+  battery_pct: 88,
+  battery_v: 4.05,
   anomaly_score: 0.2,
   is_ml_anomaly: false,
   ...overrides

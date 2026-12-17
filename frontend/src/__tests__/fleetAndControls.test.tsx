@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FleetNodesView } from '../components/views/FleetNodesView';
 import { MarkdownContent } from '../components/assistant/MarkdownContent';
@@ -107,14 +107,14 @@ describe('fleet page', () => {
     stubFetch({ '/api/ports': { current_port: null, is_connected: true }, '/api/mqtt': { enabled: false } });
     setLayout(makeLayout());
     render(<FleetNodesView poleStateMap={states} latestByNode={{ 1: makePacket({ pole_id: 1 }) }} onSelectPole={vi.fn()} />);
-    for (const name of [/^Actions for Node 1/, /^Actions for Node 2/]) {
+    for (const name of [/^Actions for Node 1/, /^Actions for Node 3/]) {
       click(name);
       await act(async () => {
         fireEvent.click(screen.getByRole('menuitem', { name: /Check connection/ }));
       });
     }
-    await waitFor(() => expect(screen.getByText(/packets arriving/)).toBeTruthy());
-    expect(screen.getByText(/No packets received from Node 2 yet/)).toBeTruthy();
+    expect(await screen.findByText(/Node 1 packets arriving/)).toBeTruthy();
+    expect(screen.getByText(/No packets received from Node 3/)).toBeTruthy();
   });
 });
 

@@ -49,7 +49,18 @@ export const FleetNodesView: React.FC<FleetNodesViewProps> = ({
     [nodes, latestByNode]
   );
 
-  const isOnline = useCallback((pole: FleetPole) => Boolean(pole.packet) && poleStateMap[pole.id]?.isOffline === false, [poleStateMap]);
+  const isOnline = useCallback((pole: FleetPole) => poleStateMap[pole.id]?.isOffline === false, [poleStateMap]);
+
+  const networkStats = useMemo(() => {
+    const map: Record<number, { onlineRelays: number; totalRelays: number }> = {};
+    for (const p of allPoles) {
+      if (p.isRoot) continue;
+      const entry = (map[p.node.network] ??= { onlineRelays: 0, totalRelays: 0 });
+      entry.totalRelays += 1;
+      if (isOnline(p)) entry.onlineRelays += 1;
+    }
+    return map;
+  }, [allPoles, isOnline]);
 
   const filteredPoles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -113,6 +124,7 @@ export const FleetNodesView: React.FC<FleetNodesViewProps> = ({
               packet={pole.packet}
               state={poleStateMap[pole.id]}
               isRoot={pole.isRoot}
+              relaySummary={pole.isRoot ? networkStats[pole.node.network] : undefined}
               site={isPlaced(pole.node) ? { lat: pole.node.lat, lng: pole.node.lng } : null}
               onSelectPole={onSelectPole}
               onExpandMap={setMapPoleId}

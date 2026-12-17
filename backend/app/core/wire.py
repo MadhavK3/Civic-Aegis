@@ -15,22 +15,14 @@ SCHEMA_VERSION = 1
 
 # wire name -> (internal key, unit)
 SENSOR_FIELDS = {
-    "tilt_angle": ("tilt_angle", "deg"),
-    "pitch": ("pitch", "deg"),
-    "roll": ("roll", "deg"),
     "water_depth": ("water_depth", "cm"),
+    "distance": ("distance", "cm"),
+    "rise_rate": ("rise_rate", "cm/min"),
+    "us_quality": ("us_quality", "%"),
     "voltage": ("voltage", "V"),
-    "current": ("current_a", "A"),
-    "power": ("power", "W"),
-    "energy": ("energy", "kWh"),
-    "frequency": ("frequency", "Hz"),
-    "power_factor": ("pf", None),
-    "accel_x": ("accel_x", "m/s2"),
-    "accel_y": ("accel_y", "m/s2"),
-    "accel_z": ("accel_z", "m/s2"),
-    "gyro_x": ("gyro_x", "deg/s"),
-    "gyro_y": ("gyro_y", "deg/s"),
-    "gyro_z": ("gyro_z", "deg/s"),
+    "spikes_rejected": ("spikes_rejected", "count"),
+    "battery_pct": ("battery_pct", "%"),
+    "battery_v": ("battery_v", "V"),
 }
 
 
@@ -100,4 +92,11 @@ def to_wire(packet: Dict[str, Any], registry: NodeRegistry = node_registry) -> D
     }
     if packet.get("flood_forecast"):
         document["forecast"] = packet["flood_forecast"]
+    if packet.get("packet_type") == "status" or packet.get("uptime_s") is not None or packet.get("mesh_nodes") is not None:
+        document["gateway"] = {
+            "is_heartbeat": packet.get("packet_type") == "status",
+            "uptime_s": packet.get("uptime_s"),
+            "mesh_nodes": packet.get("mesh_nodes"),
+            "all_online": packet.get("all_online"),
+        }
     return document

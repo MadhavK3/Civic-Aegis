@@ -5,18 +5,36 @@ import {
   Network,
   Activity,
   Zap,
-  Droplet,
-  RotateCcw,
   Waves,
-  Radio,
+  Ruler,
+  TrendingUp,
+  Signal,
+  ShieldCheck,
+  Filter,
+  BatteryCharging,
+  Battery,
   BarChart3,
   ArrowRight,
   RefreshCw,
   ExternalLink,
-  Maximize
+  Maximize,
+  Router
 } from 'lucide-react';
 import type { PoleId, TelemetryPacket, PoleState } from '../../types/telemetry';
 import type { NodeInfo, SensorKind } from '../../state/nodes';
+import {
+  batteryPctSeverity,
+  batteryVoltSeverity,
+  echoConfidenceSeverity,
+  formatUptime,
+  numOrZero,
+  riseRateSeverity,
+  spikesSeverity,
+  structureSeverity,
+  voltageSeverity,
+  waterDepthSeverity,
+  type MetricSeverity
+} from '../../utils/severity';
 import { FleetMapThumb } from './FleetMapThumb';
 import { useConnectionCheck } from './useConnectionCheck';
 
@@ -27,37 +45,11 @@ interface FleetNodeCardProps {
   packet: TelemetryPacket | null;
   state?: PoleState;
   isRoot: boolean;
+  relaySummary?: { onlineRelays: number; totalRelays: number };
   site: { lat: number; lng: number } | null;
   onSelectPole: (id: PoleId) => void;
   onExpandMap: (id: PoleId) => void;
 }
-
-type Reading =
-  | { kind: 'value'; text: string }
-  | { kind: 'not_connected' }
-  | { kind: 'none' };
-
-type NumericField = 'voltage' | 'current_a' | 'water_depth' | 'tilt_angle';
-
-const SCHEMA_KEY: Record<NumericField, string> = {
-  voltage: 'voltage',
-  current_a: 'current',
-  water_depth: 'water_depth',
-  tilt_angle: 'tilt_angle'
-};
-
-const numeric = (pkt: TelemetryPacket | null, field: NumericField, format: (v: number) => string): Reading => {
-  if (!pkt) return { kind: 'none' };
-  if (pkt.sensors?.[SCHEMA_KEY[field]]?.status === 'NOT_CONNECTED') return { kind: 'not_connected' };
-  const v = pkt[field];
-  return typeof v === 'number' && Number.isFinite(v) ? { kind: 'value', text: format(v) } : { kind: 'not_connected' };
-};
-
-const tiltSwitch = (pkt: TelemetryPacket | null): Reading => {
-  if (!pkt) return { kind: 'none' };
-  if (pkt.is_upright === null || pkt.is_upright === undefined) return { kind: 'not_connected' };
-  return { kind: 'value', text: pkt.is_upright ? 'Upright' : 'Tilted' };
-};
 
 const relativeAge = (seconds: number) => {
   if (seconds < 10) return 'Just now';
@@ -77,6 +69,14 @@ const useNow = (intervalMs: number) => {
   return now;
 };
 
+interface MetricRow {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  text: string;
+  severity: MetricSeverity;
+}
+
 export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
   node,
   name,
@@ -84,16 +84,18 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
   packet,
   state,
   isRoot,
+  relaySummary,
   site,
   onSelectPole,
   onExpandMap
 }) => {
   const id = node.uid;
   const now = useNow(5000);
-  const online = Boolean(packet) && state?.isOffline === false;
-  const isDown = Boolean(state?.isDown);
-  const ageSeconds = packet ? Math.max(0, Math.round(now / 1000 - packet.timestamp)) : null;
-  const { checking, report, run } = useConnectionCheck(id, state?.secondsSince ?? ageSeconds, Boolean(packet));
+  const online = state?.isOffline === false;
+  const hasSensors = node.sensors.length > 0;
+  const isDown = hasSensors && Boolean(state?.isDown);
+  const ageSeconds = packet ? Math.max(0, Math.round(now / 1000 - packet.timestamp)) : state?.secondsSince ?? null;
+  const { checking, report, run } = useConnectionCheck(id, state?.secondsSince ?? ageSeconds, Boolean(packet) || online);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -115,31 +117,64 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
     };
   }, [menuOpen]);
 
+  const depth = numOrZero(packet, 'water_depth');
+  const dist = numOrZero(packet, 'distance');
+  const riseRate = numOrZero(packet, 'rise_rate');
+  const usQual = numOrZero(packet, 'us_quality');
+  const volt = numOrZero(packet, 'voltage');
+  const spikes = numOrZero(packet, 'spikes_rejected');
+  const battPct = numOrZero(packet, 'battery_pct');
+  const battV = numOrZero(packet, 'battery_v');
+  const upright = packet?.is_upright;
+
+  const fitted = (...kinds: SensorKind[]) => kinds.some((k) => node.sensors.includes(k));
+  const sev = (s: MetricSeverity): MetricSeverity => (!online ? 'offline' : s);
+
+  const sensorRows: MetricRow[] = hasSensors
+    ? [
+        ...(fitted('water_depth')
+          ? [
+              { key: 'water_depth', label: 'Water depth', icon: <Waves size={17} color="#2563eb" />, text: `${depth.toFixed(1)} cm`, severity: sev(waterDepthSeverity(depth)) },
+              { key: 'distance', label: 'Distance', icon: <Ruler size={17} color="#0284c7" />, text: `${dist.toFixed(1)} cm`, severity: sev('normal') },
+              { key: 'rise_rate', label: 'Rise rate', icon: <TrendingUp size={17} color="#2563eb" />, text: `${riseRate.toFixed(1)} cm/min`, severity: sev(riseRateSeverity(riseRate)) },
+              { key: 'us_quality', label: 'Echo confidence', icon: <Signal size={17} color="#0d9488" />, text: `${Math.round(usQual)}%`, severity: sev(echoConfidenceSeverity(usQual)) }
+            ]
+          : []),
+        ...(fitted('voltage')
+          ? [{ key: 'voltage', label: 'AC voltage', icon: <Zap size={17} color="#f59e0b" />, text: `${volt.toFixed(2)} V`, severity: sev(voltageSeverity(volt)) }]
+          : []),
+        ...(fitted('tilt_switch')
+          ? [{ key: 'structure', label: 'Pole structure', icon: <ShieldCheck size={17} color="#14b8a6" />, text: upright === false ? 'Tilted' : upright === true ? 'Upright' : '0', severity: sev(structureSeverity(upright)) }]
+          : []),
+        { key: 'spikes', label: 'Spikes rejected', icon: <Filter size={17} color="#6366f1" />, text: `${Math.round(spikes)}`, severity: sev(spikesSeverity(spikes)) },
+        ...(fitted('battery') || typeof packet?.battery_pct === 'number' || typeof packet?.battery_v === 'number'
+          ? [
+              { key: 'battery_pct', label: 'Battery percent', icon: <BatteryCharging size={17} color="#16a34a" />, text: `${Math.round(battPct)}%`, severity: sev(batteryPctSeverity(battPct)) },
+              { key: 'battery_v', label: 'Battery voltage', icon: <Battery size={17} color="#16a34a" />, text: `${battV.toFixed(2)} V`, severity: sev(batteryVoltSeverity(battV)) }
+            ]
+          : [])
+      ]
+    : [];
+
+  const anyCritical = online && sensorRows.some((r) => r.severity === 'critical');
+  const anyWarning = online && !anyCritical && (sensorRows.some((r) => r.severity === 'warning') || Boolean(packet?.is_ml_anomaly));
+
   const badge = isDown && packet
     ? { cls: 'is-hazard', text: 'TILTED' }
-    : online
-      ? { cls: 'is-online', text: 'ONLINE' }
-      : { cls: 'is-offline', text: 'OFFLINE' };
+    : anyCritical
+      ? { cls: 'is-hazard', text: 'CRITICAL' }
+      : anyWarning
+        ? { cls: 'is-warning', text: 'WARNING' }
+        : online
+          ? { cls: 'is-online', text: 'ONLINE' }
+          : { cls: 'is-offline', text: 'OFFLINE' };
 
-  const lastSeen = packet && ageSeconds !== null ? relativeAge(ageSeconds) : 'Waiting for data';
+  const lastSeen = ageSeconds !== null ? relativeAge(ageSeconds) : 'Waiting for data';
   const lastSeenTitle = packet ? new Date(packet.timestamp * 1000).toLocaleString() : 'No packet received from this node yet';
   const meshNodeId = String(packet?.mesh_node_id ?? node.hardware_id ?? 'Not linked');
 
-  const fitted = (...kinds: SensorKind[]) => kinds.some((k) => node.sensors.includes(k));
-  const allRows: { key: string; label: string; show: boolean; icon: React.ReactNode; reading: Reading }[] = [
-    { key: 'voltage', label: 'Water probe voltage', show: fitted('voltage', 'power_meter'), icon: <Zap size={19} color="#f59e0b" fill="#fcd34d" />, reading: numeric(packet, 'voltage', (v) => `${v.toFixed(2)} V`) },
-    { key: 'current', label: 'Current', show: fitted('power_meter'), icon: <Droplet size={19} color="#2563eb" fill="#3b82f6" />, reading: numeric(packet, 'current_a', (v) => `${v.toFixed(3)} A`) },
-    { key: 'tilt', label: 'Tilt switch', show: fitted('tilt_switch'), icon: <RotateCcw size={19} color="#14b8a6" strokeWidth={2.4} />, reading: tiltSwitch(packet) },
-    { key: 'depth', label: 'Water depth', show: fitted('water_depth'), icon: <Waves size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'water_depth', (v) => `${v.toFixed(1)} cm`) },
-    { key: 'imu', label: 'Tilt angle', show: fitted('tilt_angle'), icon: <Radio size={19} color="#2563eb" strokeWidth={2.4} />, reading: numeric(packet, 'tilt_angle', (v) => `${v.toFixed(1)}°`) }
-  ];
-  const rows = allRows.filter((r) => r.show);
-
   const rawScore = packet?.anomaly_score;
-  const score = typeof rawScore === 'number' && Number.isFinite(rawScore) ? rawScore : null;
-
-  const valueClass = (r: Reading) => (r.kind === 'none' ? 'is-none' : r.kind === 'not_connected' ? 'is-nc' : online ? '' : 'is-stale');
-  const dotClass = (r: Reading) => (r.kind !== 'value' ? (r.kind === 'none' ? '' : 'is-off') : online ? 'is-live' : 'is-stale');
+  const score = hasSensors && typeof rawScore === 'number' && Number.isFinite(rawScore) ? rawScore : null;
 
   const action = !online
     ? { cls: 'is-outline', label: 'Check Connection', icon: <RefreshCw size={18} className={checking ? 'nk-fleet-spin' : undefined} />, onClick: run }
@@ -147,10 +182,13 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
       ? { cls: 'is-navy', label: 'View Live Data', icon: <BarChart3 size={18} />, onClick: () => onSelectPole(id) }
       : { cls: 'is-soft', label: 'View Detailed Analytics', icon: <BarChart3 size={18} />, onClick: () => onSelectPole(id) };
 
+  const relaysOnline = relaySummary?.onlineRelays ?? 0;
+  const relaysTotal = relaySummary?.totalRelays ?? 0;
+
   return (
-    <article className={`nk-fleet-card${isDown && packet ? ' is-hazard' : ''}`} aria-label={`${name}, ${badge.text.toLowerCase()}`}>
+    <article className={`nk-fleet-card${anyCritical || (isDown && packet) ? ' is-hazard' : anyWarning ? ' is-warning' : ''}`} aria-label={`${name}, ${badge.text.toLowerCase()}`}>
       <header className="nk-fleet-card__head">
-        <span className={`nk-pole-tag${isDown && packet ? ' nk-pole-tag--critical' : ''}`} aria-hidden="true">
+        <span className={`nk-pole-tag${anyCritical || (isDown && packet) ? ' nk-pole-tag--critical' : ''}`} aria-hidden="true">
           {node.number}
         </span>
         <div className="nk-fleet-card__title">
@@ -233,47 +271,95 @@ export const FleetNodeCard: React.FC<FleetNodeCardProps> = ({
         </div>
       </div>
 
-      <section className="nk-fleet-sensors" aria-label="Sensors connectivity">
-        <div className="nk-fleet-sensors__head">
-          <h4>
-            <Activity size={22} strokeWidth={2.4} /> Sensors Connectivity
-          </h4>
-          <span className={`nk-fleet-state ${online ? 'is-active' : 'is-inactive'}`}>
-            <i />
-            {online ? 'Active' : 'Inactive'}
-          </span>
-        </div>
-        <ul>
-          {rows.map((r) => (
-            <li key={r.key}>
-              {r.icon}
-              <span className="nk-fleet-sensors__label">{r.label}</span>
-              <span
-                className={`nk-fleet-sensors__value ${valueClass(r.reading)}`}
-                title={r.reading.kind === 'value' && !online ? 'Last known value: node is offline' : undefined}
-              >
-                {r.reading.kind === 'value' ? r.reading.text : r.reading.kind === 'not_connected' ? 'Not Connected' : 'No data'}
-              </span>
-              <span className={`nk-fleet-dot ${dotClass(r.reading)}`} aria-hidden="true" />
+      {hasSensors ? (
+        <section className="nk-fleet-sensors" aria-label="Sensors connectivity">
+          <div className="nk-fleet-sensors__head">
+            <h4>
+              <Activity size={20} strokeWidth={2.4} /> Live Telemetry
+            </h4>
+            <span className={`nk-fleet-state ${online ? 'is-active' : 'is-inactive'}`}>
+              <i />
+              {online ? 'Active' : 'Inactive'}
+            </span>
+          </div>
+          <ul>
+            {sensorRows.map((r) => (
+              <li key={r.key}>
+                {r.icon}
+                <span className="nk-fleet-sensors__label">{r.label}</span>
+                <span
+                  className={`nk-fleet-sensors__value val-${r.severity}`}
+                  title={!online ? 'Last known value: node is offline' : undefined}
+                >
+                  {r.text}
+                </span>
+                <span className={`nk-fleet-dot dot-${r.severity}`} aria-hidden="true" />
+              </li>
+            ))}
+            <li>
+              <BarChart3 size={17} color="#db2777" strokeWidth={2.4} />
+              <span className="nk-fleet-sensors__label">ML Anomaly Score</span>
+              {score !== null ? (
+                <span
+                  className={`nk-fleet-ml ${!online ? 'is-stale' : packet?.is_ml_anomaly ? 'is-anomaly' : 'is-normal'}`}
+                  title={`Isolation Forest risk ${score.toFixed(3)}${online ? '' : ' (last known)'}`}
+                >
+                  {packet?.is_ml_anomaly ? 'Anomaly' : 'Normal'}, {score.toFixed(2)}
+                </span>
+              ) : (
+                <span className="nk-fleet-sensors__value val-normal">0.00</span>
+              )}
+              <span className={`nk-fleet-dot ${score !== null ? (online ? (packet?.is_ml_anomaly ? 'dot-critical' : 'dot-normal') : 'dot-offline') : 'dot-normal'}`} aria-hidden="true" />
             </li>
-          ))}
-          <li>
-            <BarChart3 size={19} color="#db2777" strokeWidth={2.6} />
-            <span className="nk-fleet-sensors__label">ML Anomaly Score</span>
-            {score !== null ? (
-              <span
-                className={`nk-fleet-ml ${!online ? 'is-stale' : packet?.is_ml_anomaly ? 'is-anomaly' : 'is-normal'}`}
-                title={`Isolation Forest risk ${score.toFixed(3)}${online ? '' : ' (last known)'}`}
-              >
-                {packet?.is_ml_anomaly ? 'Anomaly' : 'Normal'}, {score.toFixed(2)}
+          </ul>
+        </section>
+      ) : (
+        <section className="nk-fleet-sensors" aria-label="Gateway health">
+          <div className="nk-fleet-sensors__head">
+            <h4>
+              <Router size={20} strokeWidth={2.4} /> Gateway Health
+            </h4>
+            <span className={`nk-fleet-state ${online ? 'is-active' : 'is-inactive'}`}>
+              <i />
+              {online ? 'Healthy' : 'Offline'}
+            </span>
+          </div>
+          <ul>
+            <li>
+              <Signal size={17} color="#2563eb" />
+              <span className="nk-fleet-sensors__label">Mesh Link</span>
+              <span className={`nk-fleet-sensors__value ${online ? 'val-normal' : 'val-offline'}`}>
+                {online ? 'Connected' : 'Offline'}
               </span>
-            ) : (
-              <span className="nk-fleet-sensors__value is-none">No data</span>
-            )}
-            <span className={`nk-fleet-dot ${score !== null ? (online ? 'is-live' : 'is-stale') : ''}`} aria-hidden="true" />
-          </li>
-        </ul>
-      </section>
+              <span className={`nk-fleet-dot ${online ? 'dot-normal' : 'dot-offline'}`} aria-hidden="true" />
+            </li>
+            <li>
+              <Network size={17} color="#0d9488" />
+              <span className="nk-fleet-sensors__label">Mesh Nodes</span>
+              <span className={`nk-fleet-sensors__value ${online ? 'val-normal' : 'val-offline'}`}>
+                {packet?.mesh_nodes ?? relaysOnline}
+              </span>
+              <span className={`nk-fleet-dot ${online ? 'dot-normal' : 'dot-offline'}`} aria-hidden="true" />
+            </li>
+            <li>
+              <Activity size={17} color="#2563eb" />
+              <span className="nk-fleet-sensors__label">Relays Online</span>
+              <span className={`nk-fleet-sensors__value ${!online ? 'val-offline' : relaysOnline < relaysTotal ? 'val-warning' : 'val-normal'}`}>
+                {relaysOnline} / {relaysTotal}
+              </span>
+              <span className={`nk-fleet-dot ${!online ? 'dot-offline' : relaysOnline < relaysTotal ? 'dot-warning' : 'dot-normal'}`} aria-hidden="true" />
+            </li>
+            <li>
+              <Clock size={17} color="#6366f1" />
+              <span className="nk-fleet-sensors__label">Gateway Uptime</span>
+              <span className={`nk-fleet-sensors__value ${online ? 'val-normal' : 'val-offline'}`}>
+                {formatUptime(packet?.uptime_s)}
+              </span>
+              <span className={`nk-fleet-dot ${online ? 'dot-normal' : 'dot-offline'}`} aria-hidden="true" />
+            </li>
+          </ul>
+        </section>
+      )}
 
       <div className="nk-fleet-card__foot">
         {report && (

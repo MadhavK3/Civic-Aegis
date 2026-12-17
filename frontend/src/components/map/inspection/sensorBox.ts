@@ -238,38 +238,6 @@ function zmpt(m: Mats, board: THREE.MeshStandardMaterial) {
   return { group: g, height: top + 16, terminal: new THREE.Vector3(-20.5, 0, top + 10), header: (k: number) => new THREE.Vector3(22, k * 2.54, 5) };
 }
 
-/** PZEM-004T v3 energy meter (73 x 40 mm) */
-function pzem(m: Mats, board: THREE.MeshStandardMaterial) {
-  const g = new THREE.Group();
-  const lift = 3;
-  const top = lift + 1.6;
-  g.add(pins(4, m.gold, -3.81, 33.5, 0, lift + 1.6, 'y'));
-  g.add(block(73, 40, 1.6, board, 0, 0, lift));
-  g.add(block(11, 22, 12, m.blueTerm, -29, 0, top));
-  for (let i = 0; i < 4; i++) g.add(post(1.8, 0.8, m.silver, -29, -7.5 + i * 5, top + 12, 10));
-  g.add(block(16, 15, 13, m.tape, -6, 4, top));
-  g.add(block(18, 4, 13, m.core, -6, 4, top + 0.2));
-  for (const [x, y] of [[12, 10], [12, -8], [22, 2]] as const) g.add(block(5, 6, 1.5, m.black, x, y, top));
-  for (const y of [-12, -4]) g.add(block(4.5, 6.5, 3.5, m.white, 26, y, top));
-  g.add(post(3.2, 9, m.capSleeve, 6, -12, top, 16));
-  g.add(block(1.6, 0.9, 0.6, m.redLed, 30, 14, top));
-  return { group: g, height: top + 13, terminal: new THREE.Vector3(-29, 0, top + 12), header: (k: number) => new THREE.Vector3(33.5, k * 2.54, 5) };
-}
-
-/** GY-521 breakout with the MPU6050 (21 x 16 mm) */
-function gy521(m: Mats, board: THREE.MeshStandardMaterial) {
-  const g = new THREE.Group();
-  const lift = 2.5;
-  const top = lift + 1.6;
-  g.add(pins(8, m.gold, -8.89, -6.7, 0, lift + 1.6));
-  g.add(block(21, 16, 1.6, board, 0, 0, lift));
-  g.add(block(4, 4, 0.9, m.black, 0, 1.5, top));
-  g.add(block(3, 3, 1.1, m.black, -6, 4.5, top));
-  g.add(block(1.6, 0.9, 0.6, m.redLed, 6, -3, top));
-  mountingHoles(g, 21, 16, top, m.silver, 2.2);
-  return { group: g, height: top + 1.1, header: (i: number) => new THREE.Vector3(-8.89 + i * 2.54, -6.7, 5) };
-}
-
 /** SW-520D mercury tilt switch on its black breakout (34 x 14 mm), glass tube lying along the board */
 function mercurySwitch(m: Mats, board: THREE.MeshStandardMaterial) {
   const g = new THREE.Group();
@@ -554,49 +522,22 @@ export function buildInterior(modules: InteriorModule[], opts: { gateway: boolea
   }
 
   for (const mod of modules) {
-    const colour = mod.kind === 'meter' ? '#1f6b3c' : mod.kind === 'tilt' ? '#15171c' : BREAKOUT_BLUE;
+    const colour = mod.kind === 'tilt' ? '#15171c' : mod.kind === 'battery' ? '#1f6b3c' : BREAKOUT_BLUE;
     const boardMat = pcb(colour, mod.dim, mod.kind === 'tilt' ? '#64748b' : colour);
     const glowing: THREE.MeshStandardMaterial[] = [boardMat];
 
     switch (mod.kind) {
-      case 'voltage':
-      case 'meter': {
-        let to: (v: THREE.Vector3) => THREE.Vector3;
-        let term: THREE.Vector3;
-        let centre: THREE.Vector3;
-        let headers: THREE.Vector3[];
-        if (mod.kind === 'voltage') {
-          const b = zmpt(m, boardMat);
-          to = fit(b.group, LAYOUT.voltage, LAYOUT.voltage.turn);
-          term = to(b.terminal);
-          centre = to(new THREE.Vector3(0, 0, b.height));
-          headers = [-1, 0, 1].map((k) => to(b.header(k)));
-        } else {
-          // The meter is too big to lie on the back wall: it stands on pillars over the ESP32
-          const b = pzem(m, boardMat);
-          const base = BED + LAYOUT.meter.raise;
-          to = fit(b.group, LAYOUT.meter, LAYOUT.meter.turn, base);
-          for (const [x, y] of [[-33, -17], [33, -17], [-33, 17], [33, 17]] as const) {
-            const p = to(new THREE.Vector3(x, y, 0));
-            inside.add(post(1.6, base - BACK_Z, m.standoff, p.x, p.y, BACK_Z, 6));
-          }
-          term = to(b.terminal);
-          centre = to(new THREE.Vector3(0, 0, b.height));
-          headers = [-1, 0, 1].map((k) => to(b.header(k)));
-        }
+      case 'voltage': {
+        const b = zmpt(m, boardMat);
+        const to = fit(b.group, LAYOUT.voltage, LAYOUT.voltage.turn);
+        const term = to(b.terminal);
+        const centre = to(new THREE.Vector3(0, 0, b.height));
+        const headers = [-1, 0, 1].map((k) => to(b.header(k)));
         // Probe leads: a twisted red and yellow pair from the screw terminal down to the left gland
         const exit = new THREE.Vector3(GLAND.left - 2, FLOOR_Y - 3, GLAND.z);
         for (const w of twistedPair([term, term.clone().setZ(term.z + 6), new THREE.Vector3(term.x - 6, -30, BED + 26), new THREE.Vector3(-4, -58, BED + 20), exit.clone().setY(FLOOR_Y + 10), exit], ['#dc2626', '#facc15'])) lay(w);
         for (const h of headers) run(h, espPin('right'), 10);
         anchors.set(mod.id, metres(centre));
-        glow.set(mod.id, mod.live ? glowing : []);
-        break;
-      }
-      case 'imu': {
-        const b = gy521(m, boardMat);
-        const to = fit(b.group, LAYOUT.imu);
-        for (let i = 0; i < 4; i++) run(to(b.header(i)), espPin('left'), 8);
-        anchors.set(mod.id, metres(to(new THREE.Vector3(0, 0, b.height))));
         glow.set(mod.id, mod.live ? glowing : []);
         break;
       }

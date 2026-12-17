@@ -41,10 +41,11 @@ export function collectLiveHazards({ uids, latestByNode, poleStateMap, threshold
     const pkt = latestByNode[uid];
     const st = poleStateMap[uid];
     if (latchedVoltagePoles.includes(uid)) voltage.push(uid);
-    if (!st || st.isOffline || !pkt) {
+    if (!st || st.isOffline) {
       offline.push(uid);
       continue;
     }
+    if (!pkt) continue;
     if (st.isDown) down.push(uid);
     if (!voltage.includes(uid) && (pkt.voltage ?? 0) > VOLTAGE_ALARM_V) voltage.push(uid);
     if (pkt.water_depth !== null && pkt.water_depth !== undefined && pkt.water_depth >= (thresholds?.[uid] ?? DEFAULT_FLOOD_WARNING_CM)) flood.push(uid);

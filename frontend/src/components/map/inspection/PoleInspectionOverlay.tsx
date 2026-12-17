@@ -37,14 +37,6 @@ const formatDistance = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(2)} km`
 const formatStamp = (ts: number) =>
   new Date(ts * 1000).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-const connectedNumber = (pkt: TelemetryPacket | null, key: 'pitch' | 'roll') => {
-  if (!pkt) return null;
-  const entry = pkt.sensors?.[key];
-  if (entry && entry.status === 'NOT_CONNECTED') return null;
-  const v = pkt[key];
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
-};
-
 const STATE_TONE: Record<ModuleState, string> = {
   live: 'live',
   stale: 'stale',
@@ -161,9 +153,6 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   }, [reducedMotion]);
 
   useEffect(() => {
-    const tilt = reading(packet, 'tilt_angle');
-    const pitch = connectedNumber(packet, 'pitch');
-    const roll = connectedNumber(packet, 'roll');
     const depth = reading(packet, 'water_depth');
     const state: PoleSceneState = {
       poleId: pole.id,
@@ -172,8 +161,8 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
       modules,
       nodes: sceneNodes,
       links: sceneLinks,
-      pitchDeg: tilt !== null ? pitch : null,
-      rollDeg: tilt !== null ? roll : null,
+      pitchDeg: null,
+      rollDeg: null,
       tiltedBySwitch: packet?.is_upright === false,
       waterDepthCm: depth,
       showLabels
@@ -211,8 +200,8 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
 
   const voltage = reading(packet, 'voltage');
   const depth = reading(packet, 'water_depth');
-  const power = reading(packet, 'power');
-  const tiltAngle = reading(packet, 'tilt_angle');
+  const batteryPct = reading(packet, 'battery_pct');
+  const batteryV = reading(packet, 'battery_v');
   const upright = packet?.is_upright;
   const secondsSince = poleState?.secondsSince ?? null;
 
@@ -243,11 +232,10 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
   const value = (v: number | null, unit: string, digits = 1) => (v === null ? null : `${v.toFixed(digits)} ${unit}`);
 
   const rows: { icon: React.ReactNode; label: string; text: string | null; ok?: boolean | null }[] = [
-    { icon: <Zap size={15} />, label: 'Voltage', text: value(voltage, 'V') },
-    { icon: <Droplet size={15} />, label: 'Water depth', text: value(depth, 'cm') },
-    { icon: <Activity size={15} />, label: 'Active power', text: value(power, 'W') },
-    { icon: <Gauge size={15} />, label: 'Tilt switch', text: tiltSwitch, ok: upright === undefined || upright === null ? null : upright },
-    { icon: <Gauge size={15} />, label: 'Tilt angle', text: tiltAngle === null ? null : `${tiltAngle.toFixed(1)}°` },
+    { icon: <Zap size={15} />, label: 'AC Voltage', text: value(voltage ?? 0, 'V', 2) },
+    { icon: <Droplet size={15} />, label: 'Water depth', text: value(depth ?? 0, 'cm') },
+    { icon: <Activity size={15} />, label: 'Battery', text: `${Math.round(batteryPct ?? 0)}% (${(batteryV ?? 0).toFixed(2)} V)` },
+    { icon: <Gauge size={15} />, label: 'Pole structure', text: tiltSwitch ?? '0', ok: upright === undefined || upright === null ? null : upright },
     { icon: <Network size={15} />, label: 'Mesh connectivity', text: mesh.text, ok: mesh.ok },
     { icon: <Plug size={15} />, label: 'Power status', text: powerStatus.text, ok: powerStatus.ok }
   ];
@@ -357,7 +345,7 @@ const PoleInspectionOverlay: React.FC<PoleInspectionOverlayProps> = ({
           {rows.map((r) => (
             <div key={r.label}>
               <dt>{r.icon} {r.label}</dt>
-              <dd className={r.text === null ? 'is-muted' : r.ok === true ? 'is-ok' : r.ok === false ? 'is-bad' : undefined}>{r.text ?? 'Not Connected'}</dd>
+              <dd className={r.text === null ? 'is-muted' : r.ok === true ? 'is-ok' : r.ok === false ? 'is-bad' : undefined}>{r.text ?? '0'}</dd>
             </div>
           ))}
           <div>

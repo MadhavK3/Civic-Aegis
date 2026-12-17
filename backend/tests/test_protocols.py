@@ -321,16 +321,15 @@ def test_stream_choice_is_saved_and_falls_back_safely(tmp_path, monkeypatch):
 
 
 def test_normalising_keeps_missing_readings_missing():
-    packet = normalize_mesh_packet({"pole_id": "2", "current": 0.4, "tilt_angle": 3.0}, "SERIAL:x", seq=9)
-    assert packet["pole_id"] == 2 and packet["current_a"] == 0.4 and packet["tilt_angle"] == 3.0
+    packet = normalize_mesh_packet({"pole_id": "2", "battery_v": 3.9, "battery_pct": 65}, "SERIAL:x", seq=9)
+    assert packet["pole_id"] == 2 and packet["battery_v"] == 3.9 and packet["battery_pct"] == 65
     assert packet["water_depth"] is None and packet["seq"] == 9
 
 
 def test_zeros_from_hardware_a_node_lacks_become_not_connected():
-    zeros = {"water_depth": 0, "voltage": 0, "current_a": 0, "power": 0, "energy": 0, "frequency": 50,
-             "pf": 1, "is_upright": True}
-    cleared = apply_capabilities(dict(zeros), ["tilt_angle"])
+    zeros = {"water_depth": 0, "voltage": 0, "battery_v": 0, "battery_pct": 0, "is_upright": True}
+    cleared = apply_capabilities(dict(zeros), [])
     assert all(cleared[k] is None for k in zeros)
-    assert apply_capabilities(dict(zeros), []) == zeros
-    live = apply_capabilities({"voltage": 230, "current_a": 1}, ["tilt_angle"])
-    assert live["voltage"] == 230 and live["current_a"] == 1
+    assert apply_capabilities(dict(zeros), None) == zeros
+    live = apply_capabilities({"voltage": 230, "battery_v": 4.1}, [])
+    assert live["voltage"] == 230 and live["battery_v"] == 4.1

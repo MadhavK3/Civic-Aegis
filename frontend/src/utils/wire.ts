@@ -7,6 +7,13 @@ export interface WireReading {
   status: 'CONNECTED' | 'NOT_CONNECTED';
 }
 
+export interface WireGatewayHealth {
+  is_heartbeat?: boolean;
+  uptime_s?: number | null;
+  mesh_nodes?: number | null;
+  all_online?: boolean | null;
+}
+
 export interface WireTelemetry {
   schema_version: number;
   type: 'telemetry';
@@ -19,6 +26,7 @@ export interface WireTelemetry {
   sensors: Record<string, WireReading>;
   analysis: { anomaly_score: number | null; is_anomaly: boolean; electrocution_risk_index?: number | null };
   forecast?: WebSocketFloodForecast;
+  gateway?: WireGatewayHealth;
 }
 
 export const isTelemetry = (message: unknown): message is WireTelemetry =>
@@ -50,22 +58,18 @@ export function fromWire(doc: WireTelemetry): TelemetryPacket {
     pole_id: doc.node.uid,
     mesh_node_id: doc.node.hardware_id,
     is_upright: upright,
-    tilt_angle: read('tilt_angle'),
-    pitch: read('pitch'),
-    roll: read('roll'),
     water_depth: read('water_depth'),
+    distance: read('distance'),
+    rise_rate: read('rise_rate'),
+    us_quality: read('us_quality'),
     voltage: read('voltage'),
-    current_a: read('current'),
-    power: read('power'),
-    energy: read('energy'),
-    frequency: read('frequency'),
-    pf: read('power_factor'),
-    accel_x: read('accel_x'),
-    accel_y: read('accel_y'),
-    accel_z: read('accel_z'),
-    gyro_x: read('gyro_x'),
-    gyro_y: read('gyro_y'),
-    gyro_z: read('gyro_z'),
+    spikes_rejected: read('spikes_rejected'),
+    battery_pct: read('battery_pct'),
+    battery_v: read('battery_v'),
+    uptime_s: doc.gateway?.uptime_s ?? null,
+    mesh_nodes: doc.gateway?.mesh_nodes ?? null,
+    all_online: doc.gateway?.all_online ?? null,
+    is_gateway_heartbeat: doc.gateway?.is_heartbeat ?? false,
     anomaly_score: doc.analysis.anomaly_score,
     is_ml_anomaly: doc.analysis.is_anomaly,
     electrocution_risk_index: doc.analysis.electrocution_risk_index ?? undefined,
