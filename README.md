@@ -24,21 +24,35 @@
 
 | Dashboard | Live map |
 | :---: | :---: |
-| ![Dashboard with live telemetry and six monitored nodes](docs/screenshots/dashboard.webp) | ![Live map with 6-node mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
+| ![Dashboard with live telemetry and six monitored nodes](docs/screenshots/dashboard.webp) | ![Full live map with satellite imagery, mesh links and node telemetry](docs/screenshots/map-satellite.webp) |
 | **Alerts** | **3D pole inspection** |
 | ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) | ![3D inspection view of a pole with its sensor modules](docs/screenshots/inspection-detail.webp) |
 | **Fleet nodes** | **Node comparison** |
 | ![Fleet nodes with each sensor's status](docs/screenshots/fleet.webp) | ![Side-by-side node telemetry comparison and trends](docs/screenshots/node-comparison-trends.webp) |
 | **Telemetry history** | **Reports** |
 | ![Telemetry history with search, sort and date range](docs/screenshots/history.webp) | ![Fleet safety report with alert summaries and sensor statistics](docs/screenshots/reports-summary.webp) |
-| **Site setup: 6-node mesh** | **Settings** |
-| ![Six nodes placed in a two-corridor mesh in Site Setup](docs/screenshots/site-setup.webp) | ![Stream, thresholds and connection settings](docs/screenshots/settings.webp) |
-
-To regenerate browser-test captures, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone). The archive captures shown here were selected and converted separately.
+| **Site setup: mesh layout** | **Settings** |
+| ![Nodes placed in a mesh layout in Site Setup](docs/screenshots/site-setup.webp) | ![Alert call list and contacts settings](docs/screenshots/settings.webp) |
 
 ### Analytics overview
 
 ![Battery, voltage, anomaly and system-health analytics](docs/screenshots/analytics-trends.webp)
+
+### More views
+
+| Dashboard live map | Satellite node detail |
+| :---: | :---: |
+| ![Dashboard live sensor map and recent alerts](docs/screenshots/dashboard-live-map.webp) | ![Satellite map with node details and coverage](docs/screenshots/map-satellite-nodes.webp) |
+| **Map coverage** | **Mesh topology** |
+| ![Live map coverage view with node clusters](docs/screenshots/map-coverage.webp) | ![3D mesh topology with node links](docs/screenshots/mesh-topology.webp) |
+| **3D pole view** | **Hazard alert** |
+| ![3D pole inspection view](docs/screenshots/inspection-3d.webp) | ![Structural tilt hazard alarm dialog](docs/screenshots/hazard-alert.webp) |
+| **Alert dispatch** | **Assistant settings** |
+| ![Alert detail and dispatch workflow](docs/screenshots/alert-dispatch.webp) | ![Assistant provider and response team settings](docs/screenshots/settings-assistant.webp) |
+| **Account settings** | |
+| ![Account, active sessions and user list settings](docs/screenshots/settings-account.webp) | |
+
+To regenerate browser-test captures, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone). The archive captures shown here were selected and converted separately.
 
 ---
 
