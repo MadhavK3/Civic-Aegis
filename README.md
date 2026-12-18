@@ -25,10 +25,8 @@
 | Dashboard | Live map |
 | :---: | :---: |
 | ![Dashboard with six mesh nodes, live water levels and the sensor map](docs/screenshots/dashboard.webp) | ![Live map with 6-node mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
-| **Alerts** | |
-| ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) | |
-| **3D pole inspection** | **Sensor box opened** |
-| ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.webp) | ![The NIRIKSHA box with its cover off: the zero PCB with the ESP32 and sensors](docs/screenshots/inspection-3d-open.webp) |
+| **Alerts** | **3D pole inspection** |
+| ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) | ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.webp) |
 | **Fleet nodes** | **Node comparison** |
 | ![Fleet nodes with each sensor's status](docs/screenshots/fleet.webp) | ![Two nodes compared side by side](docs/screenshots/compare.webp) |
 | **Telemetry history** | **Reports** |
@@ -208,3 +206,12 @@ civic-aegis/
 ```
 
 One limit of the current firmware: every sketch uses the same mesh name, so two networks within radio range of each other will join into one. The server drops the duplicate readings, but keeping networks truly separate needs a different mesh name flashed to each.
+
+---
+
+## Team - The Hustlers
+
+- Madhav Khobare
+- Om Rajendra Bharambe
+- Sidhant Mattoo
+- Atharva Lokhande
