@@ -205,7 +205,7 @@ jobs:
           # last compatible me-no-dev snapshot that still provides the old API.
           arduino-cli lib install "Painless Mesh" "AsyncTCP@1.1.1" PubSubClient ArduinoJson PZEM004Tv30 "DHT sensor library"
           curl -L -o ESPAsyncWebServer.zip https://github.com/me-no-dev/ESPAsyncWebServer/archive/ad3741d159f9cfd50c567e81b67f3bef1dc6d89f.zip
-          arduino-cli lib install --zip-path ESPAsyncWebServer.zip
+          unzip -q ESPAsyncWebServer.zip -d "$HOME/Arduino/libraries"
 
       # Compile only: the sketches are never edited or uploaded
       - name: Compile every sketch

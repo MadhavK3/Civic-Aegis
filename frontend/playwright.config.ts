@@ -21,7 +21,7 @@ export default defineConfig({
     {
       command: `"${python}" ../backend/tests/e2e_server.py`,
       url: 'http://127.0.0.1:8000/api/nodes',
-      env: { CORS_ALLOW_LOCALHOST: 'true', CORS_ORIGINS: WEB },
+      env: { CORS_ALLOW_LOCALHOST: 'true', CORS_ORIGINS: WEB, RATE_LIMIT_ENABLED: 'false' },
       reuseExistingServer: false,
       timeout: 120_000
     },

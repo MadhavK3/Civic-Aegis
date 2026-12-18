@@ -149,8 +149,8 @@ test('a hazard raises an alert that an operator resolves', async ({ page }) => {
   await expect.poll(async () => (await openAlerts(page)).length).toBeGreaterThanOrEqual(2);
   await silenceAlarm(page);
 
-  await page.getByRole('button', { name: /^Open logged alerts \(/ }).click();
-  await page.getByRole('button', { name: 'View all alerts' }).click();
+  await nav(page, 'Alerts');
+  await expect(page).toHaveURL(/\/alerts$/);
   await scenario(page, 'normal');
   // Resolving while the hazard is still being read would rightly raise it again
   await expect.poll(() => calm(page), { timeout: 45_000 }).toBe(true);
