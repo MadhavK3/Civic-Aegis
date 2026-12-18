@@ -23,7 +23,7 @@ const test = base.extend<{ errors: string[] }>({
   ]
 });
 
-const navLink = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true });
+const navLink = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name: new RegExp(`^${name}`) });
 const nav = (page: Page, name: string) => navLink(page, name).click();
 
 /** What the fake boards report. The route exists only on the test server. */
