@@ -24,17 +24,21 @@
 
 | Dashboard | Live map |
 | :---: | :---: |
-| ![Dashboard with six mesh nodes, live water levels and the sensor map](docs/screenshots/dashboard.webp) | ![Live map with 6-node mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
+| ![Dashboard with live telemetry and six monitored nodes](docs/screenshots/dashboard.webp) | ![Live map with 6-node mesh links, coverage and node telemetry](docs/screenshots/map.webp) |
 | **Alerts** | **3D pole inspection** |
-| ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) | ![3D view of a pole with its sensors and live readings](docs/screenshots/inspection-3d.webp) |
+| ![Alerts and hazards with the assign, track and resolve workflow](docs/screenshots/alerts.webp) | ![3D inspection view of a pole with its sensor modules](docs/screenshots/inspection-detail.webp) |
 | **Fleet nodes** | **Node comparison** |
-| ![Fleet nodes with each sensor's status](docs/screenshots/fleet.webp) | ![Two nodes compared side by side](docs/screenshots/compare.webp) |
+| ![Fleet nodes with each sensor's status](docs/screenshots/fleet.webp) | ![Side-by-side node telemetry comparison and trends](docs/screenshots/node-comparison-trends.webp) |
 | **Telemetry history** | **Reports** |
-| ![Telemetry history with search, sort and date range](docs/screenshots/history.webp) | ![Reports with alert counts and CSV export](docs/screenshots/reports.webp) |
+| ![Telemetry history with search, sort and date range](docs/screenshots/history.webp) | ![Fleet safety report with alert summaries and sensor statistics](docs/screenshots/reports-summary.webp) |
 | **Site setup: 6-node mesh** | **Settings** |
 | ![Six nodes placed in a two-corridor mesh in Site Setup](docs/screenshots/site-setup.webp) | ![Stream, thresholds and connection settings](docs/screenshots/settings.webp) |
 
-The readings come from the fake boards used by the browser tests. To regenerate the images, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone).
+To regenerate browser-test captures, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone). The archive captures shown here were selected and converted separately.
+
+### Analytics overview
+
+![Battery, voltage, anomaly and system-health analytics](docs/screenshots/analytics-trends.webp)
 
 ---
 
