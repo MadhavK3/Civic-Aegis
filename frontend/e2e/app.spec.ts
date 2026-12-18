@@ -90,6 +90,8 @@ test('a new site is sized and placed on the map by hand', async ({ page, context
   await expect(page.getByRole('form', { name: 'Edit node 4' })).toBeVisible();
   await page.locator('.leaflet-container').click({ position: { x: 560, y: 150 } });
   await expect.poll(async () => (await layout(page)).nodes.filter((n) => n.placed).length).toBe(4);
+  // Wait for the form to settle on the saved node before asking it to delete
+  await expect(page.getByRole('button', { name: 'Take off map' })).toBeVisible();
   await page.getByRole('button', { name: 'Delete' }).click();
   await page.getByRole('button', { name: 'Yes, delete node 4' }).click();
   await expect.poll(async () => (await layout(page)).nodes.length).toBe(3);
