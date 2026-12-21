@@ -3,7 +3,8 @@
 <p align="left"><a href="https://www.espressif.com/"><img src="https://img.shields.io/badge/ESP32-E7352C?style=for-the-badge&logo=espressif&logoColor=white" alt="ESP32" /></a> <a href="https://mqtt.org/"><img src="https://img.shields.io/badge/MQTT-660099?style=for-the-badge&logo=eclipse-mosquitto&logoColor=white" alt="MQTT" /></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" /></a> <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" /></a> <a href="https://vite.dev/"><img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite" /></a> <a href="https://react.dev/"><img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" /></a> <a href="https://tailwindcss.com/"><img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="Tailwind CSS" /></a> <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" /></a></p>
 
 
-> **Live Interactive Demo:** [Civic-Aegis - Interactive Mesh Simulation](https://madhavk3.github.io/Civic-Aegis/)
+> **Live Interactive Demo (Simulated Preview):** [Civic-Aegis - In-Browser Mesh Simulation](https://om29dev.github.io/Civic-Aegis/)  
+> **Note:** This hosted demo runs entirely in your browser on simulated telemetry (fork `om29dev/Civic-Aegis`, `simulation` branch). It is a preview of the dashboard, not live hardware or a real backend/database.
 
 ---
 
@@ -204,10 +205,11 @@ The [CI workflow](.github/workflows/ci.yml) runs the backend tests with a covera
 
 ## GitHub Pages Simulated Demo
 
-The repository includes an automated GitHub Pages deployment workflow (`.github/workflows/deploy-gh-pages.yml`) that builds a standalone, in-browser simulated version of the dashboard onto the `gh-pages` branch.
+The in-browser demo is hosted from the fork [`om29dev/Civic-Aegis`](https://github.com/om29dev/Civic-Aegis) at **https://om29dev.github.io/Civic-Aegis/** and deployed by GitHub Actions (`.github/workflows/deploy-pages.yml`) whenever the `simulation` branch is pushed. The simulation is a preview-only build: it runs no FastAPI backend and no PostgreSQL, and all telemetry, forecasts and alerts are generated in the browser.
 
-- **Trigger**: Runs on pushes to `main` when code changes occur (ignoring `docs/**`, `**/*.md`, `LICENSE`, and `.gitignore`), or manually via `workflow_dispatch`.
-- **Simulation Top Bar**: When built with `VITE_SIMULATION_MODE=true`, a top bar displays the deployment branch (`gh-pages`), a scenario selector (`Normal Operation`, `Monsoon Flood Surge`, `Voltage Leak & Electrocution Risk`, `Structural Tilt / Pole Collapse`), and `Start` / `Pause` / `Reset` controls.
+- **DEMO PREVIEW bar**: When built with `VITE_SIMULATION_MODE=true`, a banner at the top labels the build as a simulated preview and provides a scenario selector, a running/paused status indicator, `Play Simulation` / `Pause Simulation`, and a reset control.
+- **Scenarios**: `Normal Mesh Baseline`, `Monsoon Flood Surge`, `Voltage Leak & Electrocution Risk`, `Structural Tilt / Pole Collapse`, and `Compound Hazard Cascade` (flood, leak and tilt unfolding together).
+- **Simulated backend**: The simulator answers the dashboard's API calls in the browser, including live readings, stored history, telemetry stats, flood forecasts and the assign / track / resolve alert workflow, so every page is populated without a server.
 - **Local Preview**: Run `VITE_SIMULATION_MODE=true npm run build` inside `frontend/` to test the simulated build locally.
 
 ## Project structure
