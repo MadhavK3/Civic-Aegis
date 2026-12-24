@@ -38,22 +38,6 @@
 
 ![Battery, voltage, anomaly and system-health analytics](docs/screenshots/analytics-trends.webp)
 
-### More views
-
-| Dashboard live map | Satellite node detail |
-| :---: | :---: |
-| ![Dashboard live sensor map and recent alerts](docs/screenshots/dashboard-live-map.webp) | ![Satellite map with node details and coverage](docs/screenshots/map-satellite-nodes.webp) |
-| **Map coverage** | **Mesh topology** |
-| ![Live map coverage view with node clusters](docs/screenshots/map-coverage.webp) | ![3D mesh topology with node links](docs/screenshots/mesh-topology.webp) |
-| **3D pole view** | **Hazard alert** |
-| ![3D pole inspection view](docs/screenshots/inspection-3d.webp) | ![Structural tilt hazard alarm dialog](docs/screenshots/hazard-alert.webp) |
-| **Alert dispatch** | **Assistant settings** |
-| ![Alert detail and dispatch workflow](docs/screenshots/alert-dispatch.webp) | ![Assistant provider and response team settings](docs/screenshots/settings-assistant.webp) |
-| **Account settings** | |
-| ![Account, active sessions and user list settings](docs/screenshots/settings-account.webp) | |
-
-To regenerate browser-test captures, run `npm run screenshots` in `frontend/` (needs PostgreSQL; it uses ports 8010 and 5198, so a running dev stack is left alone). The archive captures shown here were selected and converted separately.
-
 ---
 
 ## Using the dashboard
